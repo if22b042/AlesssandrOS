@@ -27,6 +27,15 @@ export interface IntegrityReport {
   problems: string[]
 }
 
+export interface DeletedFile {
+  /** Path relative to the data folder. */
+  path: string
+  /** Commit that removed the file. */
+  deletedIn: string
+  /** ISO 8601 with offset. */
+  time: string
+}
+
 export interface HistoryService {
   /** Commits all pending changes in the data folder; resolves to the commit id, or null if nothing changed. */
   commitPending(reason: string): Promise<string | null>
@@ -35,6 +44,8 @@ export interface HistoryService {
   diff(path: string, a: string, b: string): Promise<FileDiff>
   /** Restores one file to `version` (commit id). Resolves to the new commit id. */
   restoreFile(path: string, version: string): Promise<string>
+  /** Files under `scopePath` (folder or `.`) that were removed (also outside the app) and no longer exist; newest deletion first (FR-SYN-15). */
+  deletedFiles(scopePath: string): Promise<DeletedFile[]>
   /** Restores everything under `scopePath` to its state at `isoTime`. Resolves to the new commit id. */
   restoreAt(scopePath: string, isoTime: string): Promise<string>
   backupNow(): Promise<BackupInfo>

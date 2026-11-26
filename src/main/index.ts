@@ -1,16 +1,21 @@
 import { hostname } from 'node:os'
 import { join } from 'node:path'
-import { app, BrowserWindow } from 'electron'
+import { app } from 'electron'
+import type { Settings } from '../shared/types'
+import { createAiLayer, registerAi } from './ai'
 import { createDataStore } from './data'
 import { registerData } from './data/ipc'
+import { createHistoryService, type GitHistoryService } from './history'
+import { registerHistory } from './history/ipc'
+import { registerShell, startShell, type ShellHandle } from './shell'
+import { loadSettings } from './shell/settings'
 
-/**
- * Module registry: each bundle adds ONE line here to register its IPC handlers.
- * e.g. `registerData()` (B1), `registerHistory()` (B2), `registerShell()` (B3), `registerAi()` (B6).
- */
-async function registerModules(): Promise<void> {
-  registerData(await createDataStore({ root: dataRoot(), device: (process.env['AOS_DEVICE'] ?? hostname()).toLowerCase() }))
-}
+// Single instance first, before any module opens the data folder (a second launch only focuses the first).
+if (!app.requestSingleInstanceLock()) app.quit()
+
+let history: GitHistoryService | undefined
+/** Kept at module level so the tray is never garbage-collected. */
+let shell: ShellHandle | undefined
 
 function dataRoot(): string {
   const fromEnv = process.env['AOS_DATA_DIR']
@@ -18,34 +23,46 @@ function dataRoot(): string {
   return app.isPackaged ? 'A:\\Documents\\AlessandrOS-data' : join(app.getAppPath(), '.dev-data')
 }
 
-function createWindow(): void {
-  const win = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    show: false,
-    webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  })
-  win.once('ready-to-show', () => win.show())
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+/** Module registry: each bundle registers its IPC handlers here (B1 data, B2 history, B3 shell, B6 AI). */
+async function start(): Promise<void> {
+  const root = dataRoot()
+  const device = (process.env['AOS_DEVICE'] ?? hostname()).toLowerCase()
 
-  const devUrl = process.env['ELECTRON_RENDERER_URL']
-  if (!app.isPackaged && devUrl) {
-    void win.loadURL(devUrl)
-  } else {
-    void win.loadFile(join(__dirname, '../renderer/index.html'))
+  const store = await createDataStore({ root, device })
+  registerData(store)
+
+  try {
+    history = await createHistoryService({ root, device, store })
+    registerHistory(history)
+    history.start()
+  } catch (e) {
+    console.error('[history] disabled:', e) // e.g. git missing; the app still starts
   }
+
+  let settings: Settings = await loadSettings(store)
+  store.watch((change) => {
+    if (change.type === 'settings') void loadSettings(store).then((s) => (settings = s))
+  })
+  registerAi(createAiLayer({ settings: () => settings, logPath: join(app.getPath('userData'), 'ai-log.jsonl') }))
+
+  registerShell(store)
+  shell = await startShell({
+    store,
+    devUrl: app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'],
+    preloadPath: join(__dirname, '../preload/index.js'),
+    rendererIndexPath: join(__dirname, '../renderer/index.html'),
+  })
 }
 
-void app.whenReady().then(async () => {
-  await registerModules()
-  createWindow()
-})
+void app.whenReady().then(start)
 
-app.on('window-all-closed', () => {
-  app.quit()
+let flushed = false
+app.on('before-quit', (event) => {
+  if (flushed || !history) return
+  event.preventDefault()
+  flushed = true
+  void history.close().finally(() => {
+    shell?.dispose()
+    app.quit()
+  })
 })

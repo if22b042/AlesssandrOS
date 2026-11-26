@@ -1,1 +1,1 @@
-export {}
+export { neutralSummaryPrompt } from './summary'

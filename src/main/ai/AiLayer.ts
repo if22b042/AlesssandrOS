@@ -47,11 +47,28 @@ export interface AiResult {
   output?: string
   /** Set when queued for retry (FR-AI-08) or failed; never contains private content. */
   error?: string
+  /** True when the task was not run but queued for a later retry (provider unavailable). */
+  queued?: boolean
   durationMs: number
+}
+
+export interface ProviderStatus {
+  /** Tasks waiting for a retry or a scheduled time. */
+  queued: number
+  /** Last calm, content-free problem message; cleared by the next success. */
+  lastError?: string
+}
+
+export interface AiStatus {
+  local: ProviderStatus
+  claude: ProviderStatus
 }
 
 export interface AiLayer {
   run(request: AiRequest): Promise<AiResult>
+  /** Background batch (FR-AI-06): not started before `notBefore` (epoch ms or Date). Resolves like `run`. */
+  schedule(request: AiRequest, notBefore: number | Date): Promise<AiResult>
+  status(): AiStatus
 }
 
 export interface GatedRequest {

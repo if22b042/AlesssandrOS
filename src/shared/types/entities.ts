@@ -44,6 +44,7 @@ export type RecurrenceRule = z.infer<typeof recurrenceRuleSchema>
 
 export const blockKindSchema = z.enum(['lecture', 'study', 'training', 'project', 'game', 'appointment', 'other'])
 export const blockStatusSchema = z.enum(['planned', 'done', 'auto-done', 'partly', 'skipped', 'missed', 'cancelled'])
+export type BlockStatus = z.infer<typeof blockStatusSchema>
 
 export const blockSchema = z.object({
   ...baseShape,
@@ -248,5 +249,6 @@ export interface EntityFile<T extends BaseEntity = AnyEntity> {
  * Types whose content is private (BR-02). `tito` and `mail-summary` are not Markdown entities
  * (daily JSONL / mail module output) but are private data classes the privacy gate must know.
  */
-export const PRIVATE_ENTITY_TYPES = ['thought', 'review', 'feedback', 'workout', 'tito', 'mail-summary'] as const
+/** `command` holds raw typed text (may contain thoughts); `suggestion` reasons may quote thoughts (BR-09). */
+export const PRIVATE_ENTITY_TYPES = ['thought', 'review', 'feedback', 'workout', 'command', 'suggestion', 'tito', 'mail-summary'] as const
 export type PrivateEntityType = (typeof PRIVATE_ENTITY_TYPES)[number]

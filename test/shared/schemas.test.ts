@@ -138,6 +138,6 @@ describe('entity details', () => {
   })
 
   it('lists private types for the privacy gate (BR-02)', () => {
-    expect(PRIVATE_ENTITY_TYPES).toEqual(['thought', 'review', 'feedback', 'workout', 'tito', 'mail-summary'])
+    expect(PRIVATE_ENTITY_TYPES).toEqual(['thought', 'review', 'feedback', 'workout', 'command', 'suggestion', 'tito', 'mail-summary'])
   })
 })
