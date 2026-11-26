@@ -225,6 +225,8 @@ export const settingsSchema = z.object({
   type: z.literal('settings'),
   autostart: z.boolean(),
   escapeHotkey: z.string().min(1),
+  /** Command bar hotkey (FR-AL-40); default Control+Alt+Space. */
+  commandHotkey: z.string().min(1).optional(),
   timeZone: z.string().min(1),
   localModel: z.string().min(1),
   titoExclude: z.array(z.string()),
