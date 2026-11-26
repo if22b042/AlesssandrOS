@@ -262,7 +262,7 @@ export async function createDataStore(options: DataStoreOptions): Promise<FileDa
   function chooseName(type: EntityType, fm: Record<string, unknown>): string {
     const folder = TYPE_FOLDERS[type]
     let base: string
-    if (type === 'thought') base = String(fm['date'])
+    if (type === 'thought' || type === 'mail-day') base = String(fm['date'])
     else if (type === 'settings') base = 'settings'
     else {
       const text = [fm['title'], fm['label'], fm['text']].find((v): v is string => typeof v === 'string') ?? ''

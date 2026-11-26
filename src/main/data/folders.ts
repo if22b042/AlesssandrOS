@@ -14,6 +14,7 @@ export const TYPE_FOLDERS: Record<EntityType, string> = {
   command: 'alessandro/commands',
   suggestion: 'alessandro/suggestions',
   workout: 'carmine/workouts',
+  'mail-day': 'emilio/mail',
   settings: 'settings',
 }
 
@@ -32,6 +33,7 @@ export const MAIN_DATE_FIELD: Record<EntityType, string> = {
   command: 'created',
   suggestion: 'created',
   workout: 'start',
+  'mail-day': 'date',
   settings: 'created',
 }
 

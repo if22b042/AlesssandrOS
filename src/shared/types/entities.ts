@@ -173,6 +173,33 @@ export const workoutSchema = z.object({
 })
 export type Workout = z.infer<typeof workoutSchema>
 
+// ---- Emilio: mail summaries (FR-EMI-03..11; private; never full mail bodies, FR-EMI-10) --------------
+
+export const mailItemSchema = z.object({
+  account: z.enum(['gmail', 'sogo']),
+  messageId: z.string().min(1),
+  from: z.string(),
+  subject: z.string(),
+  date: isoDateTimeSchema,
+  summary: z.string(),
+  importance: z.enum(['important', 'normal', 'low']),
+  why: z.string().optional(),
+  /** User correction of the classification (FR-EMI-05). */
+  corrected: z.enum(['important', 'normal', 'low']).optional(),
+  kind: z.enum(['plain', 'reservation', 'timetable-change', 'deadline', 'command']).optional(),
+})
+export type MailItem = z.infer<typeof mailItemSchema>
+
+/** One file per Vienna day with the summaries of that day's mail. */
+export const mailDaySchema = z.object({
+  ...baseShape,
+  type: z.literal('mail-day'),
+  date: isoDateSchema,
+  items: z.array(mailItemSchema),
+  private: z.literal(true),
+})
+export type MailDay = z.infer<typeof mailDaySchema>
+
 export const commandSchema = z.object({
   ...baseShape,
   type: z.literal('command'),
@@ -217,6 +244,7 @@ export const ENTITY_SCHEMAS = {
   feedback: feedbackSchema,
   command: commandSchema,
   workout: workoutSchema,
+  'mail-day': mailDaySchema,
   suggestion: suggestionSchema,
   settings: settingsSchema,
 } as const
@@ -232,6 +260,7 @@ export interface EntityByType {
   feedback: Feedback
   command: Command
   workout: Workout
+  'mail-day': MailDay
   suggestion: Suggestion
   settings: Settings
 }
@@ -250,5 +279,5 @@ export interface EntityFile<T extends BaseEntity = AnyEntity> {
  * (daily JSONL / mail module output) but are private data classes the privacy gate must know.
  */
 /** `command` holds raw typed text (may contain thoughts); `suggestion` reasons may quote thoughts (BR-09). */
-export const PRIVATE_ENTITY_TYPES = ['thought', 'review', 'feedback', 'workout', 'command', 'suggestion', 'tito', 'mail-summary'] as const
+export const PRIVATE_ENTITY_TYPES = ['thought', 'review', 'feedback', 'workout', 'command', 'suggestion', 'mail-day', 'tito', 'mail-summary'] as const
 export type PrivateEntityType = (typeof PRIVATE_ENTITY_TYPES)[number]

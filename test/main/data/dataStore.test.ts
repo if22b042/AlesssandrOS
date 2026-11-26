@@ -34,6 +34,13 @@ const samples: Record<EntityType, Record<string, unknown>> = {
   review: { ...base, type: 'review', kind: 'daily', rangeStart: '2026-11-25', rangeEnd: '2026-11-25', private: true },
   feedback: { ...base, type: 'feedback', target: 'schedule', text: 'Mornings are too early', private: true },
   command: { ...base, type: 'command', raw: 'move run to 18:00' },
+  'mail-day': {
+    ...base,
+    type: 'mail-day',
+    date: '2026-12-01',
+    items: [{ account: 'gmail', messageId: '<a@b>', from: 'Example', subject: 'Hello', date: '2026-12-01T08:00+01:00', summary: 'A test mail.', importance: 'normal' }],
+    private: true,
+  },
   workout: {
     ...base,
     type: 'workout',
