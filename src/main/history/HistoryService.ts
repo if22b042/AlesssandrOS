@@ -1,0 +1,45 @@
+/** Owner: B2. Every restore is itself a commit and returns the new commit id (FR-SYN-14). */
+
+export interface HistoryEntry {
+  commit: string
+  /** ISO 8601 with offset. */
+  time: string
+  reason: string
+}
+
+export interface FileDiff {
+  path: string
+  a: string
+  b: string
+  /** Unified diff text. */
+  patch: string
+}
+
+export interface BackupInfo {
+  id: string
+  /** ISO 8601 with offset. */
+  time: string
+  sizeBytes: number
+}
+
+export interface IntegrityReport {
+  ok: boolean
+  problems: string[]
+}
+
+export interface HistoryService {
+  /** Commits all pending changes in the data folder; resolves to the commit id, or null if nothing changed. */
+  commitPending(reason: string): Promise<string | null>
+  fileHistory(path: string): Promise<HistoryEntry[]>
+  /** `a` and `b` are commit ids. */
+  diff(path: string, a: string, b: string): Promise<FileDiff>
+  /** Restores one file to `version` (commit id). Resolves to the new commit id. */
+  restoreFile(path: string, version: string): Promise<string>
+  /** Restores everything under `scopePath` to its state at `isoTime`. Resolves to the new commit id. */
+  restoreAt(scopePath: string, isoTime: string): Promise<string>
+  backupNow(): Promise<BackupInfo>
+  listBackups(): Promise<BackupInfo[]>
+  /** Resolves to the new commit id. */
+  restoreBackup(id: string): Promise<string>
+  integrityCheck(): Promise<IntegrityReport>
+}
