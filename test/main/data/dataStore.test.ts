@@ -27,7 +27,7 @@ const samples: Record<EntityType, Record<string, unknown>> = {
     status: 'planned',
   },
   milestone: { ...base, type: 'milestone', title: 'Exam', date: '2027-02-10' },
-  goal: { ...base, type: 'goal', title: 'Half marathon', colour: '#3a7bd5', goalType: 'athletic', startDate: '2026-11-01' },
+  goal: { ...base, type: 'goal', title: 'Half marathon', colour: 'goal-4', goalType: 'athletic', startDate: '2026-11-01' },
   'recurring-task': { ...base, type: 'recurring-task', title: 'Water plants', interval: { unit: 'days', n: 3 }, lastReset: stamp },
   constraint: { ...base, type: 'constraint', label: 'Sleep', weekdays: [1, 2, 3], startTime: '23:00', endTime: '07:00', kind: 'sleep' },
   thought: { ...base, type: 'thought', date: '2026-11-26', thoughts: ['a', 'b'] },
@@ -247,7 +247,7 @@ describe('watcher', () => {
     await fs.mkdir(join(root, TYPE_FOLDERS.goal), { recursive: true })
     await fs.writeFile(
       join(root, rel),
-      `---\nid: ${id}\ntype: goal\ntitle: By hand\ncolour: "#112233"\ngoalType: personal\nstartDate: 2026-11-01\ncreated: ${stamp}\nupdated: ${stamp}\ndevice: laptop\n---\n`,
+      `---\nid: ${id}\ntype: goal\ntitle: By hand\ncolour: goal-2\ngoalType: personal\nstartDate: 2026-11-01\ncreated: ${stamp}\nupdated: ${stamp}\ndevice: laptop\n---\n`,
     )
     await sleep(1000)
     expect(changes).toEqual([{ kind: 'added', type: 'goal', id, path: rel }])

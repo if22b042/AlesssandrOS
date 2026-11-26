@@ -33,7 +33,7 @@ const samples: Record<EntityType, Record<string, unknown>> = {
     ...base,
     type: 'goal',
     title: 'Half marathon',
-    colour: '#3a7bd5',
+    colour: 'goal-4',
     goalType: 'athletic',
     startDate: '2026-11-01',
     targetValue: { kind: 'time', value: '1:45:00' },
