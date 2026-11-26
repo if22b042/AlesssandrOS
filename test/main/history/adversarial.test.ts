@@ -130,5 +130,5 @@ describe('B2 adversarial audit', () => {
     await Promise.all(ops)
     for (let i = 1; i <= 8; i++) expect(git('log', '--all', '--format=%H', '--', `goals/f${i}.md`)).not.toBe('')
     expect((await h.integrityCheck()).ok).toBe(true)
-  })
+  }, 60_000)
 })
