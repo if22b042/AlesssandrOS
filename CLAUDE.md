@@ -17,24 +17,31 @@ Follows the user-level `agentize` skill (fixed principles live there; this secti
 - Push: allowed to working branches on the private GitHub repo once its remote is set (never to `main` directly). `gh`: not installed → print the compare link instead of opening PRs.
 - Commits as the user only: existing git identity, no `Co-Authored-By: Claude`, no "Generated with Claude Code", never change git config.
 - Risky areas (force NON_TRIVIAL/SIGNIFICANT): AI layer + privacy gate (BR-02); data layer, git history, backups, restore (BR-04, BR-11, FR-SYN-10..18); credential handling (BR-05); anything writing to `~/.claude` (BR-06); Tito recording; sync/conflict handling.
-- Banned models: none so far (re-check with `opencode models` each session; there is no `--refresh` flag).
-- Privacy: never send to outside models (OpenCode/Gemini builders, verifiers) or web search:
+- Banned models: all `google/*` (Gemini) and `opencode/big-pickle` (user decision 2026-11-26); `opencode/flint-40b-free` (timed out), `opencode/tidepool-alpha-free` (unavailable), `opencode/nemotron-3.5-lightning-free` (wrong ISO week at year boundary, slow). Re-check with `opencode models` each session; no `--refresh` flag.
+- Privacy: never send to outside models (OpenCode builders, verifiers) or web search:
   the user's AlessandrOS data (`A:\Documents\AlessandrOS-data`: thoughts, reviews, mails, Tito logs, calendar contents),
   credentials and account details (Moodle, SOGo, Gmail, tokens), uni material (Moodle PDFs, notes on them),
   and the contents of Claude chat files (`~/.claude/projects`; describe structure only).
-  Builders get code and synthetic test data only. Google preview models may train on prompts: assume all external providers might.
+  Builders get code and synthetic test data only. Free and stealth models may train on prompts: assume all external providers do.
 - Extras: frontend-chain yes (all UI work) · security-audit only when the user asks · code graph: none yet.
 
 ### Model table (volatile, update when models change)
+Smoke test 2026-11-26: one TypeScript task (ISO week number + year-boundary note), `opencode run`, 150 s timeout.
+
 | Model | Family | Best for | Weak at | Context / cost |
 | :-- | :-- | :-- | :-- | :-- |
-| `google/gemini-3-flash-preview` | Gemini | small/medium patches, verifier for non-Gemini builds | untested here on large refactors | large / cheap; answered in ~40 s elsewhere |
-| `google/gemini-3.1-pro-preview` | Gemini | multi-file features, LARGE context | slower | large / paid tier |
-| `opencode/deepseek-v4.1-flash-free` | DeepSeek | small patches, verifier for Gemini builds | untested here | free, shared quota |
-| `opencode/big-pickle` | OpenCode | fallback builder | untested here | free, shared quota |
-| `google/gemini-3.6-flash` | Gemini | — | hung silently in a previous field test | avoid until re-tested |
-| Claude (session / subagent) | Claude | planning, briefs, risky areas, escalation, final review | cost (Pro allowance) | — |
+| `opencode/hy4-flash-free` | Tencent Hunyuan | default OpenCode builder: small/medium patches, pure logic | untested on large multi-file work | free, shared quota; correct in 6 s |
+| `opencode/beam-free` | unknown (stealth) | second builder, OpenCode-side verifier | provenance unknown | free; correct in 9 s |
+| `opencode/iceman-free` | unknown (stealth) | builder / verifier fallback | provenance unknown | free; correct in 16 s |
+| `opencode/seaglass-alpha-free` | unknown (stealth, alpha) | fallback only | slow, alpha | free; correct in 48 s |
+| `opencode/deepseek-v4.1-flash-free` | DeepSeek | small patches | free quota exhausted on test day | free, shared quota |
+| `opencode/mimo-v2.6-flash-free` | Xiaomi MiMo | small patches | free quota exhausted on test day | free, shared quota |
+| `opencode/nemotron-3.5-super-vl-free` | NVIDIA | vision checks | free quota exhausted on test day | free, shared quota |
+| Claude Opus 5.5 (session) | Claude | planning, contracts, briefs, risky-area audits | Pro allowance cost | top tier, use sparingly |
+| Claude Sonnet 5.5 (subagent) | Claude | risky-area builds, UI builds with skills (frontend-chain), prompt design | cost | mid tier, main Claude builder |
+| Claude Haiku 5.5 (subagent) | Claude | verifying OpenCode builds, test review, small fixes | complex design | small tier, cheap |
 
-Defaults: small patch → `opencode/deepseek-v4.1-flash-free`; multi-file → `google/gemini-3.1-pro-preview`;
-LARGE context / diff review → `google/gemini-3.1-pro-preview`; verifier → a different family than the builder
-(Gemini builder → DeepSeek or Claude subagent; DeepSeek builder → Gemini); risky areas → Claude builds or Claude verifies.
+Defaults: small patch / pure logic → `hy4-flash-free`; second opinion or parallel builder → `beam-free`;
+UI and anything needing skills → Sonnet subagent (OpenCode models cannot load skills);
+risky areas → Sonnet builds, Opus audits; verifier → other family (OpenCode build → Haiku/Sonnet; Claude build → hy4/beam).
+All free OpenCode models share daily quotas: if several fail at once, stop and report.
