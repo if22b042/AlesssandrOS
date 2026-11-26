@@ -228,6 +228,21 @@ export const settingsSchema = z.object({
   timeZone: z.string().min(1),
   localModel: z.string().min(1),
   titoExclude: z.array(z.string()),
+  /** Backup destinations (FR-SYN-10); empty = default next to the data folder. */
+  backupTargets: z.array(z.string()).optional(),
+  /** Accounts: user names only; passwords/tokens live in the encrypted secret store (BR-05). */
+  moodle: z.object({ baseUrl: z.string().url(), user: z.string().optional() }).optional(),
+  sogo: z.object({ user: z.string().min(1) }).optional(),
+  mail: z
+    .object({
+      gmail: z.object({ user: z.string().min(1), address: z.string().optional() }).optional(),
+      sogo: z.object({ user: z.string().min(1), address: z.string().optional(), host: z.string().optional() }).optional(),
+      alwaysImportant: z.array(z.string()),
+      neverImportant: z.array(z.string()),
+    })
+    .optional(),
+  /** Vienna by default (Matteo, FR-MAT-01). */
+  weather: z.object({ lat: z.number(), lon: z.number(), place: z.string() }).optional(),
 })
 export type Settings = z.infer<typeof settingsSchema>
 
