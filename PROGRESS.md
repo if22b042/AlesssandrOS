@@ -3,7 +3,7 @@
 Plain-language status of what is built, what you need to do, and what you can test.
 Updated after every finished piece of work.
 
-Last updated: 2026-11-26, 15:55
+Last updated: 2026-11-26, 16:45
 
 ---
 
@@ -17,6 +17,11 @@ Last updated: 2026-11-26, 15:55
 
 | Piece | What it means for you |
 |---|---|
+| **Moodle sync + safe passwords (phase 2, no screen yet)** | Signs in to FHTW Moodle (only the access key is kept, encrypted for your Windows user; your password is never stored), downloads course files into `uni/<semester>/<course>/`, and turns assignment deadlines into milestones. Not yet tried against the real Moodle: the first real sign-in needs a screen. |
+| **CIS timetable import (phase 2, no screen yet)** | Reads the calendar file from CIS, including repeating lectures, time-zone changes, moved and cancelled lectures. Re-importing a newer file updates only what changed, never deletes, and keeps your own edits. |
+| **Command bar understanding** | Understands typed lines in English, German and Italian: `run 6 km tomorrow 7:00`, `thought: …`, `todo TrackLab: …`, `bench 5x5 80`, `run 5x1km 4:30`. Explicit lines run instantly; anything the AI had to guess is shown to you first. |
+| **B4: Tito** | Records which app is in front (every 5 s), idle time, split per day, with an exclude list. Tested for real on this PC. Time while the PC sleeps is not counted. |
+| **B7a: ritual logic** | Decides what counts as done (from Tito and logged workouts), finds missed blocks, plans catch-up after gaps, counts consistency without streak punishment, and picks surprise celebrations. |
 | **B6: AI layer + privacy check** | All AI goes through one place. Your private data (thoughts, reviews, feedback, workouts, commands, suggestions, screen-time, mail) can only go to the local model on your PC. If a task needs Claude, the local model first writes a neutral summary, and that summary is checked word by word: if it repeats your text, an e-mail, a phone number or a link, it is thrown away and nothing is sent. Claude runs with all tools switched off, in an empty folder. If a model is not available, the task waits calmly and retries later. |
 | **B2: history and restore** | Every change to your notes is saved in a history automatically (at most once a minute). You can see every version of a file, compare two versions, bring back one file, a folder, or everything "as of Tuesday 18:00", and recover deleted files. A restore never destroys anything: it is itself a new version you can undo. Nightly backups copy everything including the full history. I tried hard to break it (odd file names, path tricks, undoing a big restore, exact bytes, many things at once) and it held. |
 | **B3: shell** | The app opens full-screen, has a tray icon, hides instead of closing, starts with Windows (only in the real build, not while developing), and has an escape hotkey (Win+Esc; if Windows blocks it, Ctrl+Alt+H). The home screen is still a plain placeholder: greeting, date, and a small settings panel. |
@@ -28,13 +33,12 @@ Last updated: 2026-11-26, 15:55
 
 ## In progress right now
 
-- **B4: Tito** (records which app is in focus; stays on your PC only)
-- **B7a: ritual logic** (what counts as done from evidence, missed blocks, catch-up after gaps, consistency, surprise celebrations)
+- **Steam game detection** and **Claude chat index** are built but not yet independently checked (not committed).
 
 ## Coming next (no input needed from you)
 
-- B8b: understanding free text typed into the command bar
-- Phase 2 non-screen parts: CIS calendar file import, SOGo calendar sync, Moodle sign-in and course sync
+- Check and commit Steam detection and the chat index
+- SOGo calendar sync, mail (Emilio) back end
 
 ## Waiting on you
 
