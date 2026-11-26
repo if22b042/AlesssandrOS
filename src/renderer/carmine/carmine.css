@@ -1,0 +1,106 @@
+/* Hallmark · shape: app screen · genre: atmospheric · theme: Midnight (deal 2/3, seed personal-full-screen-desktop-app-f61f·c3f07601·2026-11-26·r0)
+ * nav: left dock · signature: the night clock and the day line · states: loading, empty, error, full
+ * axes: dark/grotesk-sans/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, the dock plus one huge numeral is a known night-instrument shape; scale of the clock and the real day line carry it instead of tiles */
+/* Carmine: workout log, entry grids, progress charts. Tokens only; transform/opacity motion only. */
+
+.carmine { display: grid; gap: var(--space-xl); align-content: start; }
+.carmine-section { display: grid; gap: var(--space-lg); align-content: start; }
+.carmine-block { display: grid; gap: var(--space-md); }
+.carmine-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-md); }
+.carmine-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.carmine-skeleton { display: grid; gap: var(--space-sm); max-width: 60rem; }
+
+.carmine-tabs { display: flex; flex-wrap: wrap; gap: var(--space-xs); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.carmine-tab { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-md); color: var(--color-muted); font-weight: 500; text-decoration: none; }
+.carmine-tab:hover { color: var(--color-ink); background: var(--color-paper-2); }
+.carmine-tab[aria-current="page"] { color: var(--color-ink); box-shadow: inset 0 -2px 0 var(--color-accent); }
+.carmine-tab:focus-visible { outline-offset: -2px; }
+.carmine-back { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-muted); }
+.carmine-back:hover { color: var(--color-ink); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: var(--text-md); }
+.table caption { text-align: left; }
+.table th, .table td { padding: var(--space-xs) var(--space-md) var(--space-xs) 0; text-align: left; vertical-align: middle; border-top: var(--rule-hair) solid var(--color-rule); }
+.table thead th { padding-top: 0; border-top: 0; border-bottom: var(--rule-hair) solid var(--color-rule-2); font-size: var(--text-sm); font-weight: 500; color: var(--color-muted); }
+.table tbody th { font-weight: 500; }
+.table td.num { white-space: nowrap; }
+.table tfoot th, .table tfoot td { border-top: var(--rule-hair) solid var(--color-rule-2); font-weight: 500; }
+.log-table tbody tr[data-open] > * { border-top-color: var(--color-rule-2); }
+.log-title { width: 40%; }
+.row-toggle { min-height: 44px; padding: 0; background: transparent; color: var(--color-ink); border: 0; font-weight: 500; text-align: left; cursor: pointer; }
+.row-toggle:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.16em; }
+.detail-row > td { padding: var(--space-sm) 0 var(--space-lg); background: var(--color-paper-2); }
+.detail-row .table, .detail-row p { margin-inline: var(--space-md); width: auto; }
+.detail-row .table { width: calc(100% - 2 * var(--space-md)); }
+
+/* Entry */
+.entry { display: grid; gap: var(--space-lg); max-width: 60rem; }
+.entry-head { display: grid; gap: var(--space-md); }
+.entry-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-md); }
+.entry-fields .field { max-width: none; }
+.entry-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
+.entry-errors { margin: 0; padding: 0 0 0 var(--space-md); color: var(--color-error); }
+.entry-errors li { max-width: 65ch; }
+select.field-input { padding-right: var(--space-sm); }
+.exercise { display: grid; gap: var(--space-sm); margin: 0; padding: var(--space-md) 0 0; border: 0; border-top: var(--rule-hair) solid var(--color-rule-2); min-width: 0; }
+.exercise-head { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-md); }
+.exercise-name { display: grid; gap: var(--space-2xs); flex: 1 1 16rem; max-width: 28rem; }
+.exercise-hint { color: var(--color-muted); font-size: var(--text-sm); }
+.set-grid { display: grid; gap: var(--space-2xs); }
+.set-row { display: grid; grid-template-columns: 2rem repeat(3, minmax(4.5rem, 7rem)) 5rem auto; align-items: center; gap: var(--space-sm); }
+.set-head { align-items: end; }
+.set-index { color: var(--color-muted); }
+.set-row .field-input { width: 100%; min-width: 0; text-align: right; }
+.warmup { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+.warmup input { width: 20px; height: 20px; margin: 0; accent-color: var(--color-accent); }
+.quickfill { display: grid; gap: var(--space-md); }
+.quickfill-group { display: grid; gap: var(--space-xs); margin: 0; padding: 0; border: 0; min-width: 0; }
+.quickfill-group legend { padding: 0; }
+.quickfill-row { display: flex; flex-wrap: wrap; align-items: start; gap: var(--space-md); }
+.quickfill-row .field { max-width: 14rem; }
+.quickfill-row .btn { align-self: end; }
+.split-table .field-input { min-width: 5rem; width: 100%; }
+.split-table td { padding-right: var(--space-sm); }
+
+/* Progress figures */
+.figures { display: flex; flex-wrap: wrap; gap: var(--space-xl); align-items: end; }
+.figure-block { display: grid; gap: var(--space-2xs); }
+.figure-label { font-size: var(--text-sm); font-weight: 500; color: var(--color-muted); }
+.figure-big { margin: 0; font-family: var(--font-display); font-stretch: var(--display-stretch); font-weight: var(--display-weight); font-size: clamp(4rem, 9vw, 8rem); letter-spacing: var(--tracking-display); line-height: 1; font-variant-numeric: tabular-nums; }
+.figure-mid { margin: 0; font-family: var(--font-display); font-stretch: var(--display-stretch); font-weight: var(--display-weight); font-size: var(--text-3xl); letter-spacing: var(--tracking-display); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.figure-unit { font-size: 0.35em; color: var(--color-muted); letter-spacing: 0; }
+.figure-mid .figure-unit { font-size: 0.6em; }
+.target { color: var(--color-muted); }
+
+/* Charts */
+.charts { display: grid; gap: var(--space-xl); grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); }
+.chart { display: grid; gap: var(--space-sm); margin: 0; align-content: start; min-width: 0; }
+.chart-summary { color: var(--color-muted); font-size: var(--text-sm); }
+.chart-svg { width: 100%; height: auto; background: var(--color-paper-2); }
+.chart-grid { stroke: var(--color-rule); stroke-width: 1; }
+.chart-tick, .chart-axis-title { fill: var(--color-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chart-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.chart-point { fill: currentColor; stroke: var(--color-paper-2); stroke-width: 1; }
+.chart-bar { fill: var(--color-ink-2); }
+.chart-legend { display: flex; flex-wrap: wrap; gap: var(--space-md); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+.chart-legend li { display: inline-flex; align-items: center; gap: var(--space-xs); }
+.chart-swatch { width: 12px; height: 12px; }
+.chart-data summary { min-height: 44px; display: inline-flex; align-items: center; color: var(--color-muted); font-size: var(--text-sm); cursor: pointer; }
+.chart-data summary:hover { color: var(--color-ink); }
+.chart-data[open] summary { margin-bottom: var(--space-xs); }
+.chart-data .table { font-size: var(--text-sm); }
+
+@media (max-width: 40rem) {
+  .set-row { grid-template-columns: 1.5rem repeat(3, minmax(3.5rem, 1fr)) 3rem; }
+  .set-row > .btn { grid-column: 1 / -1; justify-self: start; }
+  .set-head > span:last-child { display: none; }
+}
+
+/* Remaining interactive states (primitives carry their own in ui.css). */
+.carmine-tab:active, .carmine-back:active, .chart-data summary:active { background: var(--color-paper-3); }
+.row-toggle:active { color: var(--color-muted); }
+.row-toggle:disabled { color: var(--color-muted); cursor: not-allowed; }
+select.field-input:disabled, .set-row .field-input:disabled { color: var(--color-muted); cursor: not-allowed; }

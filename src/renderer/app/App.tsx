@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
+import { Carmine } from '../carmine'
+import { Search } from '../command'
 import { Home } from '../home/Home'
-import { destinationForShortcut, DESTINATIONS, SETTINGS_ROUTE } from '../lib/routes'
+import { Orazio } from '../orazio'
+import { destinationForShortcut, DESTINATIONS, SEARCH_ROUTE, SETTINGS_ROUTE } from '../lib/routes'
+import { Rituals, useMorningAutoOpen } from '../rituals'
+import { Umberto } from '../umberto'
 import { Settings } from '../settings/Settings'
 import { Dock } from './Dock'
 import { Placeholder } from './Placeholder'
@@ -10,6 +15,7 @@ import './shell.css'
 export function App() {
   const route = useRoute()
   const [menuOpen, setMenuOpen] = useState(false)
+  useMorningAutoOpen()
 
   useEffect(() => {
     function onKey(e: KeyboardEvent): void {
@@ -29,7 +35,7 @@ export function App() {
   }, [])
 
   const destination = DESTINATIONS.find((d) => d.id === route)
-  const title = route === SETTINGS_ROUTE ? 'Settings' : (destination?.name ?? 'Home')
+  const title = route === SETTINGS_ROUTE ? 'Settings' : route === SEARCH_ROUTE ? 'Search' : (destination?.name ?? 'Home')
 
   return (
     <div className="shell">
@@ -49,8 +55,18 @@ export function App() {
       <main className="screen" id="main">
         {route === 'home' ? (
           <Home />
+        ) : route === 'orazio' ? (
+          <Orazio />
         ) : route === SETTINGS_ROUTE ? (
           <Settings />
+        ) : route === SEARCH_ROUTE ? (
+          <Search />
+        ) : route === 'carmine' ? (
+          <Carmine />
+        ) : route === 'alessandro' ? (
+          <Rituals />
+        ) : route === 'umberto' ? (
+          <Umberto />
         ) : destination ? (
           <Placeholder destination={destination} />
         ) : null}

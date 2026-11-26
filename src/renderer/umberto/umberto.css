@@ -1,0 +1,98 @@
+/* Hallmark · shape: app screen · genre: atmospheric · theme: Midnight (deal 2/3, seed personal-full-screen-desktop-app-f61f·c3f07601·2026-11-26·r0)
+ * nav: left dock · signature: the night clock and the day line · states: loading, empty, error, full
+ * axes: dark/grotesk-sans/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, the dock plus one huge numeral is a known night-instrument shape; scale of the clock and the real day line carry it instead of tiles */
+/* Umberto: courses, files, the PDF reader and its notes column. Tokens only. */
+
+.umberto { min-width: 0; }
+.umb-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-md); }
+.umb-note { color: var(--color-muted); font-size: var(--text-sm); }
+.umb-warn { color: var(--color-error); }
+.umb-skeleton { display: grid; gap: var(--space-sm); }
+.umb-empty { display: grid; gap: var(--space-lg); }
+.umb-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+.umb-sep { flex: 1 1 0; }
+
+.umb-signin { display: grid; justify-items: start; gap: var(--space-sm); max-width: 28rem; padding: var(--space-lg) 0; border-top: var(--rule-hair) solid var(--color-rule); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.umb-signin .field { width: 100%; }
+
+.umb-library { display: grid; gap: var(--space-lg); align-content: start; }
+.umb-split { display: grid; gap: var(--space-xl); align-items: start; }
+@media (min-width: 70rem) { .umb-split { grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr); } }
+
+.umb-courses ul { list-style: none; margin: 0; padding: 0; }
+.umb-course { display: grid; gap: var(--space-3xs); width: 100%; min-height: 56px; padding: var(--space-xs) var(--space-md); text-align: left; background: transparent; color: var(--color-ink); border: 0; border-top: var(--rule-hair) solid var(--color-rule); cursor: pointer; }
+.umb-courses li:last-child .umb-course { border-bottom: var(--rule-hair) solid var(--color-rule); }
+.umb-course:hover { background: var(--color-paper-2); }
+.umb-course:active { background: var(--color-paper-3); transform: translateY(1px); }
+.umb-course[aria-current="true"] { background: var(--color-paper-3); box-shadow: inset 2px 0 0 var(--color-accent); }
+.umb-course:focus-visible { outline-offset: -2px; }
+.umb-course-name { font-weight: 500; overflow-wrap: anywhere; }
+.umb-course-meta { font-size: var(--text-sm); color: var(--color-muted); }
+.umb-courses .umb-add { margin-top: var(--space-lg); }
+
+.umb-files { display: grid; gap: var(--space-md); align-content: start; min-width: 0; }
+.umb-files-head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: var(--space-md); }
+.umb-add { display: grid; justify-items: start; gap: var(--space-xs); }
+.umb-errors { margin: 0; padding-left: var(--space-md); font-size: var(--text-sm); color: var(--color-error); }
+
+.umb-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.umb-table th, .umb-table td { padding: var(--space-xs) var(--space-sm); text-align: left; vertical-align: middle; border-top: var(--rule-hair) solid var(--color-rule); }
+.umb-table thead th { font-size: var(--text-sm); font-weight: 500; color: var(--color-muted); border-top: 0; }
+.umb-table tbody tr:last-child > * { border-bottom: var(--rule-hair) solid var(--color-rule); }
+.umb-table tbody tr:hover { background: var(--color-paper-2); }
+.umb-file-name { font-weight: 500; overflow-wrap: anywhere; }
+.umb-num { text-align: right !important; white-space: nowrap; }
+.umb-status { font-size: var(--text-sm); color: var(--color-ink-2); }
+.umb-actions { text-align: right !important; white-space: nowrap; }
+.umb-row-error { font-weight: 400; color: var(--color-error); }
+
+.umb-reader { display: grid; gap: var(--space-md); align-content: start; }
+.umb-reader-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
+.umb-reader-title { font-size: var(--text-xl); max-width: 40ch; }
+.umb-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+.umb-pager { display: flex; align-items: center; gap: var(--space-xs); }
+.umb-page-input { width: 4.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.umb-zoom { min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.umb-search { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+.umb-search .field-input { width: 14rem; }
+
+.umb-workspace { display: grid; gap: var(--space-md); align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 64rem) { .umb-workspace { grid-template-columns: minmax(0, 1fr) 22rem; } .umb-workspace[data-outline] { grid-template-columns: 14rem minmax(0, 1fr) 22rem; } }
+.umb-pagearea { overflow: auto; height: calc(100dvh - 14rem); min-height: 24rem; padding: var(--space-md); background: var(--color-paper-2); }
+.umb-page { position: relative; width: max-content; margin-inline: auto; background: var(--color-ink); box-shadow: var(--shadow-card); }
+.umb-canvas { display: block; }
+.umb-text { position: absolute; inset: 0; overflow: clip; line-height: 1; }
+.umb-text span, .umb-text br { position: absolute; color: transparent; white-space: pre; cursor: text; transform-origin: 0 0; }
+.umb-text span::selection { background: color-mix(in oklab, var(--color-accent) 40%, transparent); color: transparent; }
+.umb-text span[data-hit] { background: color-mix(in oklab, var(--color-accent) 35%, transparent); }
+
+.umb-outline { overflow: auto; max-height: calc(100dvh - 14rem); border-top: var(--rule-hair) solid var(--color-rule); }
+.umb-outline-list { list-style: none; margin: 0; padding: 0; }
+.umb-outline-list .umb-outline-list { padding-left: var(--space-md); }
+.umb-outline-item { display: block; width: 100%; min-height: 44px; padding: var(--space-2xs) var(--space-sm); text-align: left; background: transparent; color: var(--color-ink); border: 0; cursor: pointer; overflow-wrap: anywhere; }
+.umb-outline-item:hover { background: var(--color-paper-2); }
+.umb-outline-item:active { background: var(--color-paper-3); }
+.umb-outline-item:focus-visible { outline-offset: -2px; }
+
+.umb-notes { display: grid; gap: var(--space-md); align-content: start; max-height: calc(100dvh - 14rem); overflow: auto; padding-left: var(--space-md); border-left: var(--rule-hair) solid var(--color-rule); }
+.umb-notes-head { display: grid; gap: var(--space-xs); justify-items: start; }
+.umb-editor { display: grid; gap: var(--space-xs); }
+.umb-textarea { width: 100%; padding: var(--space-xs) var(--space-sm); resize: vertical; background: var(--color-paper-2); color: var(--color-ink); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); font-size: var(--text-md); line-height: 1.5; }
+.umb-textarea:hover { border-color: var(--color-muted); }
+.umb-note-group { display: grid; gap: var(--space-xs); }
+.umb-note-list { list-style: none; margin: 0; padding: 0; }
+.umb-note-item { display: grid; gap: var(--space-xs); padding: var(--space-sm) 0; border-top: var(--rule-hair) solid var(--color-rule); }
+.umb-note-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.umb-quote { margin: 0; padding-left: var(--space-sm); border-left: 2px solid var(--color-rule-2); color: var(--color-ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.umb-jump { justify-self: start; min-height: 44px; padding: 0 var(--space-xs); background: transparent; color: var(--color-muted); border: 0; font-weight: 500; cursor: pointer; }
+.umb-jump:hover { color: var(--color-ink); background: var(--color-paper-2); }
+.umb-jump:active { background: var(--color-paper-3); }
+
+@media (max-width: 64rem) {
+  .umb-notes { max-height: none; padding-left: 0; border-left: 0; border-top: var(--rule-hair) solid var(--color-rule); padding-top: var(--space-md); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .umb-course:active { transform: none; }
+}
+.umb-textarea:disabled, .umb-course:disabled, .umb-outline-item:disabled, .umb-jump:disabled { color: var(--color-muted); background: var(--color-paper-2); cursor: not-allowed; }

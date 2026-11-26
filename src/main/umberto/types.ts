@@ -1,0 +1,52 @@
+/** Pure types of the Umberto IPC contract (no runtime imports; the renderer imports them type-only). */
+
+export type FileKind = 'pdf' | 'image' | 'text' | 'other'
+
+export interface CourseInfo {
+  /** Id relative to `uni/`: `WS2026/algorithms` or `collections/exam-prep`. */
+  id: string
+  semester: string
+  /** Folder name, shown as the course name. */
+  name: string
+  files: number
+  /** Files that arrived or changed since they were last opened. */
+  fresh: number
+}
+
+export interface SemesterInfo {
+  semester: string
+  courses: CourseInfo[]
+}
+
+export interface CoursesResponse {
+  semesters: SemesterInfo[]
+  collections: CourseInfo[]
+}
+
+export interface UniFile {
+  name: string
+  /** Path relative to `uni/`, forward slashes. */
+  path: string
+  kind: FileKind
+  size: number
+  /** ISO time of the last change. */
+  modified: string
+  badge: 'new' | 'updated' | null
+  /** Moodle took the file down; the local copy is kept. */
+  removed: boolean
+  fromMoodle: boolean
+  notes: number
+}
+
+export interface PdfNote {
+  id: string
+  page: number
+  quote?: string
+  /** Markdown body. */
+  body: string
+}
+
+export interface PdfPosition {
+  page: number
+  zoom?: number
+}

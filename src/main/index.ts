@@ -8,7 +8,10 @@ import { registerData, registerDataEvents } from './data/ipc'
 import { createHistoryService, type GitHistoryService } from './history'
 import { registerHistory } from './history/ipc'
 import { handle } from './ipc'
+import { registerRituals } from './rituals'
 import { migrateSettings, registerWiring, type WiringHandle } from './wiring'
+import { startCommand, type CommandHandle } from './command'
+import { registerUmberto } from './umberto'
 import { registerShell, startShell, type ShellHandle } from './shell'
 import { loadSettings } from './shell/settings'
 import { startTito, type TitoHandle } from '../tito'
@@ -21,6 +24,7 @@ let history: GitHistoryService | undefined
 let shell: ShellHandle | undefined
 let tito: TitoHandle | undefined
 let wiring: WiringHandle | undefined
+let command: CommandHandle | undefined
 
 function dataRoot(): string {
   const fromEnv = process.env['AOS_DATA_DIR']
@@ -55,6 +59,7 @@ async function start(): Promise<void> {
   })
   const ai = createAiLayer({ settings: () => settings, logPath: join(app.getPath('userData'), 'ai-log.jsonl') })
   registerAi(ai)
+  registerRituals({ handle, store, dataRoot: root, device, ai })
 
   // Tito (FR-TIT-01..03): separate utility process; screen-time data stays on this PC.
   tito = startTito({
@@ -72,6 +77,7 @@ async function start(): Promise<void> {
     devUrl: app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'],
     preloadPath: join(__dirname, '../preload/index.js'),
     rendererIndexPath: join(__dirname, '../renderer/index.html'),
+    ...(tito ? { tito } : {}),
   })
   registerDataEvents(store, () => shell?.window)
   wiring = registerWiring({
@@ -86,6 +92,20 @@ async function start(): Promise<void> {
     ...(history ? { history } : {}),
     safeStorage,
     openExternal: (url) => electronShell.openExternal(url),
+  })
+  registerUmberto({ handle, dataRoot: root, openPath: (p) => electronShell.openPath(p) })
+  command = await startCommand({
+    handle,
+    store,
+    dataRoot: root,
+    device,
+    ai,
+    getMainWindow: () => shell?.window,
+    openExternal: (url) => electronShell.openExternal(url),
+    devUrl: app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'],
+    preloadPath: join(__dirname, '../preload/index.js'),
+    rendererIndexPath: join(__dirname, '../renderer/index.html'),
+    isPackaged: app.isPackaged,
   })
   if (!app.isPackaged && process.env['AOS_SCREENSHOT']) void devScreenshots(process.env['AOS_SCREENSHOT'])
 }
@@ -120,6 +140,7 @@ app.on('before-quit', (event) => {
   event.preventDefault()
   flushed = true
   void Promise.allSettled([tito?.stop(), history.close()]).finally(() => {
+    command?.dispose()
     shell?.dispose()
     app.quit()
   })

@@ -1,0 +1,191 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import type { Block, Goal, RecurrenceRule } from '../../shared/types'
+import { Button, Field } from '../ui'
+import { addDays, dateOf, daysBetween, formatTime, isoAt, minutesOf, parseTime } from './dates'
+import { endMinutes, type DaySpan } from './drag'
+import { CheckField, SelectField, TextAreaField } from './forms'
+import { KIND_LABELS, STATUS_OPTIONS, weekdayShortName } from './format'
+import type { BlockFields } from './recurrence'
+
+export interface EditorSeed {
+  /** The block as shown, or null for a new one. */
+  target: Block | null
+  fields: BlockFields
+  notes: string
+}
+
+export interface BlockEditorProps {
+  seed: EditorSeed
+  goals: Goal[]
+  busy: boolean
+  error: string | null
+  onSave: (fields: BlockFields, notes: string) => void
+  onCancel: () => void
+  onDelete?: () => void
+  onFeedback?: () => void
+  /** Reports the time span being edited so the grid can draw the draft. */
+  onDraft?: (span: DaySpan | null) => void
+}
+
+type Repeat = 'none' | 'daily' | 'weekly' | 'interval'
+
+const REPEAT_OPTIONS = [
+  { value: 'none', label: 'Does not repeat' },
+  { value: 'daily', label: 'Every day' },
+  { value: 'weekly', label: 'Every week' },
+  { value: 'interval', label: 'Every few days' },
+]
+
+const KIND_OPTIONS = (Object.keys(KIND_LABELS) as Block['kind'][]).map((value) => ({ value, label: KIND_LABELS[value] }))
+
+function repeatOf(rule: RecurrenceRule | undefined): Repeat {
+  if (!rule) return 'none'
+  return rule.freq
+}
+
+export function BlockEditor({ seed, goals, busy, error, onSave, onCancel, onDelete, onFeedback, onDraft }: BlockEditorProps) {
+  const { fields, target } = seed
+  const startDate = dateOf(fields.start)
+  const [title, setTitle] = useState(fields.title)
+  const [kind, setKind] = useState<string>(fields.kind)
+  const [goal, setGoal] = useState(fields.goal ?? '')
+  const [date, setDate] = useState(startDate)
+  const [start, setStart] = useState(formatTime(minutesOf(fields.start)))
+  const [end, setEnd] = useState(formatTime(endMinutes(fields.start, fields.end)))
+  const [location, setLocation] = useState(fields.location ?? '')
+  const [outdoor, setOutdoor] = useState(fields.outdoor)
+  const [status, setStatus] = useState<string>(fields.status)
+  const [notes, setNotes] = useState(seed.notes)
+  const [repeat, setRepeat] = useState<Repeat>(repeatOf(fields.recurrence))
+  const [interval, setInterval] = useState(String(fields.recurrence?.interval ?? 1))
+  const [weekdays, setWeekdays] = useState<number[]>(fields.recurrence?.byWeekday ?? [((new Date(`${startDate}T12:00:00Z`).getUTCDay() + 6) % 7) + 1])
+  const [until, setUntil] = useState(fields.recurrence?.until ?? '')
+  const [problem, setProblem] = useState<string | null>(null)
+
+  const startMin = parseTime(start)
+  const endMin = parseTime(end)
+
+  useEffect(() => {
+    if (!onDraft) return
+    if (date === '' || Number.isNaN(startMin) || Number.isNaN(endMin) || endMin <= startMin) onDraft(null)
+    else onDraft({ date, startMin, endMin })
+  }, [onDraft, date, startMin, endMin])
+
+  useEffect(() => () => onDraft?.(null), [onDraft])
+
+  function toggleWeekday(day: number): void {
+    setWeekdays((list) => (list.includes(day) ? list.filter((d) => d !== day) : [...list, day].sort((a, b) => a - b)))
+  }
+
+  function submit(e: FormEvent): void {
+    e.preventDefault()
+    if (title.trim() === '') return setProblem('Give the block a title.')
+    if (date === '' || Number.isNaN(startMin) || Number.isNaN(endMin)) return setProblem('Set a date, a start and an end.')
+    const dayShift = Math.max(0, daysBetween(startDate, dateOf(Math.max(Date.parse(fields.end) - 1000, Date.parse(fields.start)))))
+    const endDate = addDays(date, dayShift)
+    const startIso = isoAt(date, startMin)
+    const endIso = isoAt(endDate, endMin)
+    if (Date.parse(endIso) <= Date.parse(startIso)) return setProblem('The end must be after the start.')
+    const every = Math.max(1, Math.floor(Number(interval)) || 1)
+    if (repeat === 'weekly' && weekdays.length === 0) return setProblem('Pick at least one weekday.')
+
+    const next: BlockFields = {
+      title: title.trim(),
+      kind: kind as Block['kind'],
+      start: startIso,
+      end: endIso,
+      outdoor,
+      status: status as Block['status'],
+    }
+    if (goal !== '') next.goal = goal
+    if (location.trim() !== '') next.location = location.trim()
+    if (repeat !== 'none') {
+      const rule: RecurrenceRule = {
+        freq: repeat,
+        interval: repeat === 'daily' ? 1 : every,
+        exceptions: fields.recurrence?.exceptions ?? [],
+      }
+      if (repeat === 'weekly') rule.byWeekday = weekdays
+      if (until !== '') rule.until = until
+      next.recurrence = rule
+    }
+    setProblem(null)
+    onSave(next, notes)
+  }
+
+  const shown = problem ?? error
+  const isSeries = target?.seriesId !== undefined
+
+  return (
+    <form className="editor" onSubmit={submit} aria-labelledby="editor-title">
+      <h2 id="editor-title">{target ? 'Edit block' : 'New block'}</h2>
+      <Field label="Title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus required />
+      <div className="editor-row">
+        <SelectField label="Kind" value={kind} options={KIND_OPTIONS} onChange={setKind} />
+        <SelectField
+          label="Goal"
+          value={goal}
+          options={[{ value: '', label: 'No goal' }, ...goals.map((g) => ({ value: g.id, label: g.title }))]}
+          onChange={setGoal}
+        />
+      </div>
+      <Field label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+      <div className="editor-row">
+        <Field label="Start" type="time" step={900} value={start} onChange={(e) => setStart(e.target.value)} required />
+        <Field label="End" type="time" step={900} value={end} onChange={(e) => setEnd(e.target.value)} required />
+      </div>
+      <SelectField
+        label="Repeat"
+        value={repeat}
+        options={REPEAT_OPTIONS}
+        onChange={(v) => setRepeat(v as Repeat)}
+        {...(isSeries ? { hint: 'Changing the repeat applies to the whole series.' } : {})}
+      />
+      {repeat === 'weekly' || repeat === 'interval' ? (
+        <Field
+          label={repeat === 'weekly' ? 'Every how many weeks' : 'Every how many days'}
+          type="number"
+          min={1}
+          value={interval}
+          onChange={(e) => setInterval(e.target.value)}
+        />
+      ) : null}
+      {repeat === 'weekly' ? (
+        <fieldset className="editor-days">
+          <legend className="field-label">On these days</legend>
+          {[1, 2, 3, 4, 5, 6, 7].map((day) => (
+            <CheckField key={day} label={weekdayShortName(day)} checked={weekdays.includes(day)} onChange={() => toggleWeekday(day)} />
+          ))}
+        </fieldset>
+      ) : null}
+      {repeat !== 'none' ? <Field label="Repeat until" type="date" value={until} onChange={(e) => setUntil(e.target.value)} hint="Leave empty to repeat without an end." /> : null}
+      <Field label="Location" value={location} onChange={(e) => setLocation(e.target.value)} />
+      <CheckField label="Outdoors" checked={outdoor} onChange={setOutdoor} />
+      {target ? <SelectField label="Status" value={status} options={STATUS_OPTIONS} onChange={setStatus} /> : null}
+      <TextAreaField label="Notes" value={notes} onChange={setNotes} />
+      {shown ? (
+        <p className="field-error" role="alert">
+          {shown}
+        </p>
+      ) : null}
+      <div className="editor-actions">
+        <Button type="submit" variant="primary" busy={busy}>
+          Save
+        </Button>
+        <Button variant="quiet" onClick={onCancel}>
+          Cancel
+        </Button>
+        {onFeedback ? (
+          <Button variant="quiet" onClick={onFeedback}>
+            Feedback
+          </Button>
+        ) : null}
+        {onDelete ? (
+          <Button variant="quiet" onClick={onDelete}>
+            Delete
+          </Button>
+        ) : null}
+      </div>
+    </form>
+  )
+}
