@@ -1,0 +1,249 @@
+import { ulid } from 'ulid'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ipcMain } from 'electron'
+import type { DataStore } from '../../../src/main/data/DataStore'
+import { registerShell, startShell } from '../../../src/main/shell'
+import { applyAutostart } from '../../../src/main/shell/autostart'
+import { registerHotkey } from '../../../src/main/shell/hotkeys'
+import { loadSettings, updateSettings } from '../../../src/main/shell/settings'
+import { settingsSchema, type Settings } from '../../../src/shared/types'
+
+const mock = vi.hoisted(() => ({
+  isPackaged: true,
+  visible: true,
+  loginCalls: [] as Array<{ openAtLogin: boolean }>,
+  registeredKeys: [] as string[],
+  registerResult: (_key: string): boolean => true,
+  quitCalls: 0,
+  hideCalls: 0,
+  showCalls: 0,
+  windows: 0,
+  trays: 0,
+  closeHandler: undefined as undefined | ((event: { preventDefault(): void }) => void),
+}))
+
+vi.mock('electron', () => {
+  class FakeBrowserWindow {
+    webContents = { setWindowOpenHandler: () => undefined }
+
+    constructor(_options: unknown) {
+      mock.windows++
+    }
+
+    on(event: string, handler: (event: unknown) => void): this {
+      if (event === 'close') mock.closeHandler = handler as (event: { preventDefault(): void }) => void
+      return this
+    }
+
+    once(): this {
+      return this
+    }
+
+    hide(): void {
+      mock.hideCalls++
+    }
+
+    show(): void {
+      mock.showCalls++
+    }
+
+    focus(): void {
+      return
+    }
+
+    restore(): void {
+      return
+    }
+
+    isDestroyed(): boolean {
+      return false
+    }
+
+    isMinimized(): boolean {
+      return false
+    }
+
+    isVisible(): boolean {
+      return mock.visible
+    }
+
+    loadURL(): Promise<void> {
+      return Promise.resolve()
+    }
+
+    loadFile(): Promise<void> {
+      return Promise.resolve()
+    }
+
+    removeAllListeners(): void {
+      return
+    }
+  }
+
+  return {
+    app: {
+      get isPackaged(): boolean {
+        return mock.isPackaged
+      },
+      requestSingleInstanceLock: vi.fn(() => true),
+      on: vi.fn(),
+      off: vi.fn(),
+      quit: vi.fn(() => {
+        mock.quitCalls++
+      }),
+      setLoginItemSettings: vi.fn((settings: { openAtLogin: boolean }) => mock.loginCalls.push(settings)),
+    },
+    BrowserWindow: FakeBrowserWindow,
+    globalShortcut: {
+      register: vi.fn((key: string, _callback: () => void) => {
+        mock.registeredKeys.push(key)
+        return mock.registerResult(key)
+      }),
+      unregister: vi.fn(),
+    },
+    nativeImage: { createFromBuffer: vi.fn(() => ({ addRepresentation: () => undefined })) },
+    Menu: { buildFromTemplate: vi.fn((template: unknown) => template) },
+    Tray: class {
+      constructor() {
+        mock.trays++
+      }
+      setToolTip(): void {
+        return
+      }
+      setContextMenu(): void {
+        return
+      }
+      on(): void {
+        return
+      }
+      destroy(): void {
+        return
+      }
+    },
+    ipcMain: { handle: vi.fn() },
+  }
+})
+
+/** Minimal in-memory DataStore: only settings are relevant to the shell. */
+function memoryStore(rows: Settings[] = []): DataStore {
+  const settings = [...rows]
+  return {
+    async read() {
+      return null
+    },
+    async write(file: Parameters<DataStore['write']>[0]) {
+      const fm = settingsSchema.parse(file.frontmatter)
+      const now = new Date().toISOString()
+      const row: Settings = { ...fm, id: fm.id || ulid(), created: now, updated: now, device: 'test' }
+      settings[0] = row
+      return { frontmatter: row, body: file.body ?? '', path: 'settings/settings.md' }
+    },
+    async list() {
+      return settings.map((frontmatter) => ({ frontmatter, body: '', path: 'settings/settings.md' }))
+    },
+    async delete() {
+      return ''
+    },
+    watch() {
+      return () => undefined
+    },
+    async rebuildIndex() {
+      return
+    },
+  } as unknown as DataStore
+}
+
+beforeEach(() => {
+  mock.isPackaged = true
+  mock.visible = true
+  mock.loginCalls = []
+  mock.registeredKeys = []
+  mock.registerResult = () => true
+  mock.quitCalls = 0
+  mock.hideCalls = 0
+  mock.showCalls = 0
+  mock.windows = 0
+  mock.trays = 0
+  mock.closeHandler = undefined
+  vi.mocked(ipcMain.handle).mockClear()
+})
+
+describe('shell settings', () => {
+  it('creates default settings when missing', async () => {
+    const store = memoryStore()
+    const settings = await loadSettings(store)
+    expect(settings).toMatchObject({
+      autostart: true,
+      escapeHotkey: 'Super+Escape',
+      timeZone: 'Europe/Vienna',
+      localModel: 'qwen3:8b',
+      titoExclude: [],
+    })
+    expect(await store.list('settings')).toHaveLength(1)
+    expect((await loadSettings(store)).id).toBe(settings.id)
+  })
+
+  it('rejects a bad settings value', async () => {
+    const store = memoryStore()
+    await expect(updateSettings(store, { autostart: 'yes' as never })).rejects.toThrow(/Invalid settings/)
+    expect((await loadSettings(store)).autostart).toBe(true)
+    await expect(updateSettings(store, { timeZone: '' })).rejects.toThrow(/Invalid settings/)
+  })
+
+  it('registers the shell IPC channels', async () => {
+    const store = memoryStore()
+    registerShell(store)
+    const calls = vi.mocked(ipcMain.handle).mock.calls
+    expect(calls.map((c) => c[0])).toEqual(['shell:get-settings', 'shell:set-settings', 'shell:hide'])
+    const get = calls[0]?.[1]
+    const settings = await get?.({} as never, undefined)
+    expect(settings).toMatchObject({ escapeHotkey: 'Super+Escape' })
+  })
+})
+
+describe('shell hotkeys', () => {
+  it('uses the fallback when globalShortcut.register returns false', async () => {
+    mock.registerResult = (key) => !key.startsWith('Super+')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const chosen = registerHotkey('Super+Escape', () => undefined)
+    expect(chosen).toBe('Control+Alt+H')
+    expect(mock.registeredKeys).toEqual(['Super+Escape', 'Control+Alt+H'])
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
+  it('reports failure (undefined) when neither the hotkey nor the fallback registers', () => {
+    mock.registerResult = () => false
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    expect(registerHotkey('Super+Escape', () => undefined)).toBeUndefined()
+    warn.mockRestore()
+  })
+})
+
+describe('shell autostart', () => {
+  it('never registers autostart when not packaged', () => {
+    mock.isPackaged = false
+    applyAutostart(true)
+    expect(mock.loginCalls).toEqual([])
+
+    mock.isPackaged = true
+    applyAutostart(true)
+    expect(mock.loginCalls).toEqual([{ openAtLogin: true }])
+  })
+})
+
+describe('shell window', () => {
+  it('hides the window on close instead of quitting', async () => {
+    const handle = await startShell({ store: memoryStore(), preloadPath: 'preload.js', rendererIndexPath: 'index.html' })
+    expect(mock.windows).toBe(1)
+    expect(mock.trays).toBe(1)
+
+    const event = { preventDefault: vi.fn() }
+    mock.closeHandler?.(event)
+    expect(event.preventDefault).toHaveBeenCalled()
+    expect(mock.hideCalls).toBe(1)
+    expect(mock.quitCalls).toBe(0)
+
+    handle.dispose()
+  })
+})
