@@ -3,6 +3,7 @@
 Personal full-screen "OS" app (Electron + React + TypeScript) for one user. What to build lives in
 `SPECIFICATION.md` (source of truth); `REQUIREMENTS.md` records how decisions were reached.
 Phase planning board: https://claude.ai/artifact/7zubaFNKMmPzdShrZnJyTb (cards = work packages).
+Phase 1 agent split (who builds / verifies each bundle): `planning/phase-1-agent-split.md`.
 
 ## Agent Workflow
 Follows the user-level `agentize` skill (fixed principles live there; this section is configuration).

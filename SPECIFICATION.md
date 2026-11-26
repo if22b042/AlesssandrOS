@@ -632,6 +632,7 @@ Last updated: <date> by AlessandrOS
 | **M6 Command bar** | Global hotkey + free-text capture | Anything added from anywhere in ≤ 5 s |
 
 Order: M1 → M2, M3, M4 in parallel → M5 → M6. Visual direction is decided before M3. Agent workflow setup happens before M1.
+Bundles, builders and verifiers: `planning/phase-1-agent-split.md`.
 
 ## 20. Assumptions to confirm [A]
 
