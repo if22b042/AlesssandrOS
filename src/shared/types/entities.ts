@@ -135,6 +135,43 @@ export const feedbackSchema = z.object({
 })
 export type Feedback = z.infer<typeof feedbackSchema>
 
+// ---- Carmine: manually logged workouts (FR-CAR-04..08; private health data) -------------------------
+
+/** One lifting set. `weightKg` 0 = bodyweight; `rpe` = rate of perceived exertion 1-10. */
+export const liftSetSchema = z.object({
+  exercise: z.string().min(1),
+  reps: z.number().int().positive(),
+  weightKg: z.number().min(0),
+  rpe: z.number().min(1).max(10).optional(),
+  warmup: z.boolean().optional(),
+})
+export type LiftSet = z.infer<typeof liftSetSchema>
+
+/** One running split (e.g. per km or per interval). */
+export const runSplitSchema = z.object({
+  distanceKm: z.number().positive(),
+  durationSec: z.number().positive(),
+  avgHeartRate: z.number().int().positive().optional(),
+  kind: z.enum(['warmup', 'work', 'recovery', 'cooldown', 'steady']).optional(),
+})
+export type RunSplit = z.infer<typeof runSplitSchema>
+
+export const workoutSchema = z.object({
+  ...baseShape,
+  type: z.literal('workout'),
+  sport: z.enum(['lifting', 'running', 'other']),
+  title: z.string().min(1),
+  start: isoDateTimeSchema,
+  durationMin: z.number().positive().optional(),
+  /** Calendar block this workout fulfils (evidence, FR-TIT-09 / FR-CAR-03). */
+  blockId: ulidSchema.optional(),
+  goal: z.string().optional(),
+  sets: z.array(liftSetSchema),
+  splits: z.array(runSplitSchema),
+  private: z.literal(true),
+})
+export type Workout = z.infer<typeof workoutSchema>
+
 export const commandSchema = z.object({
   ...baseShape,
   type: z.literal('command'),
@@ -178,6 +215,7 @@ export const ENTITY_SCHEMAS = {
   review: reviewSchema,
   feedback: feedbackSchema,
   command: commandSchema,
+  workout: workoutSchema,
   suggestion: suggestionSchema,
   settings: settingsSchema,
 } as const
@@ -192,6 +230,7 @@ export interface EntityByType {
   review: Review
   feedback: Feedback
   command: Command
+  workout: Workout
   suggestion: Suggestion
   settings: Settings
 }
@@ -209,5 +248,5 @@ export interface EntityFile<T extends BaseEntity = AnyEntity> {
  * Types whose content is private (BR-02). `tito` and `mail-summary` are not Markdown entities
  * (daily JSONL / mail module output) but are private data classes the privacy gate must know.
  */
-export const PRIVATE_ENTITY_TYPES = ['thought', 'review', 'feedback', 'tito', 'mail-summary'] as const
+export const PRIVATE_ENTITY_TYPES = ['thought', 'review', 'feedback', 'workout', 'tito', 'mail-summary'] as const
 export type PrivateEntityType = (typeof PRIVATE_ENTITY_TYPES)[number]

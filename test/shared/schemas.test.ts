@@ -58,6 +58,19 @@ const samples: Record<EntityType, Record<string, unknown>> = {
   review: { ...base, type: 'review', kind: 'daily', rangeStart: '2026-11-25', rangeEnd: '2026-11-25', private: true },
   feedback: { ...base, type: 'feedback', target: 'schedule', text: 'Mornings are too early', private: true },
   command: { ...base, type: 'command', raw: 'move run to 18:00' },
+  workout: {
+    ...base,
+    type: 'workout',
+    sport: 'lifting',
+    title: 'Push day',
+    start: '2026-12-01T18:00+01:00',
+    sets: [
+      { exercise: 'Bench press', reps: 5, weightKg: 80, rpe: 8 },
+      { exercise: 'Bench press', reps: 5, weightKg: 82.5 },
+    ],
+    splits: [],
+    private: true,
+  },
   suggestion: {
     ...base,
     type: 'suggestion',
@@ -125,6 +138,6 @@ describe('entity details', () => {
   })
 
   it('lists private types for the privacy gate (BR-02)', () => {
-    expect(PRIVATE_ENTITY_TYPES).toEqual(['thought', 'review', 'feedback', 'tito', 'mail-summary'])
+    expect(PRIVATE_ENTITY_TYPES).toEqual(['thought', 'review', 'feedback', 'workout', 'tito', 'mail-summary'])
   })
 })

@@ -13,6 +13,7 @@ export const TYPE_FOLDERS: Record<EntityType, string> = {
   feedback: 'alessandro/feedback',
   command: 'alessandro/commands',
   suggestion: 'alessandro/suggestions',
+  workout: 'carmine/workouts',
   settings: 'settings',
 }
 
@@ -30,6 +31,7 @@ export const MAIN_DATE_FIELD: Record<EntityType, string> = {
   feedback: 'created',
   command: 'created',
   suggestion: 'created',
+  workout: 'start',
   settings: 'created',
 }
 
