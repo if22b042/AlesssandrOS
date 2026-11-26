@@ -1,0 +1,825 @@
+{
+ "description": "Synthetic command-bar eval set (B8b). Expected = partial match: listed fields must equal, arrays equal length with partial elements. alsoAccept = other action types that are fine for an ambiguous text.",
+ "now": "2026-11-26T10:00:00+01:00",
+ "entries": [
+  {
+   "text": "run 6 km tomorrow 7:00",
+   "expected": {
+    "action": "create-block",
+    "title": "run 6 km",
+    "start": "2026-11-27T07:00:00+01:00",
+    "kind": "training"
+   }
+  },
+  {
+   "text": "dentist 27.11. 14:30-15:15",
+   "expected": {
+    "action": "create-block",
+    "title": "dentist",
+    "start": "2026-11-27T14:30:00+01:00",
+    "end": "2026-11-27T15:15:00+01:00",
+    "kind": "appointment"
+   }
+  },
+  {
+   "text": "gym friday 18:00",
+   "expected": {
+    "action": "create-block",
+    "title": "gym",
+    "start": "2026-11-27T18:00:00+01:00",
+    "kind": "training"
+   }
+  },
+  {
+   "text": "Zahnarzt morgen um 9",
+   "expected": {
+    "action": "create-block",
+    "title": "Zahnarzt",
+    "start": "2026-11-27T09:00:00+01:00",
+    "kind": "appointment"
+   }
+  },
+  {
+   "text": "dentista domani alle 15:30",
+   "expected": {
+    "action": "create-block",
+    "title": "dentista",
+    "start": "2026-11-27T15:30:00+01:00",
+    "kind": "appointment"
+   }
+  },
+  {
+   "text": "lecture monday 10:00-11:30",
+   "expected": {
+    "action": "create-block",
+    "title": "lecture",
+    "start": "2026-11-30T10:00:00+01:00",
+    "end": "2026-11-30T11:30:00+01:00",
+    "kind": "lecture"
+   }
+  },
+  {
+   "text": "Vorlesung Mittwoch 8:15",
+   "expected": {
+    "action": "create-block",
+    "title": "Vorlesung",
+    "start": "2026-12-02T08:15:00+01:00",
+    "kind": "lecture"
+   }
+  },
+  {
+   "text": "lezione lunedì 9:00-10:30",
+   "expected": {
+    "action": "create-block",
+    "title": "lezione",
+    "start": "2026-11-30T09:00:00+01:00",
+    "end": "2026-11-30T10:30:00+01:00",
+    "kind": "lecture"
+   }
+  },
+  {
+   "text": "call mum tomorrow 19h",
+   "expected": {
+    "action": "create-block",
+    "title": "call mum",
+    "start": "2026-11-27T19:00:00+01:00"
+   }
+  },
+  {
+   "text": "study statistics day after tomorrow 7pm",
+   "expected": {
+    "action": "create-block",
+    "title": "study statistics",
+    "start": "2026-11-28T19:00:00+01:00",
+    "kind": "study"
+   }
+  },
+  {
+   "text": "yoga in 2 days 18:00",
+   "expected": {
+    "action": "create-block",
+    "title": "yoga",
+    "start": "2026-11-28T18:00:00+01:00",
+    "kind": "training"
+   }
+  },
+  {
+   "text": "meeting next friday at 11:00",
+   "expected": {
+    "action": "create-block",
+    "title": "meeting",
+    "start": "2026-12-04T11:00:00+01:00"
+   }
+  },
+  {
+   "text": "swim übermorgen 6:30",
+   "expected": {
+    "action": "create-block",
+    "title": "swim",
+    "start": "2026-11-28T06:30:00+01:00",
+    "kind": "training"
+   }
+  },
+  {
+   "text": "pranzo con Marco domani mezzogiorno",
+   "expected": {
+    "action": "create-block",
+    "title": "pranzo con Marco",
+    "start": "2026-11-27T12:00:00+01:00"
+   }
+  },
+  {
+   "text": "lunch with Anna 2026-12-03 12:30",
+   "expected": {
+    "action": "create-block",
+    "title": "lunch with Anna",
+    "start": "2026-12-03T12:30:00+01:00"
+   }
+  },
+  {
+   "text": "team call 1.12.2026 16:00-16:45",
+   "expected": {
+    "action": "create-block",
+    "title": "team call",
+    "start": "2026-12-01T16:00:00+01:00",
+    "end": "2026-12-01T16:45:00+01:00"
+   }
+  },
+  {
+   "text": "Termin beim Hausarzt am 2.12. um 8:30",
+   "expected": {
+    "action": "create-block",
+    "title": "Termin beim Hausarzt",
+    "start": "2026-12-02T08:30:00+01:00",
+    "kind": "appointment"
+   }
+  },
+  {
+   "text": "palestra lunedì 18:30",
+   "expected": {
+    "action": "create-block",
+    "title": "palestra",
+    "start": "2026-11-30T18:30:00+01:00",
+    "kind": "training"
+   }
+  },
+  {
+   "text": "Zahnarzt Montag 10 Uhr",
+   "expected": {
+    "action": "create-block",
+    "title": "Zahnarzt",
+    "start": "2026-11-30T10:00:00+01:00",
+    "kind": "appointment"
+   }
+  },
+  {
+   "text": "meeting at 7pm tomorrow",
+   "expected": {
+    "action": "create-block",
+    "title": "meeting",
+    "start": "2026-11-27T19:00:00+01:00"
+   }
+  },
+  {
+   "text": "thought: I should sleep earlier",
+   "expected": {
+    "action": "add-thought",
+    "text": "I should sleep earlier"
+   }
+  },
+  {
+   "text": "gedanke: Ich brauche mehr Pausen",
+   "expected": {
+    "action": "add-thought",
+    "text": "Ich brauche mehr Pausen"
+   }
+  },
+  {
+   "text": "pensiero: devo studiare meno la sera",
+   "expected": {
+    "action": "add-thought",
+    "text": "devo studiare meno la sera"
+   }
+  },
+  {
+   "text": "thought: maybe quit the gym",
+   "expected": {
+    "action": "add-thought",
+    "text": "maybe quit the gym"
+   }
+  },
+  {
+   "text": "open Moodle",
+   "expected": {
+    "action": "open",
+    "target": "Moodle"
+   }
+  },
+  {
+   "text": "öffne Carmine",
+   "expected": {
+    "action": "open",
+    "target": "Carmine"
+   }
+  },
+  {
+   "text": "apri Umberto",
+   "expected": {
+    "action": "open",
+    "target": "Umberto"
+   }
+  },
+  {
+   "text": "open the Oracolo project",
+   "expected": {
+    "action": "open",
+    "target": "Oracolo"
+   }
+  },
+  {
+   "text": "search exam dates",
+   "expected": {
+    "action": "search",
+    "query": "exam dates"
+   }
+  },
+  {
+   "text": "suche Statistik Skript",
+   "expected": {
+    "action": "search",
+    "query": "Statistik Skript"
+   }
+  },
+  {
+   "text": "cerca appunti analisi",
+   "expected": {
+    "action": "search",
+    "query": "appunti analisi"
+   }
+  },
+  {
+   "text": "todo Carmine: add rest timer",
+   "expected": {
+    "action": "add-todo",
+    "project": "Carmine",
+    "text": "add rest timer"
+   }
+  },
+  {
+   "text": "todo Umberto: fix PDF import",
+   "expected": {
+    "action": "add-todo",
+    "project": "Umberto",
+    "text": "fix PDF import"
+   }
+  },
+  {
+   "text": "aufgabe Oracolo: Prompt testen",
+   "expected": {
+    "action": "add-todo",
+    "project": "Oracolo",
+    "text": "Prompt testen"
+   }
+  },
+  {
+   "text": "bench 5x5 80",
+   "expected": {
+    "action": "log-workout",
+    "sport": "lifting",
+    "sets": [
+     {
+      "exercise": "bench",
+      "reps": 5,
+      "weightKg": 80
+     },
+     {
+      "exercise": "bench",
+      "reps": 5,
+      "weightKg": 80
+     },
+     {
+      "exercise": "bench",
+      "reps": 5,
+      "weightKg": 80
+     },
+     {
+      "exercise": "bench",
+      "reps": 5,
+      "weightKg": 80
+     },
+     {
+      "exercise": "bench",
+      "reps": 5,
+      "weightKg": 80
+     }
+    ]
+   }
+  },
+  {
+   "text": "squat 3x8 100kg @8",
+   "expected": {
+    "action": "log-workout",
+    "sport": "lifting",
+    "sets": [
+     {
+      "exercise": "squat",
+      "reps": 8,
+      "weightKg": 100,
+      "rpe": 8
+     },
+     {
+      "exercise": "squat",
+      "reps": 8,
+      "weightKg": 100,
+      "rpe": 8
+     },
+     {
+      "exercise": "squat",
+      "reps": 8,
+      "weightKg": 100,
+      "rpe": 8
+     }
+    ]
+   }
+  },
+  {
+   "text": "deadlift 1x5 140",
+   "expected": {
+    "action": "log-workout",
+    "sport": "lifting",
+    "sets": [
+     {
+      "exercise": "deadlift",
+      "reps": 5,
+      "weightKg": 140
+     }
+    ]
+   }
+  },
+  {
+   "text": "pullups 3x10 bw",
+   "expected": {
+    "action": "log-workout",
+    "sport": "lifting",
+    "sets": [
+     {
+      "exercise": "pullups",
+      "reps": 10,
+      "weightKg": 0
+     },
+     {
+      "exercise": "pullups",
+      "reps": 10,
+      "weightKg": 0
+     },
+     {
+      "exercise": "pullups",
+      "reps": 10,
+      "weightKg": 0
+     }
+    ]
+   }
+  },
+  {
+   "text": "run 5x1km 4:30",
+   "expected": {
+    "action": "log-workout",
+    "sport": "running",
+    "splits": [
+     {
+      "distanceKm": 1,
+      "durationSec": 270,
+      "kind": "work"
+     },
+     {
+      "distanceKm": 1,
+      "durationSec": 270,
+      "kind": "work"
+     },
+     {
+      "distanceKm": 1,
+      "durationSec": 270,
+      "kind": "work"
+     },
+     {
+      "distanceKm": 1,
+      "durationSec": 270,
+      "kind": "work"
+     },
+     {
+      "distanceKm": 1,
+      "durationSec": 270,
+      "kind": "work"
+     }
+    ]
+   }
+  },
+  {
+   "text": "run 10k 52:30",
+   "expected": {
+    "action": "log-workout",
+    "sport": "running",
+    "splits": [
+     {
+      "distanceKm": 10,
+      "durationSec": 3150,
+      "kind": "steady"
+     }
+    ]
+   }
+  },
+  {
+   "text": "run 8x400m 1:35",
+   "expected": {
+    "action": "log-workout",
+    "sport": "running",
+    "splits": [
+     {
+      "distanceKm": 0.4,
+      "durationSec": 95,
+      "kind": "work"
+     },
+     {
+      "distanceKm": 0.4,
+      "durationSec": 95,
+      "kind": "work"
+     },
+     {
+      "distanceKm": 0.4,
+      "durationSec": 95,
+      "kind": "work"
+     },
+     {
+      "distanceKm": 0.4,
+      "durationSec": 95,
+      "kind": "work"
+     },
+     {
+      "distanceKm": 0.4,
+      "durationSec": 95,
+      "kind": "work"
+     },
+     {
+      "distanceKm": 0.4,
+      "durationSec": 95,
+      "kind": "work"
+     },
+     {
+      "distanceKm": 0.4,
+      "durationSec": 95,
+      "kind": "work"
+     },
+     {
+      "distanceKm": 0.4,
+      "durationSec": 95,
+      "kind": "work"
+     }
+    ]
+   }
+  },
+  {
+   "text": "exam statistics 15.12.",
+   "expected": {
+    "action": "create-milestone",
+    "title": "exam statistics",
+    "date": "2026-12-15"
+   }
+  },
+  {
+   "text": "Prüfung Analysis am 20.1.2027",
+   "expected": {
+    "action": "create-milestone",
+    "date": "2027-01-20"
+   }
+  },
+  {
+   "text": "scadenza progetto venerdì",
+   "expected": {
+    "action": "create-milestone",
+    "date": "2026-11-27"
+   }
+  },
+  {
+   "text": "remind me to call the bank tomorrow",
+   "expected": {
+    "action": "create-milestone",
+    "date": "2026-11-27"
+   },
+   "ambiguous": true,
+   "alsoAccept": [
+    "create-block",
+    "unknown"
+   ]
+  },
+  {
+   "text": "water the plants every 3 days",
+   "expected": {
+    "action": "create-recurring",
+    "every": {
+     "n": 3,
+     "unit": "days"
+    }
+   }
+  },
+  {
+   "text": "jeden Montag Rechnungen prüfen",
+   "expected": {
+    "action": "create-recurring",
+    "every": {
+     "n": 1,
+     "unit": "weeks"
+    }
+   },
+   "ambiguous": true,
+   "alsoAccept": [
+    "create-block"
+   ]
+  },
+  {
+   "text": "ogni 2 settimane cambiare le lenzuola",
+   "expected": {
+    "action": "create-recurring",
+    "every": {
+     "n": 2,
+     "unit": "weeks"
+    }
+   }
+  },
+  {
+   "text": "stretch every 4 hours",
+   "expected": {
+    "action": "create-recurring",
+    "every": {
+     "n": 4,
+     "unit": "hours"
+    }
+   }
+  },
+  {
+   "text": "put chapter 3 of linear algebra into Umberto",
+   "expected": {
+    "action": "add-to-umberto"
+   }
+  },
+  {
+   "text": "aggiungi a Umberto il PDF di fisica",
+   "expected": {
+    "action": "add-to-umberto"
+   }
+  },
+  {
+   "text": "Umberto: Skript Kapitel 5 Statistik",
+   "expected": {
+    "action": "add-to-umberto"
+   },
+   "ambiguous": true,
+   "alsoAccept": [
+    "open"
+   ]
+  },
+  {
+   "text": "bench press 4x6 82.5 rpe 8",
+   "expected": {
+    "action": "log-workout",
+    "sport": "lifting",
+    "sets": [
+     {
+      "reps": 6,
+      "weightKg": 82.5,
+      "rpe": 8
+     },
+     {
+      "reps": 6,
+      "weightKg": 82.5,
+      "rpe": 8
+     },
+     {
+      "reps": 6,
+      "weightKg": 82.5,
+      "rpe": 8
+     },
+     {
+      "reps": 6,
+      "weightKg": 82.5,
+      "rpe": 8
+     }
+    ]
+   }
+  },
+  {
+   "text": "ran 5k in 26:40 this morning",
+   "expected": {
+    "action": "log-workout",
+    "sport": "running",
+    "splits": [
+     {
+      "distanceKm": 5,
+      "durationSec": 1600
+     }
+    ]
+   }
+  },
+  {
+   "text": "squat 100 for 3 sets of 8",
+   "expected": {
+    "action": "log-workout",
+    "sport": "lifting",
+    "sets": [
+     {
+      "reps": 8,
+      "weightKg": 100
+     },
+     {
+      "reps": 8,
+      "weightKg": 100
+     },
+     {
+      "reps": 8,
+      "weightKg": 100
+     }
+    ]
+   }
+  },
+  {
+   "text": "morgen 7 Uhr laufen gehen",
+   "expected": {
+    "action": "create-block",
+    "title": "laufen gehen",
+    "start": "2026-11-27T07:00:00+01:00"
+   }
+  },
+  {
+   "text": "tomorrow 7:00 run",
+   "expected": {
+    "action": "create-block",
+    "title": "run",
+    "start": "2026-11-27T07:00:00+01:00"
+   }
+  },
+  {
+   "text": "dentist appointment on the 3rd of december at 10",
+   "expected": {
+    "action": "create-block",
+    "title": "dentist appointment",
+    "start": "2026-12-03T10:00:00+01:00",
+    "kind": "appointment"
+   }
+  },
+  {
+   "text": "in 3 hours go to the library",
+   "expected": {
+    "action": "create-block",
+    "title": "go to the library",
+    "start": "2026-11-26T13:00:00+01:00"
+   }
+  },
+  {
+   "text": "doctor dec 3 10:00",
+   "expected": {
+    "action": "create-block",
+    "title": "doctor",
+    "start": "2026-12-03T10:00:00+01:00",
+    "kind": "appointment"
+   }
+  },
+  {
+   "text": "Carmine öffnen",
+   "expected": {
+    "action": "open",
+    "target": "Carmine"
+   }
+  },
+  {
+   "text": "find my notes about thermodynamics",
+   "expected": {
+    "action": "search",
+    "query": "thermodynamics"
+   }
+  },
+  {
+   "text": "Idee: ein Spiel über Zeitreisen",
+   "expected": {
+    "action": "add-thought"
+   },
+   "ambiguous": true,
+   "alsoAccept": [
+    "add-to-umberto",
+    "unknown"
+   ]
+  },
+  {
+   "text": "I feel tired today and don't want to study",
+   "expected": {
+    "action": "add-thought"
+   },
+   "ambiguous": true,
+   "alsoAccept": [
+    "unknown"
+   ]
+  },
+  {
+   "text": "call mum about the run tomorrow maybe",
+   "expected": {
+    "action": "unknown"
+   },
+   "ambiguous": true,
+   "alsoAccept": [
+    "create-block",
+    "create-milestone"
+   ]
+  },
+  {
+   "text": "dentist friday",
+   "expected": {
+    "action": "create-milestone",
+    "date": "2026-11-27"
+   },
+   "ambiguous": true,
+   "alsoAccept": [
+    "unknown"
+   ]
+  },
+  {
+   "text": "lunch tomorrow",
+   "expected": {
+    "action": "create-milestone",
+    "date": "2026-11-27"
+   },
+   "ambiguous": true,
+   "alsoAccept": [
+    "unknown"
+   ]
+  },
+  {
+   "text": "buy milk",
+   "expected": {
+    "action": "unknown"
+   },
+   "ambiguous": true,
+   "alsoAccept": [
+    "add-todo",
+    "add-thought"
+   ]
+  },
+  {
+   "text": "todo: buy milk",
+   "expected": {
+    "action": "add-todo"
+   },
+   "ambiguous": true,
+   "alsoAccept": [
+    "unknown"
+   ]
+  },
+  {
+   "text": "gym 3x/week",
+   "expected": {
+    "action": "create-recurring"
+   },
+   "ambiguous": true,
+   "alsoAccept": [
+    "unknown"
+   ]
+  },
+  {
+   "text": "show me everything about Carmine",
+   "expected": {
+    "action": "search",
+    "query": "Carmine"
+   },
+   "ambiguous": true,
+   "alsoAccept": [
+    "open"
+   ]
+  },
+  {
+   "text": "what's the weather",
+   "expected": {
+    "action": "unknown"
+   },
+   "ambiguous": true,
+   "alsoAccept": [
+    "search"
+   ]
+  },
+  {
+   "text": "cancel dentist friday",
+   "expected": {
+    "action": "unknown"
+   },
+   "ambiguous": true
+  },
+  {
+   "text": "open",
+   "expected": {
+    "action": "unknown"
+   }
+  },
+  {
+   "text": "asdf qwerty",
+   "expected": {
+    "action": "unknown"
+   }
+  }
+ ]
+}

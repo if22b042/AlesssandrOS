@@ -10,10 +10,12 @@
     "typecheck": "tsc --noEmit -p tsconfig.main.json && tsc --noEmit -p tsconfig.preload.json && tsc --noEmit -p tsconfig.renderer.json && tsc --noEmit -p tsconfig.shared.json && tsc --noEmit -p tsconfig.tito.json && tsc --noEmit -p tsconfig.test.json",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
-    "check": "npm run typecheck && npm run lint && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "eval:command": "rolldown scripts/eval-command.mts --platform node --format esm --file out/eval-command.mjs && node out/eval-command.mjs"
   },
   "dependencies": {
     "chokidar": "5.0.0",
+    "ical.js": "2.2.1",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "ulid": "3.0.2",
