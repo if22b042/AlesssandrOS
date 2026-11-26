@@ -74,3 +74,12 @@ A bundle edits only its own folders (plus the single registration line in `src/m
 
 `npm run check` = `typecheck` (one tsconfig per project: main, preload, renderer, shared, tito, test) + `lint`
 (ESLint flat config, zero warnings) + `test` (Vitest, run once). UI bundles also need `npm run build`.
+
+## Recurring blocks (series and instances)
+
+A block with `recurrence` is a **series**. Its occurrences are virtual: `concreteBlocks()` in `src/shared/rituals`
+expands them with id `<seriesId>@<YYYY-MM-DD>`. When an occurrence needs its own state (done, skipped, moved,
+edited), the calendar **materialises** it: a normal block with `seriesId` = the series id on that date, and the
+date is added to the series' `exceptions` if it moves to another day. A materialised instance always replaces the
+virtual occurrence of the same date. Every module that reasons about "what was planned" goes through
+`concreteBlocks()` so they all agree.
