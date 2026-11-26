@@ -1,12 +1,21 @@
+import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { app, BrowserWindow } from 'electron'
+import { createDataStore } from './data'
+import { registerData } from './data/ipc'
 
 /**
  * Module registry: each bundle adds ONE line here to register its IPC handlers.
  * e.g. `registerData()` (B1), `registerHistory()` (B2), `registerShell()` (B3), `registerAi()` (B6).
  */
-function registerModules(): void {
-  // (none yet)
+async function registerModules(): Promise<void> {
+  registerData(await createDataStore({ root: dataRoot(), device: (process.env['AOS_DEVICE'] ?? hostname()).toLowerCase() }))
+}
+
+function dataRoot(): string {
+  const fromEnv = process.env['AOS_DATA_DIR']
+  if (fromEnv) return fromEnv
+  return app.isPackaged ? 'A:\\Documents\\AlessandrOS-data' : join(app.getAppPath(), '.dev-data')
 }
 
 function createWindow(): void {
@@ -32,8 +41,8 @@ function createWindow(): void {
   }
 }
 
-void app.whenReady().then(() => {
-  registerModules()
+void app.whenReady().then(async () => {
+  await registerModules()
   createWindow()
 })
 
