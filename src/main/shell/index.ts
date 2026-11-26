@@ -1,5 +1,6 @@
 import { app, type BrowserWindow } from 'electron'
 import type { Settings } from '../../shared/types'
+import type { TitoRecorder } from '../../tito/TitoRecorder'
 import type { DataStore } from '../data/DataStore'
 import { applyAutostart } from './autostart'
 import { registerHotkey, unregisterHotkey } from './hotkeys'
@@ -15,6 +16,8 @@ export interface StartShellOptions {
   devUrl?: string
   preloadPath: string
   rendererIndexPath: string
+  /** Tito handle for the tray's Pause/Resume item; without it the item shows "not running". */
+  tito?: Pick<TitoRecorder, 'state' | 'pause' | 'resume'>
 }
 
 export interface ShellHandle {
@@ -61,6 +64,9 @@ export async function startShell(deps: StartShellOptions): Promise<ShellHandle> 
       quitting = true
       app.quit()
     },
+    pauseTito: () => deps.tito?.pause(),
+    resumeTito: () => deps.tito?.resume(),
+    titoState: () => deps.tito?.state() ?? 'stopped',
   })
 
   // Closing hides to the tray; only the tray Quit item (or dispose) ends the app.

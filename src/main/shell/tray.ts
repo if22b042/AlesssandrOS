@@ -1,10 +1,14 @@
 import { deflateSync } from 'node:zlib'
-import { Menu, Tray, nativeImage } from 'electron'
+import { Menu, Tray, nativeImage, type MenuItemConstructorOptions } from 'electron'
+import type { TitoState } from '../../tito/TitoRecorder'
 
 /** FR-SYS-03: the tray exists for the whole run and is the only way to quit. */
 export interface TrayActions {
   show(): void
   quit(): void
+  pauseTito(): void
+  resumeTito(): void
+  titoState(): TitoState
 }
 
 // Minimal PNG encoder (RGBA, no filter, no interlace): the icon is generated in code,
@@ -61,20 +65,45 @@ export function iconPng(size: number): Buffer {
   ])
 }
 
+/** The context menu for the current Tito state; the Pause/Resume item toggles and `refresh` rebuilds the menu. */
+export function trayMenuTemplate(actions: TrayActions, refresh: () => void): MenuItemConstructorOptions[] {
+  const state = actions.titoState()
+  const tito: MenuItemConstructorOptions[] =
+    state === 'paused'
+      ? [
+          { label: 'Tito: paused', enabled: false },
+          { label: 'Resume Tito', click: () => { actions.resumeTito(); refresh() } },
+        ]
+      : state === 'running'
+        ? [
+            { label: 'Tito: running', enabled: false },
+            { label: 'Pause Tito', click: () => { actions.pauseTito(); refresh() } },
+          ]
+        : [{ label: 'Tito: not running', enabled: false }]
+  return [
+    { label: 'Show', click: () => actions.show() },
+    { label: 'Command bar (coming soon)', enabled: false },
+    ...tito,
+    { type: 'separator' },
+    { label: 'Quit', click: () => actions.quit() },
+  ]
+}
+
 export function createTray(actions: TrayActions): Tray {
   const icon = nativeImage.createFromBuffer(iconPng(16), { scaleFactor: 1 })
   icon.addRepresentation({ scaleFactor: 2, buffer: iconPng(32) })
   const tray = new Tray(icon)
   tray.setToolTip('AlessandrOS')
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: 'Show', click: () => actions.show() },
-      { label: 'Command bar (coming soon)', enabled: false },
-      { label: 'Pause Tito', enabled: false },
-      { type: 'separator' },
-      { label: 'Quit', click: () => actions.quit() },
-    ]),
-  )
+  let shown: TitoState | undefined
+  const refresh = (): void => {
+    shown = actions.titoState()
+    tray.setContextMenu(Menu.buildFromTemplate(trayMenuTemplate(actions, refresh)))
+  }
+  refresh()
+  // Tito can also be paused from the app; refresh the label when the pointer reaches the icon.
+  tray.on('mouse-move', () => {
+    if (actions.titoState() !== shown) refresh()
+  })
   tray.on('click', () => actions.show())
   return tray
 }

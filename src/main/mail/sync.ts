@@ -29,6 +29,11 @@ export interface SyncMailOptions {
   rules?: MailRules
   device?: string
   maxMessages?: number
+  /**
+   * Receives the mail-to-self commands of one account before its mail is stored and its UID advanced.
+   * If it rejects, that account is reported as failed and re-fetched next run (nothing is lost).
+   */
+  onCommands?: (commands: string[]) => Promise<void>
 }
 
 export interface SyncMailResult {
@@ -84,6 +89,7 @@ export async function syncMail(options: SyncMailOptions): Promise<SyncMailResult
       })
       result.fetched += mails.length
       const items: MailItem[] = []
+      const accountCommands: string[] = []
       let maxUid = sinceUid
       for (const mail of mails) {
         maxUid = Math.max(maxUid, mail.uid)
@@ -93,7 +99,7 @@ export async function syncMail(options: SyncMailOptions): Promise<SyncMailResult
 
         const command = mailToSelfCommand(account, mail)
         if (command !== undefined) {
-          result.commands.push(command)
+          accountCommands.push(command)
           items.push({ account: account.id, messageId: mail.messageId, from: mail.fromAddress, subject: mail.subject, date: mail.date, summary: 'Command to self', importance: 'low', kind: 'command' })
           continue
         }
@@ -118,6 +124,8 @@ export async function syncMail(options: SyncMailOptions): Promise<SyncMailResult
         items.push(item)
         result.suggestions += await createSuggestions(store, knownSuggestions, account.id, mail, analysis, now, device)
       }
+      if (accountCommands.length > 0) await options.onCommands?.([...accountCommands])
+      result.commands.push(...accountCommands)
       result.stored += await storeMailItems(store, items, iso(options.now()), device)
       if (maxUid > sinceUid) {
         lastUid[account.id] = maxUid

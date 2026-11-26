@@ -255,6 +255,13 @@ export async function createHistoryService(options: HistoryOptions): Promise<Git
         return first!
       }),
 
+    lastCommit: () =>
+      queued(async (): Promise<HistoryEntry | null> => {
+        const r = await git.run(['log', '-1', '--format=%H%x1f%cI%x1f%s'], { allowFail: true })
+        const [commit = '', time = '', reason = ''] = r.stdout.trim().split('')
+        return r.code === 0 && commit !== '' ? { commit, time, reason } : null
+      }),
+
     listBackups: async () => (await listAllBackups()).map((b) => toInfo(b.manifest)),
 
     restoreBackup: (id) =>

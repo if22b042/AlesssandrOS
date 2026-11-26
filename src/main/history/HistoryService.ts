@@ -53,4 +53,6 @@ export interface HistoryService {
   /** Resolves to the new commit id. */
   restoreBackup(id: string): Promise<string>
   integrityCheck(): Promise<IntegrityReport>
+  /** The newest commit of the data folder, or null when there is none. */
+  lastCommit(): Promise<HistoryEntry | null>
 }

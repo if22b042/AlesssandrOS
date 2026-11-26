@@ -4,6 +4,7 @@ import { ipcMain } from 'electron'
 import type { DataStore } from '../../../src/main/data/DataStore'
 import { registerShell, startShell } from '../../../src/main/shell'
 import { applyAutostart } from '../../../src/main/shell/autostart'
+import { trayMenuTemplate } from '../../../src/main/shell/tray'
 import { registerHotkey } from '../../../src/main/shell/hotkeys'
 import { loadSettings, updateSettings } from '../../../src/main/shell/settings'
 import { settingsSchema, type Settings } from '../../../src/shared/types'
@@ -244,6 +245,54 @@ describe('shell window', () => {
     expect(mock.hideCalls).toBe(1)
     expect(mock.quitCalls).toBe(0)
 
+    handle.dispose()
+  })
+})
+
+describe('tray Pause Tito', () => {
+  type Item = { label?: string; enabled?: boolean; click?: () => void }
+  const make = (initial: 'running' | 'paused' | 'stopped') => {
+    let state = initial
+    const actions = {
+      show: vi.fn(),
+      quit: vi.fn(),
+      pauseTito: vi.fn(() => {
+        state = 'paused'
+      }),
+      resumeTito: vi.fn(() => {
+        state = 'running'
+      }),
+      titoState: () => state,
+    }
+    const refresh = vi.fn()
+    return { actions, refresh, items: (): Item[] => trayMenuTemplate(actions, refresh) as Item[] }
+  }
+
+  it('shows Pause Tito while running and toggles to Resume Tito', () => {
+    const t = make('running')
+    expect(t.items().map((i) => i.label)).toContain('Tito: running')
+    t.items().find((i) => i.label === 'Pause Tito')?.click?.()
+    expect(t.actions.pauseTito).toHaveBeenCalledTimes(1)
+    expect(t.refresh).toHaveBeenCalledTimes(1)
+    const labels = t.items().map((i) => i.label)
+    expect(labels).toContain('Tito: paused')
+    expect(labels).not.toContain('Pause Tito')
+    t.items().find((i) => i.label === 'Resume Tito')?.click?.()
+    expect(t.actions.resumeTito).toHaveBeenCalledTimes(1)
+    expect(t.items().map((i) => i.label)).toContain('Pause Tito')
+  })
+
+  it('offers no toggle when Tito is not running, and keeps Show and Quit', () => {
+    const items = make('stopped').items()
+    expect(items.map((i) => i.label)).toContain('Tito: not running')
+    expect(items.some((i) => i.label === 'Pause Tito' || i.label === 'Resume Tito')).toBe(false)
+    expect(items.map((i) => i.label)).toEqual(expect.arrayContaining(['Show', 'Quit']))
+  })
+
+  it('startShell wires the tito handle into the tray', async () => {
+    const tito = { state: () => 'running' as const, pause: vi.fn(), resume: vi.fn() }
+    const handle = await startShell({ store: memoryStore(), preloadPath: 'preload.js', rendererIndexPath: 'index.html', tito })
+    expect(mock.trays).toBe(1)
     handle.dispose()
   })
 })

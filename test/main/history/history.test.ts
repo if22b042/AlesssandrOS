@@ -408,3 +408,18 @@ describe('code structure', () => {
     expect(src).not.toMatch(/'push'|'remote'|'reset'|'rebase'|--force|prune=now/)
   })
 })
+
+describe('lastCommit', () => {
+  it('returns the newest commit: the initial one on a fresh repo, then the latest change', async () => {
+    const s = await open()
+    const first = await s.lastCommit()
+    expect(first).toMatchObject({ reason: 'Initial history', commit: git('rev-parse', 'HEAD') })
+    expect(first?.time).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+
+    await w('calendar/a.md', '---\ntitle: A\n---\n')
+    const id = await s.commitPending('second')
+    const last = await s.lastCommit()
+    expect(last).toEqual({ commit: id, time: expect.any(String), reason: 'second' })
+    expect(last?.commit).not.toBe(first?.commit)
+  })
+})

@@ -3,6 +3,8 @@
  */
 import type { ChatOrgData, ProjectGroup } from '../chats/types'
 import type { GameEntry } from '../games/types'
+import type { AgentInfo, ClaudeMdInfo, HookInfo, SetupGraph, SkillInfo } from '../claudio/types'
+
 // Structural copies of src/main/projects/types.ts (that file needs DOM/Node globals; this one must stay pure).
 
 export type SecretName = 'moodle.password' | 'mail.gmail.password' | 'mail.sogo.password' | 'sogo.password'
@@ -136,3 +138,67 @@ export interface ActionResult {
 }
 
 export type Importance = 'important' | 'normal' | 'low'
+
+// Structural copies of src/main/claudio/usage.ts and hooks.ts (those files import Node modules; this one must stay pure).
+export interface ClaudioTokens {
+  input: number
+  output: number
+  cacheCreation: number
+  cacheRead: number
+  messages: number
+}
+export interface ClaudioSplitTokens {
+  foreground: ClaudioTokens
+  background: ClaudioTokens
+}
+export interface ClaudioHookPatch {
+  file: string
+  json: { hooks: Record<string, unknown[]> }
+  decisionId: string
+}
+
+export type ClaudioSkillSummary = Omit<SkillInfo, 'body'>
+export type ClaudioAgentSummary = Omit<AgentInfo, 'body'>
+export interface ClaudioSetupResponse {
+  claudeHome: string
+  projectDir?: string
+  claudeMds: ClaudeMdInfo[]
+  skills: ClaudioSkillSummary[]
+  agents: ClaudioAgentSummary[]
+  hooks: HookInfo[]
+  /** Nodes carry `scope: 'project'` when they exist only in the project's setup. */
+  graph: SetupGraph
+}
+export interface ClaudioSessionUsage {
+  id: string
+  cwd: string
+  project: string
+  background: boolean
+  totals: ClaudioTokens
+  byDay: Record<string, ClaudioTokens>
+}
+export interface ClaudioUsageResponse {
+  from: string
+  to: string
+  total: ClaudioSplitTokens
+  byDay: Record<string, ClaudioSplitTokens>
+  byProject: Record<string, ClaudioSplitTokens>
+  sessions: ClaudioSessionUsage[]
+  /** Background tokens (AlessandrOS' own Claude calls) / all tokens in the range, 0..1. */
+  backgroundShare: number
+}
+export type ClaudioHookProposal =
+  | { ok: true; patch: ClaudioHookPatch; token: string; preview: string }
+  | { ok: false; reason: string }
+export interface ClaudioHookApplyRequest {
+  patch: ClaudioHookPatch
+  token: string
+}
+export interface ClaudioHookApplyResponse {
+  written: boolean
+  file: string
+}
+export interface ClaudioWhatWouldHappen {
+  path: string[]
+  explanation: string
+}

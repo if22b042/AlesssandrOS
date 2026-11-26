@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AiRequest, AiResult } from '../../../src/main/ai/AiLayer'
 import { createDataStore, type FileDataStore } from '../../../src/main/data/FileDataStore'
 import { fetchNew } from '../../../src/main/mail/imap'
@@ -314,6 +314,32 @@ describe('syncMail', () => {
     })
     expect(res.commands).toEqual(['plan study block'])
     expect(ai.requests).toHaveLength(0)
+  })
+
+  it('hands commands to the sink and only advances the UID once it resolved', async () => {
+    const state = memState()
+    const fake = new FakeImap([msg(1, { from: 'ic25b001@fhtw.test', subject: '[AOS] plan study block' })])
+    const ai = fakeAi(() => '{}')
+    const sync = (onCommands: (c: string[]) => Promise<void>) =>
+      syncMail({ accounts: [sogo], secrets, imap: () => fake.client(), ai, store, now, state, onCommands })
+
+    const failing = vi.fn().mockRejectedValue(new Error('disk full'))
+    const failed = await sync(failing)
+    expect(failing).toHaveBeenCalledWith(['plan study block'])
+    expect(failed.errors).toHaveLength(1)
+    expect(failed.commands).toEqual([])
+    expect(state.value.lastUid).toEqual({})
+    expect(await store.list('mail-day')).toHaveLength(0)
+
+    const received: string[][] = []
+    const ok = await sync((c) => {
+      received.push(c)
+      return Promise.resolve()
+    })
+    expect(received).toEqual([['plan study block']])
+    expect(ok.errors).toEqual([])
+    expect(ok.commands).toEqual(['plan study block'])
+    expect(state.value.lastUid.sogo).toBe(1)
   })
 
   it('reports calm errors per account without leaking the password and keeps going', async () => {

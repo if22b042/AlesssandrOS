@@ -102,8 +102,8 @@ export function registerMail(deps: MailDeps): { job: Job<MailSyncSummary> } {
         state,
         rules,
         device: deps.device,
+        onCommands: (commands) => queueCommands(store, commands, now(), deps.device),
       })
-      await queueCommands(store, r.commands, now(), deps.device)
       const result: MailSyncSummary = { fetched: r.fetched, stored: r.stored, suggestions: r.suggestions, commands: r.commands.length, errors: r.errors }
       return { result, ...(r.errors[0] !== undefined ? { error: r.errors[0] } : {}) }
     },

@@ -6,6 +6,7 @@ import type { HistoryService } from '../history/HistoryService'
 import type { TitoRecorder } from '../../tito/TitoRecorder'
 import { registerCalendar } from './calendar'
 import { registerChats } from './chats'
+import { registerClaudio } from './claudio'
 import { registerGames } from './games'
 import { registerHistoryStatus } from './history'
 import { registerMail } from './mail'
@@ -30,6 +31,8 @@ export interface WiringDeps {
   userDataDir: string
   /** `~/.claude/projects`. */
   claudeProjectsRoot: string
+  /** `~/.claude` (defaults to the real one; tests pass a temp folder). */
+  claudeHome?: string
   device: string
   ai: Pick<AiLayer, 'run'>
   tito?: Pick<TitoRecorder, 'state' | 'pause' | 'resume'>
@@ -63,7 +66,7 @@ export function registerWiring(deps: WiringDeps): WiringHandle {
   registerHistoryStatus({ handle, ...(deps.history ? { history: deps.history } : {}), ...(now ? { now } : {}) })
   const weather = registerWeather({ handle, store, userDataDir, settings, device, ...(now ? { now } : {}) })
   if (deps.tito) registerTito({ handle, dataRoot, tito: deps.tito })
-  // TODO(claudio): wire `src/main/claudio` (setup scan, decisions, hooks, usage) once its IPC contract is agreed.
+  registerClaudio({ handle, dataRoot, userDataDir, claudeProjectsRoot: deps.claudeProjectsRoot, ai: deps.ai, ...(deps.claudeHome ? { claudeHome: deps.claudeHome } : {}), ...(now ? { now } : {}) })
 
   const jobs = [moodle.job, sogo.job, mail.job, weather.job]
   for (const job of jobs) job.start()

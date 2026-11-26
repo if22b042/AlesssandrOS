@@ -370,4 +370,16 @@ describe('history:status', () => {
     await h.call('history:status')
     expect(history.integrityCheck).toHaveBeenCalledTimes(1)
   })
+
+  it('reports the last commit from the service', async () => {
+    const h = harness()
+    const entry = { commit: 'abc123', time: '2026-11-26T10:00:00+01:00', reason: 'Orazio: added Study' }
+    const history = {
+      listBackups: vi.fn(async () => []),
+      integrityCheck: vi.fn(async () => ({ ok: true, problems: [] })),
+      lastCommit: vi.fn(async () => entry),
+    }
+    registerHistoryStatus({ handle: h.handle, history: history as never })
+    expect(await h.call('history:status')).toMatchObject({ lastCommit: entry })
+  })
 })
