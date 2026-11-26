@@ -593,6 +593,11 @@ Last updated: <date> by AlessandrOS
 | FR-CAR-01 | Interact with TrackLab data without opening TrackLab (ask questions, see recent activities, trends). | P9 | MUST |
 | FR-CAR-02 | Sleep/recovery data may shape plans. | P9 | MAY |
 | FR-CAR-03 | Training evidence: a TrackLab activity matching a training block marks it done (used from P7 via IR-08). | P7 | MUST |
+| FR-CAR-04 | **Manual workout log** (no automatic TrackLab import for now): log a workout with sport (lifting / running / other), title, start, optional duration, optional linked calendar block and goal. Stored as a private `workout` entity in `carmine/workouts/`. | P2 | MUST |
+| FR-CAR-05 | **Lifting:** exact sets per exercise: reps, weight (kg, 0 = bodyweight), optional RPE, warm-up flag. Quick entry: repeat last set, copy the last session of the same title, add +2.5 kg. | P2 | MUST |
+| FR-CAR-06 | **Running:** exact splits: distance, time, optional average heart rate and split kind (warm-up, work, recovery, cool-down, steady); pace per split computed. | P2 | MUST |
+| FR-CAR-07 | **Progress:** per exercise: best set, estimated 1RM (Epley), weekly volume (sets × reps × kg) and trend; running: weekly distance, pace per split kind over time, best times for 1 km / 5 km / 10 km / half marathon from logged splits. | P2 | MUST |
+| FR-CAR-08 | A logged workout linked to a training block is evidence that the block is done (FR-TIT-09). Logged runs also feed the predicted race time (FR-ORA-35) until TrackLab import exists. | P2 | MUST |
 
 ### Android (`AND`), later
 | ID | Requirement | Phase | Pri |
@@ -609,7 +614,7 @@ Last updated: <date> by AlessandrOS
 | Phase | Content |
 |---|---|
 | **P1** | Shell, tray, hotkeys, settings; data layer + index; AI layer + privacy gate + Ollama; Orazio core (views, blocks, goals, milestones, recurring tasks, routine & constraints, feedback, manual entry of lectures and exams); Alessandro (morning, evening, weekly basic, catch-up, rewards, command bar); basic Tito recording + evidence; git version history + backups + restore (single device: main PC only until P4) |
-| **P2** | CIS .ics import, SOGo CalDAV sync, exam detection; Umberto: Moodle sign-in, sync, PDF reader, section notes, add material, Moodle watcher; global search |
+| **P2** | Carmine manual workout log (lifting sets, running splits, progress); CIS .ics import, SOGo CalDAV sync, exam detection; Umberto: Moodle sign-in, sync, PDF reader, section notes, add material, Moodle watcher; global search |
 | **P3** | Emilio: Gmail + SOGo IMAP, local classification, important list, CIS change mails, reservations → Orazio, mail-to-self |
 | **P4** | Laptop sync (Syncthing + conflicts), Matteo weather; Fabio, Filippo, Giacomo, chats (Claudio §12.3), Claude launch, blocks launch things |
 | **P5** | Tito full: categories, views, on-plan check, nudges, project/game time, retention |
