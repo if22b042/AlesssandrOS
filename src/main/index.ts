@@ -1,12 +1,14 @@
-import { hostname } from 'node:os'
+import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
-import { app, utilityProcess } from 'electron'
+import { app, safeStorage, shell as electronShell, utilityProcess } from 'electron'
 import type { Settings } from '../shared/types'
 import { createAiLayer, registerAi } from './ai'
 import { createDataStore } from './data'
-import { registerData } from './data/ipc'
+import { registerData, registerDataEvents } from './data/ipc'
 import { createHistoryService, type GitHistoryService } from './history'
 import { registerHistory } from './history/ipc'
+import { handle } from './ipc'
+import { migrateSettings, registerWiring, type WiringHandle } from './wiring'
 import { registerShell, startShell, type ShellHandle } from './shell'
 import { loadSettings } from './shell/settings'
 import { startTito, type TitoHandle } from '../tito'
@@ -18,6 +20,7 @@ let history: GitHistoryService | undefined
 /** Kept at module level so the tray is never garbage-collected. */
 let shell: ShellHandle | undefined
 let tito: TitoHandle | undefined
+let wiring: WiringHandle | undefined
 
 function dataRoot(): string {
   const fromEnv = process.env['AOS_DATA_DIR']
@@ -41,6 +44,7 @@ async function start(): Promise<void> {
     console.error('[history] disabled:', e) // e.g. git missing; the app still starts
   }
 
+  await migrateSettings(store)
   let settings: Settings = await loadSettings(store)
   store.watch((change) => {
     if (change.type !== 'settings') return
@@ -49,7 +53,8 @@ async function start(): Promise<void> {
       tito?.setExclude(s.titoExclude)
     })
   })
-  registerAi(createAiLayer({ settings: () => settings, logPath: join(app.getPath('userData'), 'ai-log.jsonl') }))
+  const ai = createAiLayer({ settings: () => settings, logPath: join(app.getPath('userData'), 'ai-log.jsonl') })
+  registerAi(ai)
 
   // Tito (FR-TIT-01..03): separate utility process; screen-time data stays on this PC.
   tito = startTito({
@@ -68,12 +73,49 @@ async function start(): Promise<void> {
     preloadPath: join(__dirname, '../preload/index.js'),
     rendererIndexPath: join(__dirname, '../renderer/index.html'),
   })
+  registerDataEvents(store, () => shell?.window)
+  wiring = registerWiring({
+    handle,
+    store,
+    dataRoot: root,
+    userDataDir: app.getPath('userData'),
+    claudeProjectsRoot: join(homedir(), '.claude', 'projects'),
+    device,
+    ai,
+    ...(tito ? { tito } : {}),
+    ...(history ? { history } : {}),
+    safeStorage,
+    openExternal: (url) => electronShell.openExternal(url),
+  })
+  if (!app.isPackaged && process.env['AOS_SCREENSHOT']) void devScreenshots(process.env['AOS_SCREENSHOT'])
+}
+
+/**
+ * Development only: `AOS_SCREENSHOT=<folder>` with `AOS_ROUTES=home,orazio,…` captures each route to a PNG and
+ * quits. Used for visual verification of screens; never active in the packaged app.
+ */
+async function devScreenshots(folder: string): Promise<void> {
+  const win = shell?.window
+  if (!win) return
+  const { mkdir, writeFile } = await import('node:fs/promises')
+  await mkdir(folder, { recursive: true })
+  const routes = (process.env['AOS_ROUTES'] ?? 'home').split(',').filter(Boolean)
+  const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+  await wait(3000)
+  for (const route of routes) {
+    await win.webContents.executeJavaScript(`location.hash = ${JSON.stringify('#' + route)}`)
+    await wait(1500)
+    const image = await win.webContents.capturePage()
+    await writeFile(join(folder, `${route.replace(/[^a-z0-9-]/gi, '_')}.png`), image.toPNG())
+  }
+  app.quit()
 }
 
 void app.whenReady().then(start)
 
 let flushed = false
 app.on('before-quit', (event) => {
+  wiring?.stop()
   if (flushed || !history) return
   event.preventDefault()
   flushed = true

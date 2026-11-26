@@ -1,4 +1,5 @@
-import { CHANNELS } from '../../shared/ipc/channels'
+import type { BrowserWindow } from 'electron'
+import { CHANNELS, EVENTS } from '../../shared/ipc/channels'
 import type { EntityType } from '../../shared/types'
 import { handle } from '../ipc'
 import type { DataStore } from './DataStore'
@@ -24,4 +25,12 @@ export function registerData(store: DataStore): void {
     return store.delete(type, String(id))
   })
   handle(CHANNELS.data.rebuildIndex, () => store.rebuildIndex())
+}
+
+/** Forwards every DataStore change to the window (`data:changed`). Returns the unsubscribe function. */
+export function registerDataEvents(store: DataStore, getWindow: () => BrowserWindow | undefined): () => void {
+  return store.watch((change) => {
+    const win = getWindow()
+    if (win && !win.isDestroyed()) win.webContents.send(EVENTS.dataChanged, change)
+  })
 }

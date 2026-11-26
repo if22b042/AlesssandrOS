@@ -1,0 +1,10 @@
+/* Hallmark · shape: app screen · genre: atmospheric · theme: Midnight (deal 2/3, seed personal-full-screen-desktop-app-f61f·c3f07601·2026-11-26·r0)
+ * nav: left dock · signature: the night clock and the day line · states: loading, empty, error, full
+ * axes: dark/grotesk-sans/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, the dock plus one huge numeral is a known night-instrument shape; scale of the clock and the real day line carry it instead of tiles */
+@import url("./fonts.css");
+@import url("./tokens.css");
+@import url("./base.css");
+
+button:active:not(:disabled), [role="switch"]:active:not(:disabled) { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) { button:active:not(:disabled) { transform: none; } }

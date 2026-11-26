@@ -1,3 +1,5 @@
+import { vi } from 'vitest'
+vi.setConfig({ testTimeout: 30_000 }) // real git under parallel load
 import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs/promises'
 import { existsSync, readdirSync, readFileSync, readFileSync as readSync, statSync, chmodSync } from 'node:fs'

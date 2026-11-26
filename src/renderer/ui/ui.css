@@ -1,0 +1,70 @@
+/* Hallmark · shape: app screen · genre: atmospheric · theme: Midnight (deal 2/3, seed personal-full-screen-desktop-app-f61f·c3f07601·2026-11-26·r0)
+ * nav: left dock · signature: the night clock and the day line · states: loading, empty, error, full
+ * axes: dark/grotesk-sans/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, the dock plus one huge numeral is a known night-instrument shape; scale of the clock and the real day line carry it instead of tiles */
+/* UI primitives: square, token-only, instant hover, focus ring from base.css. Animation: transform/opacity only. */
+
+.btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 44px; min-width: 44px; padding: 0 var(--space-lg); border: var(--rule-hair) solid transparent; border-radius: var(--radius-card); font-size: var(--text-md); font-weight: 500; line-height: 1; cursor: pointer; overflow: hidden; }
+.btn-primary { background: var(--color-accent); color: var(--color-accent-ink); }
+.btn-primary:hover { background: var(--color-ink-2); }
+.btn-primary:active { background: var(--color-accent-2); }
+.btn-secondary { background: transparent; color: var(--color-ink); border-color: var(--color-rule-2); }
+.btn-secondary:hover { background: var(--color-paper-3); }
+.btn-secondary:active { background: var(--color-paper-2); }
+.btn-quiet { background: transparent; color: var(--color-muted); padding: 0 var(--space-md); }
+.btn-quiet:hover { color: var(--color-ink); background: var(--color-paper-2); }
+.btn-quiet:active { background: var(--color-paper-3); }
+.btn:active { transform: translateY(1px); }
+.btn-primary:active, .btn-secondary:active, .btn-quiet:active { transform: translateY(1px); }
+.btn:disabled, .btn[aria-disabled="true"]:not([data-busy]) { cursor: not-allowed; color: var(--color-muted); background: var(--color-paper-2); border-color: var(--color-rule); }
+.btn:disabled:hover, .btn:disabled:active { background: var(--color-paper-2); transform: none; }
+.btn[data-busy] { cursor: progress; }
+.btn[data-busy]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: currentColor; transform-origin: left; animation: ui-busy 1.2s var(--ease-in-out) infinite; }
+@keyframes ui-busy { 0% { transform: scaleX(0); opacity: 1; } 80% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+
+.field { display: grid; gap: var(--space-2xs); max-width: 28rem; }
+.field-label { font-size: var(--text-sm); font-weight: 500; color: var(--color-muted); }
+.field-input { min-height: 44px; padding: 0 var(--space-sm); background: var(--color-paper-2); color: var(--color-ink); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); font-size: var(--text-md); }
+.field-input:hover { border-color: var(--color-muted); }
+.field-input:active { background: var(--color-paper); }
+.field-input:disabled, .field-input[aria-disabled="true"] { color: var(--color-muted); background: var(--color-paper-2); border-color: var(--color-rule); cursor: not-allowed; }
+.field[data-invalid] .field-input { border-color: var(--color-error); }
+.field-hint { font-size: var(--text-sm); color: var(--color-muted); }
+.field-error { font-size: var(--text-sm); color: var(--color-error); }
+
+.segmented { display: inline-flex; border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); }
+.segmented-option { min-height: 44px; padding: 0 var(--space-md); background: transparent; color: var(--color-muted); border: 0; border-radius: var(--radius-card); font-weight: 500; cursor: pointer; }
+.segmented-option + .segmented-option { border-left: var(--rule-hair) solid var(--color-rule-2); }
+.segmented-option:active { background: var(--color-paper-2); transform: translateY(1px); }
+.segmented-option:disabled, .segmented-option[aria-disabled="true"] { color: var(--color-muted); cursor: not-allowed; }
+.segmented-option:hover { color: var(--color-ink); background: var(--color-paper-2); }
+.segmented-option[aria-checked="true"] { color: var(--color-ink); background: var(--color-paper-3); box-shadow: inset 0 -2px 0 var(--color-accent); }
+.segmented-option:focus-visible { outline-offset: -2px; }
+
+.skeleton { display: block; max-width: 100%; background: var(--color-paper-3); animation: ui-pulse 1.6s var(--ease-in-out) infinite; }
+@keyframes ui-pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+
+.state { display: grid; justify-items: start; gap: var(--space-sm); padding: var(--space-lg) 0; }
+.state-text { font-size: var(--text-lg); color: var(--color-ink); }
+.state-detail { font-size: var(--text-sm); color: var(--color-muted); }
+.state-error .state-text { color: var(--color-error); }
+
+.meter { position: relative; height: 4px; background: var(--color-rule); overflow: hidden; }
+.meter-fill { position: absolute; inset: 0; background: var(--meter-colour, var(--color-ink)); transform-origin: left; transform: scaleX(var(--meter-ratio, 0)); transition: transform var(--dur-short) var(--ease-out); }
+
+.switch { display: inline-flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0; background: transparent; border: 0; color: var(--color-ink); font-weight: 500; cursor: pointer; }
+.switch:active .switch-thumb { transform: translateX(var(--thumb-x, 0)) scale(0.9); }
+.switch[aria-checked="true"] { --thumb-x: 20px; }
+.switch:disabled, .switch[aria-disabled="true"] { color: var(--color-muted); cursor: not-allowed; }
+.switch:disabled .switch-track { border-color: var(--color-rule); }
+.switch:disabled .switch-thumb { background: var(--color-rule-2); }
+.switch-track { position: relative; width: 44px; height: 24px; flex: none; background: var(--color-paper-3); border: var(--rule-hair) solid var(--color-rule-2); }
+.switch-thumb { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; background: var(--color-muted); transition: transform var(--dur-micro) var(--ease-out); }
+.switch[aria-checked="true"] .switch-track { border-color: var(--color-accent); }
+.switch[aria-checked="true"] .switch-thumb { background: var(--color-accent); transform: translateX(20px); }
+.switch[aria-checked="true"]:active .switch-thumb { transform: translateX(20px) scale(0.9); }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .btn::after, .segmented-option, .skeleton, .meter-fill, .switch-thumb { animation: none; transition: none; }
+  .btn:active, .segmented-option:active { transform: none; }
+}
