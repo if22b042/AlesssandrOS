@@ -1,0 +1,8 @@
+node_modules/
+dist/
+out/
+.briefs/
+.hallmark/
+*.log
+.env
+.claude/settings.local.json

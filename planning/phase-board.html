@@ -1,0 +1,233 @@
+<title>AlessandrOS Phase Board</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a horizontal "timeline rail" of build phases; cards are work packages you drag between phases. */
+:root {
+  --bg: #f3f2ee; --surface: #fcfbf8; --col: #e9e7e0; --fg: #1d1c1a; --muted: #6b6860; --line: #d6d3ca;
+  --accent: #2f5bd3; --warn: #b4540f; --warn-bg: #fbeee2; --ok: #2e7d4f;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --p-sys:#5b6475; --p-data:#7a5c3e; --p-ai:#7b3fb8; --p-ora:#c2410c; --p-al:#0f766e; --p-tit:#b45309; --p-mat:#0284c7;
+  --p-syn:#4b5563; --p-umb:#1d4ed8; --p-emi:#be185d; --p-fab:#15803d; --p-fil:#4d7c0f; --p-gia:#9333ea; --p-cla:#d97706; --p-and:#0e7490; --p-car:#b91c1c;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#141413; --surface:#1f1e1c; --col:#1a1918; --fg:#ecebe6; --muted:#a19e95; --line:#34322e;
+  --accent:#7c9cf5; --warn:#f0a35e; --warn-bg:#3a2617; --ok:#6fcf97;
+  --p-sys:#9aa3b5; --p-data:#c49a70; --p-ai:#b98be8; --p-ora:#f08a54; --p-al:#4fd1c1; --p-tit:#f2b25a; --p-mat:#5ec2f2;
+  --p-syn:#9ca3af; --p-umb:#7ea2f7; --p-emi:#f27ab4; --p-fab:#5fd08a; --p-fil:#a3d65c; --p-gia:#c99cf7; --p-cla:#f5b84d; --p-and:#4fc4dc; --p-car:#f27b7b;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg:#141413; --surface:#1f1e1c; --col:#1a1918; --fg:#ecebe6; --muted:#a19e95; --line:#34322e;
+  --accent:#7c9cf5; --warn:#f0a35e; --warn-bg:#3a2617; --ok:#6fcf97;
+  --p-sys:#9aa3b5; --p-data:#c49a70; --p-ai:#b98be8; --p-ora:#f08a54; --p-al:#4fd1c1; --p-tit:#f2b25a; --p-mat:#5ec2f2;
+  --p-syn:#9ca3af; --p-umb:#7ea2f7; --p-emi:#f27ab4; --p-fab:#5fd08a; --p-fil:#a3d65c; --p-gia:#c99cf7; --p-cla:#f5b84d; --p-and:#4fc4dc; --p-car:#f27b7b;
+  color-scheme: dark }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font: 14px/1.45 var(--body); }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 12px; display: grid; gap: 14px; }
+header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+h1 { font: 700 clamp(22px, 3vw, 30px)/1.1 var(--display); margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+.sub { color: var(--muted); margin: 4px 0 0; max-width: 70ch; }
+.status { font: 500 12px var(--mono); color: var(--muted); }
+.status.err { color: var(--warn); }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: 500 12px var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 999px; padding: 4px 10px 4px 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.chip[aria-pressed="false"] { opacity: .45; }
+.chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); display: inline-block; }
+.chip:focus-visible, .card:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.board-scroll { overflow-x: auto; padding-bottom: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: 248px; gap: 10px; align-items: start; }
+.col { background: var(--col); border-radius: 10px; display: flex; flex-direction: column; min-height: 160px; border: 2px solid transparent; }
+.col.over { border-color: var(--accent); }
+.col h2 { margin: 0; padding: 10px 12px 8px; display: flex; align-items: baseline; gap: 8px; font: 700 15px var(--display); position: sticky; top: 0; }
+.col h2 .p { font: 500 11px var(--mono); color: var(--muted); letter-spacing: .04em; }
+.col h2 .n { margin-left: auto; font: 500 12px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.col .hint { margin: -4px 12px 8px; font-size: 12px; color: var(--muted); }
+.cards { display: flex; flex-direction: column; gap: 6px; padding: 0 8px 10px; flex: 1; min-height: 60px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 7px; padding: 8px 9px; cursor: grab; touch-action: none; user-select: none; display: grid; gap: 4px; }
+.card.dragging { opacity: .35; }
+.card .t { font-weight: 600; line-height: 1.3; }
+.card .meta { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+.card .who { font: 500 11px var(--body); color: var(--c); }
+.card .ids { font: 400 10.5px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.card .dep { font-size: 11.5px; color: var(--warn); background: var(--warn-bg); border-radius: 4px; padding: 2px 6px; }
+.card select { font: 11px var(--body); background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 1px 2px; }
+.drop-mark { height: 3px; background: var(--accent); border-radius: 2px; }
+.ghost { position: fixed; pointer-events: none; z-index: 50; width: 232px; transform: rotate(1.5deg); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.notes { display: grid; gap: 6px; max-width: 760px; }
+.notes label { font: 700 15px var(--display); }
+.notes textarea { font: 14px/1.45 var(--body); background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; min-height: 84px; resize: vertical; }
+.notes small { color: var(--muted); }
+.empty { color: var(--muted); padding: 20px 0; }
+@media (prefers-reduced-motion: no-preference) { .card { transition: box-shadow .15s; } .card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.08); } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>AlessandrOS Phase Board</h1>
+      <p class="sub">Each card is one work package from SPECIFICATION.md. Drag cards between phases (or use the small menu on each card). Orange notes mean the card needs something that is planned later.</p>
+    </div>
+    <span class="status" id="status" role="status">Connecting…</span>
+  </header>
+  <div class="filters" id="filters" aria-label="Filter by part"></div>
+</div>
+<div class="board-scroll"><div class="board" id="board"></div></div>
+<div class="wrap">
+  <div class="notes">
+    <label for="notes">Notes for Claude</label>
+    <textarea id="notes" placeholder="Anything about the order: why you moved something, what you want first, what can wait."></textarea>
+    <small id="notes-state">Saved automatically.</small>
+  </div>
+</div>
+
+<script>
+const PHASES = [
+  [1, "Core", "Shell, calendar, rituals"], [2, "Uni", "Umberto"], [3, "Mail", "Emilio"], [4, "Projects & games", "Fabio, Filippo, Giacomo, chats"],
+  [5, "Screen time", "Tito full"], [6, "Claudio", "Graph, usage, skills"], [7, "Plans", "Study, training, learning"],
+  [8, "Android", "Phone app"], [9, "Carmine", "Garmin"], [10, "Later", "Parked"]
+];
+const AREAS = { System:"--p-sys", Data:"--p-data", AI:"--p-ai", Orazio:"--p-ora", Alessandro:"--p-al", Tito:"--p-tit", Matteo:"--p-mat", Sync:"--p-syn",
+  Umberto:"--p-umb", Emilio:"--p-emi", Fabio:"--p-fab", Filippo:"--p-fil", Giacomo:"--p-gia", Claudio:"--p-cla", Android:"--p-and", Carmine:"--p-car" };
+const phaseName = p => (PHASES.find(x => x[0] === p) || [p, "?"])[1];
+
+let tasks = new Map(), hidden = new Set(), db = null, dragging = null;
+const $ = id => document.getElementById(id);
+const status = (t, err) => { const s = $("status"); s.textContent = t; s.classList.toggle("err", !!err); };
+
+function renderFilters() {
+  const present = [...new Set([...tasks.values()].map(t => t.area))];
+  const order = Object.keys(AREAS).filter(a => present.includes(a));
+  const f = $("filters"); f.textContent = "";
+  for (const a of order) {
+    const b = document.createElement("button");
+    b.className = "chip"; b.type = "button"; b.style.setProperty("--c", `var(${AREAS[a] || "--p-sys"})`);
+    b.setAttribute("aria-pressed", hidden.has(a) ? "false" : "true");
+    const i = document.createElement("i"); b.append(i, document.createTextNode(a));
+    b.onclick = () => { hidden.has(a) ? hidden.delete(a) : hidden.add(a); render(); };
+    f.append(b);
+  }
+}
+
+function render() {
+  renderFilters();
+  const board = $("board"); board.textContent = "";
+  if (!tasks.size) { const e = document.createElement("p"); e.className = "empty"; e.textContent = "No cards yet. Claude loads the work packages into this board."; board.append(e); return; }
+  for (const [p, name, hint] of PHASES) {
+    const col = document.createElement("section"); col.className = "col"; col.dataset.phase = p;
+    const list = [...tasks.values()].filter(t => t.phase === p).sort((a, b) => a.order - b.order);
+    const h = document.createElement("h2");
+    const ps = document.createElement("span"); ps.className = "p"; ps.textContent = p === 10 ? "—" : "P" + p;
+    const nm = document.createElement("span"); nm.textContent = name;
+    const n = document.createElement("span"); n.className = "n"; n.textContent = list.length;
+    h.append(ps, nm, n); col.append(h);
+    const hi = document.createElement("p"); hi.className = "hint"; hi.textContent = hint; col.append(hi);
+    const cards = document.createElement("div"); cards.className = "cards";
+    for (const t of list) if (!hidden.has(t.area)) cards.append(cardEl(t));
+    col.append(cards); board.append(col);
+  }
+}
+
+function cardEl(t) {
+  const c = document.createElement("article"); c.className = "card"; c.tabIndex = 0; c.dataset.id = t.id;
+  c.style.setProperty("--c", `var(${AREAS[t.area] || "--p-sys"})`);
+  const title = document.createElement("div"); title.className = "t"; title.textContent = t.title;
+  const meta = document.createElement("div"); meta.className = "meta";
+  const who = document.createElement("span"); who.className = "who"; who.textContent = t.area;
+  const sel = document.createElement("select"); sel.setAttribute("aria-label", "Move " + t.title + " to phase");
+  for (const [p, name] of PHASES) { const o = document.createElement("option"); o.value = p; o.textContent = (p === 10 ? "" : "P" + p + " ") + name; if (p === t.phase) o.selected = true; sel.append(o); }
+  sel.onpointerdown = e => e.stopPropagation();
+  sel.onchange = () => move(t.id, +sel.value, null);
+  meta.append(who, sel);
+  const ids = document.createElement("div"); ids.className = "ids"; ids.textContent = t.ids || "";
+  c.append(title, meta, ids);
+  for (const d of (t.deps || [])) {
+    const dt = tasks.get(d);
+    if (dt && dt.phase > t.phase) { const w = document.createElement("div"); w.className = "dep"; w.textContent = `Needs "${dt.title}" (in ${phaseName(dt.phase)})`; c.append(w); }
+  }
+  c.addEventListener("pointerdown", e => startDrag(e, c, t));
+  return c;
+}
+
+function startDrag(e, el, t) {
+  if (e.button !== 0) return;
+  const sx = e.clientX, sy = e.clientY; let ghost = null, mark = null, target = null;
+  const onMove = ev => {
+    if (!ghost) {
+      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+      ghost = el.cloneNode(true); ghost.classList.add("ghost"); document.body.append(ghost); el.classList.add("dragging"); dragging = t.id;
+      mark = document.createElement("div"); mark.className = "drop-mark";
+    }
+    ghost.style.left = (ev.clientX - 30) + "px"; ghost.style.top = (ev.clientY - 18) + "px";
+    const under = document.elementFromPoint(ev.clientX, ev.clientY);
+    const col = under && under.closest(".col");
+    document.querySelectorAll(".col.over").forEach(c => c !== col && c.classList.remove("over"));
+    if (!col) { mark.remove(); target = null; return; }
+    col.classList.add("over");
+    const list = col.querySelector(".cards");
+    const others = [...list.querySelectorAll(".card")].filter(c => c !== el);
+    const before = others.find(c => { const r = c.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; });
+    before ? list.insertBefore(mark, before) : list.append(mark);
+    target = { phase: +col.dataset.phase, before: before ? before.dataset.id : null };
+    const sc = document.querySelector(".board-scroll"), r = sc.getBoundingClientRect();
+    if (ev.clientX > r.right - 40) sc.scrollLeft += 12; else if (ev.clientX < r.left + 40) sc.scrollLeft -= 12;
+  };
+  const onUp = () => {
+    removeEventListener("pointermove", onMove); removeEventListener("pointerup", onUp); removeEventListener("pointercancel", onUp);
+    if (!ghost) return;
+    ghost.remove(); mark && mark.remove(); el.classList.remove("dragging"); dragging = null;
+    document.querySelectorAll(".col.over").forEach(c => c.classList.remove("over"));
+    if (target) move(t.id, target.phase, target.before);
+  };
+  addEventListener("pointermove", onMove); addEventListener("pointerup", onUp); addEventListener("pointercancel", onUp);
+}
+
+async function move(id, phase, beforeId) {
+  const t = tasks.get(id); if (!t) return;
+  const list = [...tasks.values()].filter(x => x.phase === phase && x.id !== id).sort((a, b) => a.order - b.order);
+  let order;
+  if (beforeId) {
+    const i = list.findIndex(x => x.id === beforeId);
+    const next = list[i].order, prev = i > 0 ? list[i - 1].order : next - 2;
+    order = (prev + next) / 2;
+  } else order = list.length ? list[list.length - 1].order + 1 : 1;
+  if (t.phase === phase && t.order === order) return;
+  const old = { phase: t.phase, order: t.order };
+  tasks.set(id, { ...t, phase, order }); render();
+  if (!db) return;
+  try { await db.collection("tasks").doc(id).update({ phase, order }); status("Saved"); }
+  catch (e) { tasks.set(id, { ...t, ...old }); render(); status("Could not save that move. You may only have view access.", true); }
+}
+
+let notesTimer = null, notesLoaded = false;
+$("notes").addEventListener("input", () => {
+  if (!db) return;
+  $("notes-state").textContent = "Saving…";
+  clearTimeout(notesTimer);
+  notesTimer = setTimeout(async () => {
+    try { await db.collection("meta").doc("notes").set({ text: $("notes").value }); $("notes-state").textContent = "Saved."; }
+    catch { $("notes-state").textContent = "Could not save the notes."; }
+  }, 800);
+});
+
+render();
+(async () => {
+  db = window.claude ? await window.claude.use("db") : null;
+  if (!db) { status("Read-only here: open this page on claude.ai while signed in to save changes.", true); $("notes").disabled = true; return; }
+  const timer = setTimeout(() => status("Still loading. The board may be out of date.", true), 10000);
+  db.collection("tasks").onSnapshot(snap => {
+    if (!snap.metadata.fromCache) clearTimeout(timer);
+    const m = new Map();
+    for (const d of snap.docs) { const v = d.data(); m.set(d.id, { id: d.id, title: String(v.title || d.id), area: String(v.area || "System"), ids: String(v.ids || ""), phase: Number(v.phase) || 10, order: Number(v.order) || 0, deps: Array.isArray(v.deps) ? v.deps.map(String) : [] }); }
+    tasks = m; if (!dragging) render();
+    status(`${m.size} work packages`);
+  }, e => { clearTimeout(timer); status("Lost the connection to the board. Reload to try again.", true); });
+  db.collection("meta").doc("notes").onSnapshot(s => {
+    const v = s.exists ? String(s.data().text || "") : "";
+    if (!notesLoaded || document.activeElement !== $("notes")) { $("notes").value = v; notesLoaded = true; }
+  }, () => {});
+})();
+</script>
