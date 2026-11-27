@@ -8,10 +8,10 @@ Last updated: 2026-11-27 · Code: https://github.com/if22b042/AlesssandrOS (bran
 
 ## Where we are
 
-**Phases 1 to 7 are built**, checked by a second model, and committed. 1,203 automatic tests pass, the app builds,
-and every screen passes the design checks (Hallmark lint 0 failures across 107 files; Impeccable audit done, see
-`docs/audit-2026-11-27.md`). **Phase 8 (phone)** is being built now. Phase 9 (Garmin watch) stays a separate
-project, as agreed.
+**Phases 1 to 8 are built**, checked by a second model, and committed. 1,228 automatic tests pass, the app builds,
+a **Windows installer** builds, and every screen passes the design checks (Hallmark lint 0 failures across 107 files;
+Impeccable audit done, see `docs/audit-2026-11-27.md`). The **phone app** is written (`android-app/`) but not yet
+built on a phone, because this PC has no Android SDK. Phase 9 (Garmin watch) stays a separate project, as agreed.
 
 What is NOT verified yet: anything that needs your real accounts or tools (Moodle, Gmail, FHTW mail/calendar,
 Claude CLI, Ollama), because I never use your passwords. The screens were checked with made-up demo data.
@@ -48,8 +48,9 @@ Claude CLI, Ollama), because I never use your passwords. The screens were checke
    ```
 3. **In the app:** Settings → Accounts (Gmail app password, FHTW password), Umberto → sign in to Moodle,
    Orazio → Import CIS timetable, Orazio → your fixed times (sleep, meals…), Fabio → add your projects.
-4. **For the phone app (phase 8, later):** install Android Studio (it brings JDK 17 and the Android SDK).
-   The app's code will be in `android-app/` with exact build steps.
+4. **Phone app:** install Android Studio (it brings JDK 21 and the Android SDK), then follow
+   `android-app/README.md`. On the PC: Settings → Phone → "Allow my phone to sync" → "Show pairing code".
+   Expect a few small compile fixes on the first build (it has never been compiled).
 
 ## Try it now
 
@@ -76,8 +77,20 @@ npm run dev
 While developing, everything is stored in `.dev-data` (never your real folder). Win+Esc or Ctrl+Alt+H hides the
 app; Ctrl+Alt+Space opens the command bar. Run the checks with `npm run check`.
 
+## Install the real app (instead of `npm run dev`)
+
+```powershell
+npm run dist
+```
+
+This creates `dist\AlessandrOS-Setup-0.1.0.exe`. Run it (Windows SmartScreen warns because the app is not signed:
+"More info" → "Run anyway"). Your real data then lives in `A:\Documents\AlessandrOS-data`. Details: `docs/INSTALL.md`.
+
 ## Still to come
 
-- Phase 8: phone sync server on the PC + the Android app (alarms, capture, phone screen time).
-- An installer for Windows, so "start with Windows" works with the real app.
-- First real-account runs together with you (Moodle, mail, SOGo) and fixes from what we see.
+- First real-account runs together with you (Moodle, Gmail, FHTW mail and calendar, CIS file) and fixes from what we see.
+- First phone build on your device.
+- Merging the branch into `main` on GitHub: open
+  https://github.com/if22b042/AlesssandrOS/compare/p1-m1-foundation and create the pull request yourself
+  (I do not push to `main`).
+- Phase 9 (Garmin watch / automatic TrackLab) as its own project, when you want it.
