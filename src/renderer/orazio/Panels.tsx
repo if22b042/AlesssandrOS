@@ -69,19 +69,19 @@ export function GoalsPanel({ goals, progress, today }: GoalsPanelProps) {
             const g = file.frontmatter
             const p = progress.get(g.id) ?? { plannedMin: 0, doneMin: 0 }
             return (
-              <li key={g.id} className="goal" style={{ '--goal-colour': goalVar(g.colour) } as CSSProperties}>
-                <div className="goal-head">
-                  <span className="goal-swatch" aria-hidden="true" />
-                  <p className="goal-title">{g.title}</p>
+              <li key={g.id} className="oz-goal" style={{ '--goal-colour': goalVar(g.colour) } as CSSProperties}>
+                <div className="oz-goal-head">
+                  <span className="oz-goal-swatch" aria-hidden="true" />
+                  <p className="oz-goal-title">{g.title}</p>
                   <Button variant="quiet" onClick={() => setEditing(file)} aria-label={`Edit goal ${g.title}`}>
                     Edit
                   </Button>
                 </div>
-                <p className="goal-meta">
+                <p className="oz-goal-meta">
                   {`${GOAL_TYPE_LABELS[g.goalType]}, ${COLOUR_NAMES[g.colour] ?? 'no colour'}${g.targetDate ? `, target ${formatLongDate(g.targetDate)}` : ', no target date'}`}
                 </p>
                 <Meter label={`${g.title}, progress this week`} value={p.doneMin} max={p.plannedMin} colour={goalVar(g.colour)} />
-                <p className="goal-meta num">{p.plannedMin === 0 ? 'Nothing planned this week.' : `${hours(p.doneMin)} done of ${hours(p.plannedMin)} planned this week`}</p>
+                <p className="oz-goal-meta num">{p.plannedMin === 0 ? 'Nothing planned this week.' : `${hours(p.doneMin)} done of ${hours(p.plannedMin)} planned this week`}</p>
               </li>
             )
           })}
@@ -253,16 +253,16 @@ export function TasksPanel({ tasks }: { tasks: Entities<'recurring-task'> }) {
             const t = file.frontmatter
             const left = countdown(nowIso(now), nextDue(t))
             return (
-              <li key={t.id} className="task">
-                <div className="task-head">
-                  <p className="task-title">{t.title}</p>
+              <li key={t.id} className="oz-task">
+                <div className="oz-task-head">
+                  <p className="oz-task-title">{t.title}</p>
                   <Button variant="quiet" onClick={() => setEditing(file)} aria-label={`Edit task ${t.title}`}>
                     Edit
                   </Button>
                 </div>
-                <p className="goal-meta">{`Every ${t.interval.n} ${t.interval.n === 1 ? t.interval.unit.slice(0, -1) : t.interval.unit}`}</p>
-                <div className="task-foot">
-                  <p className="task-left num" data-due={left.due || undefined}>
+                <p className="oz-goal-meta">{`Every ${t.interval.n} ${t.interval.n === 1 ? t.interval.unit.slice(0, -1) : t.interval.unit}`}</p>
+                <div className="oz-task-foot">
+                  <p className="oz-task-left num" data-due={left.due || undefined}>
                     {left.due ? 'Due' : `${describeCountdown(left)} left`}
                   </p>
                   <Button variant="secondary" busy={resetting === t.id} onClick={() => void reset(file)} aria-label={`Reset ${t.title}`}>
@@ -393,14 +393,14 @@ export function ConstraintsPanel({ constraints }: { constraints: Entities<'const
           {constraints.items.map((file) => {
             const c = file.frontmatter
             return (
-              <li key={c.id} className="task">
-                <div className="task-head">
-                  <p className="task-title">{c.label}</p>
+              <li key={c.id} className="oz-task">
+                <div className="oz-task-head">
+                  <p className="oz-task-title">{c.label}</p>
                   <Button variant="quiet" onClick={() => setEditing(file)} aria-label={`Edit ${c.label}`}>
                     Edit
                   </Button>
                 </div>
-                <p className="goal-meta num">{`${c.startTime} to ${c.endTime}, ${weekdaySummary(c.weekdays)}`}</p>
+                <p className="oz-goal-meta num">{`${c.startTime} to ${c.endTime}, ${weekdaySummary(c.weekdays)}`}</p>
               </li>
             )
           })}
