@@ -1,71 +1,59 @@
 # AlessandrOS: progress
 
-Plain-language status: what is built, what you need to do, what you can test. Updated after every finished piece.
+Plain-language status: what is built, what you need to do, what you can test.
 
-Last updated: 2026-11-26, 20:15 · Code on GitHub: https://github.com/if22b042/AlesssandrOS (branch `p1-m1-foundation`)
+Last updated: 2026-11-27 · Code: https://github.com/if22b042/AlesssandrOS (branch `p1-m1-foundation`)
 
 ---
 
 ## Where we are
 
-- The **foundation and all back ends** for phases 1 to 4 and the Claudio logic of phase 6 are built, checked by a
-  second model, and committed. 798+ automatic tests pass.
-- The **look is decided** (see `DESIGN.md`): theme *Midnight*: deep midnight blue, cool white, huge thin numerals,
-  square surfaces, one azure accent; each goal has its own night colour. You said "over the top": that is the giant
-  clock and the big figures, not glitter.
-- **Screens built so far:** the shell (persona dock on the left), **Home** and **Settings**. Being built now:
-  **Orazio** (calendar), **Carmine** (workout log), **Alessandro** (morning/evening/weekly/catch-up).
+**Phases 1 to 7 are built**, checked by a second model, and committed. 1,203 automatic tests pass, the app builds,
+and every screen passes the design checks (Hallmark lint 0 failures across 107 files; Impeccable audit done, see
+`docs/audit-2026-11-27.md`). **Phase 8 (phone)** is being built now. Phase 9 (Garmin watch) stays a separate
+project, as agreed.
 
-## Done so far (newest first)
+What is NOT verified yet: anything that needs your real accounts or tools (Moodle, Gmail, FHTW mail/calendar,
+Claude CLI, Ollama), because I never use your passwords. The screens were checked with made-up demo data.
 
-| Piece | What it means for you |
+## Everything in the app (dock on the left)
+
+| Screen | What you can do |
 |---|---|
-| **Home screen** | Greeting, a giant clock, today as a "day line" (each block in its goal colour with its title, a needle at now), the next block with a countdown beside the clock, recurring tasks with "Done". |
-| **Settings screen** | Start with Windows, escape hotkey (shows the one really in effect), local model name, Tito exclude list. |
-| **Everything connected inside the app** | Moodle sync every 6 h, SOGo calendar every hour, mail every 30 min, weather every 2 h, games, chats, projects, Tito, history; all checked for bad input. Passwords can be saved but never read back by the screen. |
-| **Claudio back end** | Reads your Claude setup (your CLAUDE.md rules, 51 skills), draws what triggers what, writes decision rules into a marked section of CLAUDE.md (never touching the rest, backup first), proposes hooks only after you see them, and counts token usage per day/project/chat. |
-| **Fabio back end** | Projects list, start/stop a project and open its site, running status, STATUS.md reading and adding to-dos, "Update status" via Claude, open folder / editor / start Claude there. |
-| **Emilio back end + SOGo** | Reads Gmail and FHTW mail **read-only** (never marks read, never deletes or sends), summarises each mail with the **local** model, flags important ones, turns reservations / timetable changes / deadlines into suggestions you approve, `[AOS]` mails to yourself become commands. SOGo calendar sync over a secure connection only. |
-| **Claudio chat index** | Finds all your Claude Code chats (109 right now), folds worktree chats into their project, folders, search, one-click resume. Reads huge chat files without loading them whole. |
-| **Giacomo back end** | Finds your Steam games in all 4 libraries (19 installed) with cover art, plus .exe games you add. |
-| **Moodle + safe passwords** | Moodle sign-in keeps only an access key, encrypted for your Windows user; downloads course files into `uni/<semester>/<course>/`; deadlines become milestones. |
-| **CIS import** | Reads the CIS calendar file (repeating lectures, time changes, cancellations); re-import updates only what changed and keeps your edits. |
-| **Command bar understanding** | English/German/Italian: `run 6 km tomorrow 7:00`, `thought: …`, `todo TrackLab: …`, `bench 5x5 80`, `run 5x1km 4:30`. |
-| **Tito** | Records which app is in front, idle time, per day; sleep is not counted; tested for real on this PC. |
-| **Ritual logic** | What counts as done, missed blocks, catch-up after gaps, consistency without streak punishment, surprise celebrations. |
-| **Carmine maths** | 1-rep max, best sets, weekly volume, pace per split, best 1 km / 5 km / 10 km / half-marathon times, next-set suggestion. |
-| **AI layer + privacy check** | Private data only ever goes to the local model; Claude gets neutral summaries only and runs with no tools. |
-| **History, backups, restore** | Every change versioned; restore any file / folder / moment; backups include the full history. |
-| **Data core, calendar maths, shell, skeleton** | Crash-safe Markdown files you own; repeating events and time zones done right; full-screen app, tray, hotkey. |
+| **Home** | Giant clock, today's day line in goal colours, next block with countdown, recurring tasks, important-mail count, weather, goal progress, predicted race time, this week's learning videos. |
+| **Orazio** (calendar) | Week/day/month/year, drag to create/move/resize, repeating events ("this one / whole series"), goals with colours and targets, milestones, recurring tasks with countdown, your fixed times (sleep, meals, commute, work), feedback on the schedule, CIS file import, plans panel (study and training plans as a preview you accept). Undo/redo. |
+| **Alessandro** (rituals) | Morning screen (yesterday's review, 3 thoughts, suggestions to accept/dismiss, today), evening shutdown (tick off, tomorrow, alarm time), weekly recap, catch-up after days away (lighter re-plan or fresh start), surprise celebrations. Opens by itself once each morning. |
+| **Umberto** (uni) | Moodle sign-in (only an encrypted key is kept), courses by semester, PDF reader with notes next to each page, add your own PDFs, quiz cards from your notes with spaced repetition. |
+| **Carmine** (training) | Log lifting (exact sets, reps, kg, RPE, warm-ups, copy last session, +2.5 kg hints) and running (exact splits, live pace, quick fill like 5 × 1 km @ 4:30); progress charts (1-rep max, volume, weekly distance, pace by kind, best 1 km / 5 km / 10 km / half). |
+| **Fabio** (projects) | Project cards (running or not, goal, open to-dos), start + open the site, dashboard (to-dos, progress, approx. time spent, chats), Update status via Claude, open folder/editor/Claude. |
+| **Filippo** (files, from Fabio) | Obsidian-like notes for your data folder and projects: tree, editor with preview, `[[links]]`, backlinks, graph, search, history of every note. |
+| **Giacomo** (games) | Your Steam games with covers (19 found), play, add .exe games. |
+| **Tito** (screen time) | Today/week by app, site, category, project, device; nudges when you drift off a study/project block (notification after 5 min, full-screen reminder after 10 more), never during games. Stays on this PC. |
+| **Claudio** (Claude) | All your Claude Code chats grouped by project with resume; a live graph of your setup (rules → skills → agents → hooks), "What would happen?" for a task; decision rules written safely into CLAUDE.md; hooks only after you see the exact change; token usage charts. |
+| **Emilio** (mail) | Important mail first, summaries by the local model, correct the importance, rules; reservations/timetable changes become suggestions. |
+| **Matteo** (weather) | Vienna now, next hours with rain chance, 3 days. |
+| **Command bar** | Ctrl+Alt+Space anywhere: `run 6 km tomorrow 7:00`, `thought: …`, `bench 5x5 80`, `open TrackLab`, `todo Fabio: …`; search across everything. |
+| **Settings** | Start with Windows, hotkeys, local model, Tito exclude list, accounts (passwords encrypted), **Data safety** (backups, restore a backup, integrity), history and restore: every file's timeline with side-by-side diff, "everything as of Tuesday 18:00" with a preview first, deleted files, sync conflicts. |
 
-## In progress right now
+## Waiting on you (in this order)
 
-- **Orazio calendar screen** (week/day/month/year, drag to create and move, goals, constraints, CIS import button)
-- **Carmine screens** (fast lifting and running entry, progress charts)
-- **Alessandro screens** (morning with your 3 thoughts and suggestions, evening, weekly recap, catch-up)
-- **Last wiring** (Claudio channels, tray "Pause Tito", small fixes)
-
-## Coming next (no input needed)
-
-- Command bar window (hotkey from anywhere), Umberto (Moodle courses + PDF reader with notes), Fabio, Giacomo,
-  Claudio, Tito, Emilio and Matteo screens, then phase 7 plans (study, training, learning videos).
-
-## Waiting on you
-
-1. **Install the Claude command-line tool** (for tasks that go to Claude, like project status and plans):
+1. **Install the Claude command-line tool** (plans, project status, video picks, "what would happen"):
    ```powershell
    irm https://claude.ai/install.ps1 | iex
    ```
-   then run `claude` once in a terminal to sign in.
-2. **Install Ollama** from https://ollama.com and the local model:
+   then run `claude` once and sign in.
+2. **Install Ollama** (private things: thoughts, mail, reviews) from https://ollama.com, then:
    ```powershell
    ollama pull qwen3:8b
    ```
-3. Later, inside the app: sign in to Moodle, add your Gmail **app password** and FHTW password (stored encrypted).
+3. **In the app:** Settings → Accounts (Gmail app password, FHTW password), Umberto → sign in to Moodle,
+   Orazio → Import CIS timetable, Orazio → your fixed times (sleep, meals…), Fabio → add your projects.
+4. **For the phone app (phase 8, later):** install Android Studio (it brings JDK 17 and the Android SDK).
+   The app's code will be in `android-app/` with exact build steps.
 
-## What you can test right now
+## Try it now
 
-Open a terminal in `A:\Documents\AlessandrOS`:
+In `A:\Documents\AlessandrOS`:
 
 ```powershell
 git pull
@@ -75,7 +63,7 @@ git pull
 npm install
 ```
 
-To see the app with **made-up demo data** (a sample day of blocks, two goals, two recurring tasks):
+With made-up demo data (one sample day, two goals, two recurring tasks):
 
 ```powershell
 node scripts/seed-demo.mjs .dev-data
@@ -85,6 +73,11 @@ node scripts/seed-demo.mjs .dev-data
 npm run dev
 ```
 
-You should see the full-screen app with the dock on the left, the giant clock, the day line with coloured blocks,
-the next block beside the clock, and Settings at the bottom of the dock. Win+Esc (or Ctrl+Alt+H) hides it.
-Run the checks yourself with `npm run check`.
+While developing, everything is stored in `.dev-data` (never your real folder). Win+Esc or Ctrl+Alt+H hides the
+app; Ctrl+Alt+Space opens the command bar. Run the checks with `npm run check`.
+
+## Still to come
+
+- Phase 8: phone sync server on the PC + the Android app (alarms, capture, phone screen time).
+- An installer for Windows, so "start with Windows" works with the real app.
+- First real-account runs together with you (Moodle, mail, SOGo) and fixes from what we see.
