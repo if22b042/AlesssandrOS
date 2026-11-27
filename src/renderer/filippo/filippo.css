@@ -32,7 +32,7 @@
 .fil-row:hover { background: var(--color-paper-2); }
 .fil-row:active { background: var(--color-paper-3); transform: translateY(1px); }
 .fil-row[data-selected] { background: var(--color-paper-2); }
-.fil-row[aria-current="true"] { background: var(--color-paper-3); box-shadow: inset 2px 0 0 var(--color-accent); }
+.fil-row[aria-current="true"] { background: var(--color-paper-3); color: var(--color-ink); font-weight: 500; }
 .fil-row[data-plain] { color: var(--color-muted); }
 .fil-row:focus-visible { outline-offset: -2px; }
 .fil-row-name { overflow-wrap: anywhere; }
