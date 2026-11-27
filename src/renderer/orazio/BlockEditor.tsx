@@ -18,6 +18,8 @@ export interface EditorSeed {
 export interface BlockEditorProps {
   seed: EditorSeed
   goals: Goal[]
+  /** Existing task groups, offered in "I am away from" (FR-ORA-21). */
+  groups: string[]
   busy: boolean
   error: string | null
   onSave: (fields: BlockFields, notes: string) => void
@@ -44,7 +46,7 @@ function repeatOf(rule: RecurrenceRule | undefined): Repeat {
   return rule.freq
 }
 
-export function BlockEditor({ seed, goals, busy, error, onSave, onCancel, onDelete, onFeedback, onDraft }: BlockEditorProps) {
+export function BlockEditor({ seed, goals, groups, busy, error, onSave, onCancel, onDelete, onFeedback, onDraft }: BlockEditorProps) {
   const { fields, target } = seed
   const startDate = dateOf(fields.start)
   const [title, setTitle] = useState(fields.title)
@@ -61,6 +63,8 @@ export function BlockEditor({ seed, goals, busy, error, onSave, onCancel, onDele
   const [interval, setInterval] = useState(String(fields.recurrence?.interval ?? 1))
   const [weekdays, setWeekdays] = useState<number[]>(fields.recurrence?.byWeekday ?? [((new Date(`${startDate}T12:00:00Z`).getUTCDay() + 6) % 7) + 1])
   const [until, setUntil] = useState(fields.recurrence?.until ?? '')
+  const [away, setAway] = useState<string[]>(fields.awayFrom ?? [])
+  const [extraGroups, setExtraGroups] = useState<string[]>([])
   const [problem, setProblem] = useState<string | null>(null)
 
   const startMin = parseTime(start)
@@ -76,6 +80,10 @@ export function BlockEditor({ seed, goals, busy, error, onSave, onCancel, onDele
 
   function toggleWeekday(day: number): void {
     setWeekdays((list) => (list.includes(day) ? list.filter((d) => d !== day) : [...list, day].sort((a, b) => a - b)))
+  }
+
+  function toggleAway(group: string): void {
+    setAway((list) => (list.some((g) => g.toLowerCase() === group.toLowerCase()) ? list.filter((g) => g.toLowerCase() !== group.toLowerCase()) : [...list, group]))
   }
 
   const isSeries = target?.seriesId !== undefined
@@ -118,6 +126,7 @@ export function BlockEditor({ seed, goals, busy, error, onSave, onCancel, onDele
       if (until !== '') rule.until = until
       next.recurrence = rule
     }
+    if (away.length > 0) next.awayFrom = away
     setProblem(null)
     onSave(next, notes)
   }
@@ -167,6 +176,15 @@ export function BlockEditor({ seed, goals, busy, error, onSave, onCancel, onDele
         </fieldset>
       ) : null}
       {repeat !== 'none' ? <Field label="Repeat until" type="date" value={until} onChange={(e) => setUntil(e.target.value)} hint="Leave empty to repeat without an end." /> : null}
+      <AwayPicker
+        groups={[...groups, ...away, ...extraGroups].filter((g, i, all) => all.findIndex((o) => o.toLowerCase() === g.toLowerCase()) === i)}
+        away={away}
+        onToggle={toggleAway}
+        onAdd={(group) => {
+          setExtraGroups((list) => [...list, group])
+          setAway((list) => (list.some((g) => g.toLowerCase() === group.toLowerCase()) ? list : [...list, group]))
+        }}
+      />
       <Field label="Location" value={location} onChange={(e) => setLocation(e.target.value)} />
       <CheckField label="Outdoors" checked={outdoor} onChange={setOutdoor} />
       {target ? <SelectField label="Status" value={status} options={STATUS_OPTIONS} onChange={setStatus} /> : null}
@@ -195,5 +213,58 @@ export function BlockEditor({ seed, goals, busy, error, onSave, onCancel, onDele
         ) : null}
       </div>
     </form>
+  )
+}
+
+function AwayPicker({ groups, away, onToggle, onAdd }: { groups: string[]; away: string[]; onToggle: (group: string) => void; onAdd: (group: string) => void }) {
+  const [adding, setAdding] = useState(false)
+  const [name, setName] = useState('')
+
+  function add(): void {
+    const group = name.trim()
+    if (group !== '') onAdd(group)
+    setName('')
+    setAdding(false)
+  }
+
+  return (
+    <fieldset className="oz-away">
+      <legend className="field-label">I am away from</legend>
+      <div className="oz-chips">
+        {groups.map((group) => {
+          const on = away.some((g) => g.toLowerCase() === group.toLowerCase())
+          return (
+            <button key={group} type="button" className="oz-chip" aria-pressed={on} onClick={() => onToggle(group)}>
+              {group}
+            </button>
+          )
+        })}
+        {adding ? null : (
+          <button type="button" className="oz-chip oz-chip-add" onClick={() => setAdding(true)}>
+            + group
+          </button>
+        )}
+      </div>
+      {adding ? (
+        <div className="oz-chip-new">
+          <Field
+            label="New group"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                add()
+              }
+            }}
+            autoFocus
+          />
+          <Button variant="secondary" onClick={add}>
+            Add group
+          </Button>
+        </div>
+      ) : null}
+      <p className="field-hint">{away.length === 0 ? 'Tasks of the groups you pick freeze while this block runs.' : `Tasks of ${away.join(', ')} freeze while this block runs.`}</p>
+    </fieldset>
   )
 }

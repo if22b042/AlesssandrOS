@@ -70,3 +70,4 @@
 .glance-unit, .glance-target { font-family: var(--font-body); font-stretch: normal; font-weight: 400; font-size: var(--text-sm); letter-spacing: 0; color: var(--color-muted); }
 .glance-videos { display: grid; gap: var(--space-sm); }
 .glance-videos h2 { text-wrap: balance; font-size: var(--text-md); color: var(--color-ink); }
+.task[data-frozen] .task-title { color: var(--color-muted); }

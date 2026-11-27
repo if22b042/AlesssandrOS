@@ -5,6 +5,7 @@ import { dateOf, formatTime, minutesOf } from './dates'
 import { createSpan, endMinutes, minutesAtOffset, movedTimes, resizedTimes, SNAP, type DaySpan, type Times } from './drag'
 import { dayNumber, statusLabel, timeRange, weekdayLabel, weekdayName, formatDayMonth } from './format'
 import { GRID_END, GRID_START, layoutDay, spanOnDay, windowBox, windowsOnDay, type Placement, type Span } from './layout'
+import { awayLabel } from './tasks'
 import { PlanGhosts } from '../plans/PlanGhosts'
 import type { GhostBlock } from '../plans/model'
 
@@ -29,6 +30,17 @@ export interface WeekGridProps {
   onOpenMilestone?: (milestone: Milestone) => void
   /** Blocks of a plan preview, drawn dashed over the day columns (FR-ORA-33). */
   planGhosts?: readonly GhostBlock[]
+  /** Where a task being dragged from the Tasks panel would land (FR-ORA-19). */
+  taskGhost?: TaskGhost | null
+}
+
+export interface TaskGhost {
+  date: string
+  startMin: number
+  endMin: number
+  state: 'ok' | 'warn' | 'refused'
+  /** Text for the states that are not plain ok, so colour is never the only cue. */
+  label: string | null
 }
 
 type DragState =
@@ -72,7 +84,7 @@ function locate(root: HTMLElement, clientX: number): { date: string; index: numb
 }
 
 export function WeekGrid(props: WeekGridProps) {
-  const { dates, today, nowMs, blocks, colours, constraints, milestones, selectedId, draft, onCreate, onOpen, onChange, onOpenDay, onOpenMilestone, planGhosts } = props
+  const { dates, today, nowMs, blocks, colours, constraints, milestones, selectedId, draft, onCreate, onOpen, onChange, onOpenDay, onOpenMilestone, planGhosts, taskGhost } = props
   const [drag, setDrag] = useState<DragState | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const dragging = drag !== null
@@ -266,6 +278,7 @@ export function WeekGrid(props: WeekGridProps) {
                     if (!block) return null
                     const colour = block.goal ? colours.get(block.goal) : undefined
                     const status = statusLabel(block.status)
+                    const away = awayLabel(block)
                     const active = drag && drag.mode !== 'create' && drag.moved && drag.block.id === block.id
                     return (
                       <div
@@ -278,11 +291,15 @@ export function WeekGrid(props: WeekGridProps) {
                         data-selected={selectedId === block.id || undefined}
                         data-dragging={active || undefined}
                         aria-pressed={selectedId === block.id}
-                        aria-label={`${block.title}, ${timeRange(block)}${status ? `, ${status}` : ''}. Enter to edit, Alt and arrow keys to move, Shift Alt and up or down to resize.`}
+                        aria-label={`${block.title}, ${timeRange(block)}${block.taskId ? ', task' : ''}${away ? `, ${away}` : ''}${status ? `, ${status}` : ''}. Enter to edit, Alt and arrow keys to move, Shift Alt and up or down to resize.`}
                         style={{ top: `${p.top}%`, height: `${p.height}%`, '--col': p.col, '--cols': p.cols, '--block-colour': goalVar(colour) } as CSSProperties}
                         onKeyDown={(e) => onBlockKeyDown(e, block)}
                       >
-                        <span className="wk-block-title">{block.title}</span>
+                        <span className="wk-block-title">
+                          {block.title}
+                          {block.taskId ? <span className="wk-block-tag">Task</span> : null}
+                        </span>
+                        {away ? <span className="wk-block-away">{away}</span> : null}
                         <span className="wk-block-meta num">
                           {shortRange(p.startMin, p.endMin)}
                           {status ? <span className="wk-block-status" data-status={block.status}>{`, ${status}`}</span> : null}
@@ -302,6 +319,20 @@ export function WeekGrid(props: WeekGridProps) {
                       }}
                     >
                       <span className="wk-block-meta num">{shortRange(ghost.startMin, ghost.endMin)}</span>
+                    </div>
+                  ) : null}
+                  {taskGhost && taskGhost.date === date ? (
+                    <div
+                      className="wk-ghost wk-task-ghost"
+                      data-state={taskGhost.state}
+                      aria-hidden="true"
+                      style={{
+                        top: `${((Math.max(taskGhost.startMin, GRID_START) - GRID_START) / (GRID_END - GRID_START)) * 100}%`,
+                        height: `${((Math.min(taskGhost.endMin, GRID_END) - Math.max(taskGhost.startMin, GRID_START)) / (GRID_END - GRID_START)) * 100}%`,
+                      }}
+                    >
+                      <span className="wk-block-meta num">{shortRange(taskGhost.startMin, taskGhost.endMin)}</span>
+                      {taskGhost.label ? <span className="wk-block-away">{taskGhost.label}</span> : null}
                     </div>
                   ) : null}
                   {date === today && nowShown ? (

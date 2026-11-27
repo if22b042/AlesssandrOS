@@ -4,6 +4,7 @@
  */
 import { ulid } from 'ulid'
 import { concreteBlocks } from '../../shared/rituals'
+import { isDoneStatus } from '../../shared/tasks'
 import type { Block } from '../../shared/types'
 import { viennaDate } from './clock'
 import { stamp, type RitualsEnv } from './env'
@@ -25,10 +26,24 @@ async function writeBlock(env: RitualsEnv, block: Block): Promise<Block> {
   return written.frontmatter
 }
 
+/** FR-ORA-19: a done block that was scheduled from a recurring task resets that task's countdown to the block's end. */
+async function resetLinkedTask(env: RitualsEnv, block: Block): Promise<void> {
+  if (block.taskId === undefined || !isDoneStatus(block.status)) return
+  const file = await env.store.read('recurring-task', block.taskId)
+  if (!file || Date.parse(block.end) <= Date.parse(file.frontmatter.lastReset)) return
+  await env.store.write({ frontmatter: { ...file.frontmatter, lastReset: block.end, updated: stamp(env) }, body: file.body, path: file.path })
+}
+
+async function writePatched(env: RitualsEnv, block: Block, patch: BlockPatch): Promise<Block> {
+  const written = await writeBlock(env, block)
+  if (patch.status !== undefined) await resetLinkedTask(env, written)
+  return written
+}
+
 /** Applies `patch` to a block id, materialising a virtual occurrence first. Returns the written block, or null if unknown. */
 export async function patchBlock(env: RitualsEnv, id: string, patch: BlockPatch): Promise<Block | null> {
   const own = await env.store.read('block', id)
-  if (own) return writeBlock(env, { ...own.frontmatter, ...patch })
+  if (own) return writePatched(env, { ...own.frontmatter, ...patch }, patch)
 
   const occurrence = parseOccurrenceId(id)
   if (!occurrence) return null
@@ -39,7 +54,7 @@ export async function patchBlock(env: RitualsEnv, id: string, patch: BlockPatch)
 
   const instance: Block = { ...virtual, id: ulid(), seriesId: series.id, ...patch }
   delete instance.recurrence
-  const written = await writeBlock(env, instance)
+  const written = await writePatched(env, instance, patch)
   const movedDay = patch.start !== undefined && viennaDate(Date.parse(patch.start)) !== occurrence.date
   if (movedDay && !series.recurrence.exceptions.includes(occurrence.date)) {
     const exceptions = [...series.recurrence.exceptions, occurrence.date].sort()

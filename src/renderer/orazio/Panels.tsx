@@ -1,14 +1,11 @@
 import { useState, type CSSProperties, type FormEvent } from 'react'
 import { encodeRaceTarget, formatDuration, parseRaceTarget, parseTargetSeconds, RACE_DISTANCES } from '../../shared/plans'
-import { countdown, nextDue } from '../../shared/time'
-import { GOAL_COLOURS, type Constraint, type EntityFile, type Goal, type RecurringTask } from '../../shared/types'
-import { describeCountdown } from '../lib/clock'
+import { GOAL_COLOURS, type Constraint, type EntityFile, type Goal } from '../../shared/types'
 import { goalVar } from '../lib/dayLine'
 import type { Entities } from '../lib/useEntities'
-import { useNow } from '../lib/useNow'
 import { Button, EmptyState, ErrorState, Field, Meter, Skeleton } from '../ui'
 import { baseFields, deleteEntity, errorMessage, writeEntity } from './data'
-import { nowIso, parseTime } from './dates'
+import { parseTime } from './dates'
 import { CheckField, SelectField } from './forms'
 import { COLOUR_NAMES, formatLongDate, GOAL_TYPE_LABELS, weekdayShortName } from './format'
 import type { Progress } from './grids'
@@ -194,148 +191,6 @@ function GoalForm({ existing, today, onClose }: { existing: EntityFile<Goal> | n
         </div>
         <p className="field-hint">{`Selected: ${COLOUR_NAMES[colour] ?? colour}`}</p>
       </fieldset>
-      <FormError message={error} />
-      <div className="editor-actions">
-        <Button type="submit" variant="primary" busy={busy}>
-          Save
-        </Button>
-        <Button variant="quiet" onClick={onClose}>
-          Cancel
-        </Button>
-        {existing ? (
-          <Button variant="quiet" onClick={() => void remove()}>
-            Delete
-          </Button>
-        ) : null}
-      </div>
-    </form>
-  )
-}
-
-// ---- Recurring tasks -----------------------------------------------------------------------------
-
-export function TasksPanel({ tasks }: { tasks: Entities<'recurring-task'> }) {
-  const now = useNow(60_000)
-  const [editing, setEditing] = useState<EntityFile<RecurringTask> | 'new' | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [resetting, setResetting] = useState<string | null>(null)
-
-  async function reset(file: EntityFile<RecurringTask>): Promise<void> {
-    setResetting(file.frontmatter.id)
-    setError(null)
-    try {
-      await writeEntity({ ...file.frontmatter, lastReset: nowIso() }, file.body, file.path)
-    } catch (err) {
-      setError(errorMessage(err))
-    }
-    setResetting(null)
-  }
-
-  if (editing !== null) {
-    return <TaskForm key={editing === 'new' ? 'new' : editing.frontmatter.id} existing={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />
-  }
-
-  return (
-    <section className="panel" aria-labelledby="tasks-title">
-      <header className="panel-head">
-        <h2 id="tasks-title">Recurring tasks</h2>
-        <Button variant="secondary" onClick={() => setEditing('new')}>
-          New task
-        </Button>
-      </header>
-      {tasks.state === 'loading' ? <Loading /> : null}
-      {tasks.state === 'error' ? <ErrorState title="Tasks could not be loaded." detail={tasks.error} onRetry={tasks.reload} /> : null}
-      {tasks.state === 'empty' ? <EmptyState title="Chores that come back, such as plants or bed sheets, count down here." actionLabel="Add a task" onAction={() => setEditing('new')} /> : null}
-      <FormError message={error} />
-      {tasks.state === 'full' ? (
-        <ul className="panel-list">
-          {tasks.items.map((file) => {
-            const t = file.frontmatter
-            const left = countdown(nowIso(now), nextDue(t))
-            return (
-              <li key={t.id} className="oz-task">
-                <div className="oz-task-head">
-                  <p className="oz-task-title">{t.title}</p>
-                  <Button variant="quiet" onClick={() => setEditing(file)} aria-label={`Edit task ${t.title}`}>
-                    Edit
-                  </Button>
-                </div>
-                <p className="oz-goal-meta">{`Every ${t.interval.n} ${t.interval.n === 1 ? t.interval.unit.slice(0, -1) : t.interval.unit}`}</p>
-                <div className="oz-task-foot">
-                  <p className="oz-task-left num" data-due={left.due || undefined}>
-                    {left.due ? 'Due' : `${describeCountdown(left)} left`}
-                  </p>
-                  <Button variant="secondary" busy={resetting === t.id} onClick={() => void reset(file)} aria-label={`Reset ${t.title}`}>
-                    Reset
-                  </Button>
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      ) : null}
-    </section>
-  )
-}
-
-function TaskForm({ existing, onClose }: { existing: EntityFile<RecurringTask> | null; onClose: () => void }) {
-  const current = existing?.frontmatter
-  const [title, setTitle] = useState(current?.title ?? '')
-  const [n, setN] = useState(String(current?.interval.n ?? 3))
-  const [unit, setUnit] = useState<string>(current?.interval.unit ?? 'days')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function submit(e: FormEvent): Promise<void> {
-    e.preventDefault()
-    const count = Math.floor(Number(n))
-    if (title.trim() === '') return setError('Give the task a title.')
-    if (!(count >= 1)) return setError('The interval must be at least 1.')
-    setBusy(true)
-    setError(null)
-    try {
-      const next: RecurringTask = {
-        ...(current ?? { ...baseFields(), type: 'recurring-task' as const, lastReset: nowIso() }),
-        title: title.trim(),
-        interval: { unit: unit as RecurringTask['interval']['unit'], n: count },
-      }
-      await writeEntity(next, existing?.body ?? '', existing?.path)
-      onClose()
-    } catch (err) {
-      setError(errorMessage(err))
-      setBusy(false)
-    }
-  }
-
-  async function remove(): Promise<void> {
-    if (!current) return
-    setBusy(true)
-    try {
-      await deleteEntity('recurring-task', current.id)
-      onClose()
-    } catch (err) {
-      setError(errorMessage(err))
-      setBusy(false)
-    }
-  }
-
-  return (
-    <form className="editor" onSubmit={(e) => void submit(e)} aria-labelledby="task-form-title">
-      <h2 id="task-form-title">{existing ? 'Edit task' : 'New task'}</h2>
-      <Field label="Title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus required />
-      <div className="editor-row">
-        <Field label="Every" type="number" min={1} value={n} onChange={(e) => setN(e.target.value)} required />
-        <SelectField
-          label="Unit"
-          value={unit}
-          options={[
-            { value: 'hours', label: 'Hours' },
-            { value: 'days', label: 'Days' },
-            { value: 'weeks', label: 'Weeks' },
-          ]}
-          onChange={setUnit}
-        />
-      </div>
       <FormError message={error} />
       <div className="editor-actions">
         <Button type="submit" variant="primary" busy={busy}>

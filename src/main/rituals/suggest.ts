@@ -1,6 +1,7 @@
 /** Suggestion engine (FR-AL-04, BR-01, BR-02, BR-09): one local-model call, parsed defensively, never applied here. */
 import { createHash } from 'node:crypto'
 import { concreteBlocks } from '../../shared/rituals'
+import { frozenNow } from '../../shared/tasks'
 import { overlapsConstraint } from '../../shared/time'
 import { suggestionSchema, type Block } from '../../shared/types'
 import { addDays } from './clock'
@@ -47,10 +48,11 @@ const brief = (b: Block): { id: string; title: string; start: string; end: strin
 
 async function doSuggest(env: RitualsEnv, date: string, options: SuggestOptions): Promise<SuggestResult> {
   const { store } = env
-  const [{ missed, window }, goals, tasks, constraints, thoughts, suggestions, feedback, projects, yesterday, reason] = await Promise.all([
+  const [{ missed, window }, goals, allTasks, allBlocks, constraints, thoughts, suggestions, feedback, projects, yesterday, reason] = await Promise.all([
     currentMissed(env),
     store.list('goal').then((l) => l.map((f) => f.frontmatter)),
     store.list('recurring-task').then((l) => l.map((f) => f.frontmatter)),
+    store.list('block').then((l) => l.map((f) => f.frontmatter)),
     store.list('constraint').then((l) => l.map((f) => f.frontmatter)),
     store.list('thought').then((l) => l.find((f) => f.frontmatter.date === date)?.frontmatter.thoughts ?? []),
     store.list('suggestion').then((l) => l.map((f) => f.frontmatter)),
@@ -60,6 +62,9 @@ async function doSuggest(env: RitualsEnv, date: string, options: SuggestOptions)
     storedReason(env, addDays(date, -1)),
   ])
 
+  // FR-ORA-21: a task whose group is away right now is never suggested.
+  const nowIso = env.now().toISOString()
+  const tasks = allTasks.filter((t) => !frozenNow(t, allBlocks, nowIso))
   const todays = concreteBlocks(window.blocks, date, date).filter((b) => b.status !== 'cancelled')
   const replan = [...missed, ...(options.extraMissed ?? [])]
   const context: SuggestContext = {

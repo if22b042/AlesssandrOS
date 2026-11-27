@@ -61,6 +61,10 @@ export const blockSchema = z.object({
   status: blockStatusSchema,
   recurrence: recurrenceRuleSchema.optional(),
   seriesId: z.string().optional(),
+  /** Task groups the user is away from during this block (FR-ORA-21), e.g. ['Home'] for a trip. */
+  awayFrom: z.array(z.string().min(1)).optional(),
+  /** The recurring task this block was scheduled from by drag and drop (FR-ORA-19). */
+  taskId: ulidSchema.optional(),
 })
 export type Block = z.infer<typeof blockSchema>
 
@@ -91,6 +95,10 @@ export const recurringTaskSchema = z.object({
   title: z.string().min(1),
   interval: z.object({ unit: z.enum(['hours', 'days', 'weeks']), n: z.number().int().positive() }),
   lastReset: isoDateTimeSchema,
+  /** How long doing it takes; used when dragging the task into the calendar (FR-ORA-19). */
+  durationMin: z.number().int().positive().max(24 * 60).optional(),
+  /** Group / context, e.g. 'Home' (FR-ORA-20). Frozen while away from it (FR-ORA-21). */
+  group: z.string().min(1).optional(),
 })
 export type RecurringTask = z.infer<typeof recurringTaskSchema>
 

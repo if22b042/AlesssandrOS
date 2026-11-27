@@ -1,6 +1,7 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { navigate } from '../app/useRoute'
-import { countdown, nextDue } from '../../shared/time'
+import { taskStatus } from '../../shared/tasks'
+import { countdown } from '../../shared/time'
 import type { Block, RecurringTask } from '../../shared/types'
 import { describeCountdown, formatClock, formatDate, formatMinutes, greeting, minutesOfDay, wallClock } from '../lib/clock'
 import { dayLine, goalVar } from '../lib/dayLine'
@@ -52,7 +53,7 @@ export function Home() {
         nowMs={minute}
       />
       <Glance today={clock.date} goals={goalList} blocks={all} />
-      <TasksSection nowMs={minute} />
+      <TasksSection nowMs={minute} blocks={all} />
     </div>
   )
 }
@@ -179,7 +180,14 @@ function DaySection({ state, error, reload, today, colours, nowMs }: DaySectionP
   )
 }
 
-function TasksSection({ nowMs }: { nowMs: number }) {
+function frozenText(until: string | undefined): string {
+  if (until === undefined) return 'Frozen'
+  const c = wallClock(Date.parse(until))
+  const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Vienna', weekday: 'short' }).format(new Date(until))
+  return `Frozen until ${day} ${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')}`
+}
+
+function TasksSection({ nowMs, blocks }: { nowMs: number; blocks: Block[] }) {
   const tasks = useEntities('recurring-task')
   const [busyId, setBusyId] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
@@ -187,9 +195,9 @@ function TasksSection({ nowMs }: { nowMs: number }) {
   const rows = useMemo(
     () =>
       tasks.items
-        .map((file) => ({ file, due: nextDue(file.frontmatter) }))
-        .sort((a, b) => Date.parse(a.due) - Date.parse(b.due)),
-    [tasks.items],
+        .map((file) => ({ file, status: taskStatus(file.frontmatter, blocks, new Date(nowMs).toISOString()) }))
+        .sort((a, b) => Date.parse(a.status.due) - Date.parse(b.status.due)),
+    [tasks.items, blocks, nowMs],
   )
 
   async function markDone(file: (typeof tasks.items)[number]): Promise<void> {
@@ -225,13 +233,12 @@ function TasksSection({ nowMs }: { nowMs: number }) {
       ) : (
         <>
           <ul className="tasks">
-            {rows.map(({ file, due }) => {
-              const left = countdown(new Date(nowMs).toISOString(), due)
+            {rows.map(({ file, status }) => {
               return (
-                <li key={file.frontmatter.id} className="task">
+                <li key={file.frontmatter.id} className="task" data-frozen={status.state === 'frozen' || undefined}>
                   <span className="task-title">{file.frontmatter.title}</span>
-                  <span className="task-left num" data-due={left.due || undefined}>
-                    {left.due ? 'Due' : describeCountdown(left)}
+                  <span className="task-left num" data-due={status.state === 'due' || undefined}>
+                    {status.state === 'frozen' ? frozenText(status.awayUntil) : status.state === 'due' ? 'Due' : describeCountdown(status.countdown)}
                   </span>
                   <Button
                     variant="secondary"

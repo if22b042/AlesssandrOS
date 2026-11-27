@@ -18,6 +18,8 @@ export interface BlockFields {
   goal?: string
   location?: string
   recurrence?: RecurrenceRule
+  /** Task groups the user is away from during the block (FR-ORA-21). */
+  awayFrom?: string[]
 }
 
 export interface EditPlan {
@@ -48,6 +50,7 @@ export function fieldsOf(block: Block): BlockFields {
   if (block.goal !== undefined) fields.goal = block.goal
   if (block.location !== undefined) fields.location = block.location
   if (block.recurrence !== undefined) fields.recurrence = block.recurrence
+  if (block.awayFrom !== undefined) fields.awayFrom = block.awayFrom
   return fields
 }
 
@@ -57,6 +60,7 @@ function withFields(base: Block, fields: BlockFields): Block {
   if (fields.goal === undefined) delete next.goal
   if (fields.location === undefined) delete next.location
   if (fields.recurrence === undefined) delete next.recurrence
+  if (fields.awayFrom === undefined) delete next.awayFrom
   return next
 }
 

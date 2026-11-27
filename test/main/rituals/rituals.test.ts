@@ -8,6 +8,7 @@ import { ROUTING } from '../../../src/main/ai/routing'
 import type { AiRequest, AiResult } from '../../../src/main/ai/AiLayer'
 import { createDataStore, type FileDataStore } from '../../../src/main/data/FileDataStore'
 import { applySuggestion, dismissSuggestion } from '../../../src/main/rituals/apply'
+import { patchBlock } from '../../../src/main/rituals/blocks'
 import { catchUp } from '../../../src/main/rituals/catchup'
 import { addDays, instantAt, localToIso, weekStartOf } from '../../../src/main/rituals/clock'
 import { createRitualsEnv } from '../../../src/main/rituals'
@@ -266,6 +267,15 @@ describe('suggest', () => {
     expect((await suggest(env, '2026-11-26')).created).toBe(0)
   })
 
+  it('never suggests resetting a task whose group is away (FR-ORA-21)', async () => {
+    const { task } = await setup()
+    await put({ ...task, group: 'Home' })
+    await put(block({ title: 'Trip', start: '2026-11-25T08:00:00+01:00', end: '2026-11-27T20:00:00+01:00', kind: 'other', awayFrom: ['home'] }))
+    ai.output = JSON.stringify({ suggestions: [{ kind: 'recurring-reset', reason: 'Plants were watered.', taskId: task.id }] })
+    expect((await suggest(env, '2026-11-26')).created).toBe(0)
+    expect(ai.requests.at(-1)?.input.map((p) => p.text).join(' ')).not.toContain('Water plants')
+  })
+
   it('reports the model being away and stores nothing', async () => {
     await setup()
     ai.ok = false
@@ -516,5 +526,31 @@ describe('state file', () => {
     expect(await loadState(env.stateFile)).toEqual({ ritualDates: [] })
     await markRitual(env, 'ritual')
     expect(JSON.parse(await readFile(env.stateFile, 'utf8')).ritualDates).toEqual(['2026-11-26'])
+  })
+})
+
+describe('task blocks (FR-ORA-19)', () => {
+  const task = (): RecurringTask => ({ id: ulid(), type: 'recurring-task', ...stampBase, title: 'Water plants', interval: { unit: 'days', n: 3 }, lastReset: '2026-11-20T10:00:00+01:00' })
+
+  it('resets the task to the block end when a linked block is marked done', async () => {
+    const t = task()
+    await put(t)
+    const b = block({ title: 'Water plants', start: '2026-11-25T18:00:00+01:00', end: '2026-11-25T18:30:00+01:00', taskId: t.id })
+    await put(b)
+    await patchBlock(env, b.id, { status: 'done' })
+    expect((await store.read('recurring-task', t.id))?.frontmatter.lastReset).toBe('2026-11-25T18:30:00+01:00')
+  })
+
+  it('leaves the task alone for skipped blocks, unlinked blocks and older ends', async () => {
+    const t = { ...task(), lastReset: '2026-11-26T08:00:00+01:00' }
+    await put(t)
+    const linked = block({ end: '2026-11-25T18:30:00+01:00', taskId: t.id })
+    const skipped = block({ taskId: t.id })
+    const plain = block({})
+    for (const b of [linked, skipped, plain]) await put(b)
+    await patchBlock(env, skipped.id, { status: 'skipped' })
+    await patchBlock(env, plain.id, { status: 'done' })
+    await patchBlock(env, linked.id, { status: 'done' })
+    expect((await store.read('recurring-task', t.id))?.frontmatter.lastReset).toBe('2026-11-26T08:00:00+01:00')
   })
 })
