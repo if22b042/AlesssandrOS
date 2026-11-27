@@ -68,3 +68,6 @@
   .btn, .btn::after, .segmented-option, .skeleton, .meter-fill, .switch-thumb { animation: none; transition: none; }
   .btn:active, .segmented-option:active { transform: none; }
 }
+
+/* Placeholders use the muted token (browser default grey fails AA on paper; audit 2026-11-27). */
+::placeholder { color: var(--color-muted); opacity: 1; }
