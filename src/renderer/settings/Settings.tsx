@@ -3,6 +3,7 @@ import type { Settings as SettingsEntity } from '../../shared/types'
 import { Button, ErrorState, Field, Skeleton, Switch } from '../ui'
 import { DataSafety } from '../history'
 import { Accounts } from './Accounts'
+import { Phone } from './Phone'
 import './settings.css'
 
 type Patch = Partial<Omit<SettingsEntity, 'id' | 'type' | 'created' | 'updated' | 'device'>>
@@ -153,6 +154,8 @@ export function Settings() {
           </div>
 
           <Accounts settings={settings} onSettings={setSettings} />
+
+          <Phone />
 
           <DataSafety settings={settings} onSettings={setSettings} />
 

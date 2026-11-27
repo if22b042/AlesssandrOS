@@ -4,7 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['node_modules/', 'out/', 'dist/', '.briefs/', '.hallmark/'] },
+  { ignores: ['node_modules/', 'out/', 'dist/', '.briefs/', '.hallmark/', 'android-app/'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

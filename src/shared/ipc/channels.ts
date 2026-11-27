@@ -9,6 +9,7 @@ import type { Decision } from '../../main/claudio/types'
 import type { ExecuteRequest, ExecuteResponse, InterpretResponse, PendingCommand, UndoResponse } from '../../main/command/contract'
 import type { DataChange, ListFilter, NewEntityFile } from '../../main/data/DataStore'
 import type { ManualGame } from '../../main/games/types'
+import type { PhoneStatus } from '../../main/sync/types'
 import type { ConflictKeep, RestorePreview, SyncConflict } from '../history/types'
 import type { BackupInfo, FileDiff, HistoryEntry, IntegrityReport } from '../../main/history/HistoryService'
 import type {
@@ -237,6 +238,12 @@ export const CHANNELS = {
     quizReviewPlan: 'plans:quiz-review-plan',
     weeklyReplan: 'plans:weekly-replan',
   },
+  phone: {
+    status: 'phone:status',
+    setEnabled: 'phone:set-enabled',
+    newCode: 'phone:new-code',
+    revoke: 'phone:revoke',
+  },
 } as const
 
 export interface IpcContract {
@@ -401,6 +408,12 @@ export interface IpcContract {
   /** Preview (like plans:preview) of review blocks before an exam milestone. */
   'plans:quiz-review-plan': { request: { milestoneId: string }; response: PlanPreviewResponse }
   'plans:weekly-replan': { request: { weekStart?: string } | undefined; response: ReplanResult }
+
+  /** Phone sync (P8): switch, pairing code (valid 5 min) and paired phones. */
+  'phone:status': { request: undefined; response: PhoneStatus }
+  'phone:set-enabled': { request: { enabled: boolean }; response: PhoneStatus }
+  'phone:new-code': { request: undefined; response: PhoneStatus }
+  'phone:revoke': { request: { id: string }; response: PhoneStatus }
 }
 
 export type IpcChannel = keyof IpcContract

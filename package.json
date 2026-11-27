@@ -1,6 +1,6 @@
 {
   "name": "alessandros",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "AlessandrOS: personal full-screen OS app",
   "main": "./out/main/index.js",
@@ -11,7 +11,9 @@
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "eval:command": "rolldown scripts/eval-command.mts --platform node --format esm --file out/eval-command.mjs && node out/eval-command.mjs"
+    "eval:command": "rolldown scripts/eval-command.mts --platform node --format esm --file out/eval-command.mjs && node out/eval-command.mjs",
+    "dist:dir": "electron-vite build && electron-builder --dir",
+    "dist": "electron-vite build && electron-builder"
   },
   "dependencies": {
     "@fontsource-variable/mona-sans": "5.3.0",
@@ -32,6 +34,7 @@
     "@types/react-dom": "18.3.7",
     "@vitejs/plugin-react": "6.3.0",
     "electron": "45.5.0",
+    "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
     "eslint": "10.15.0",
     "eslint-plugin-react-hooks": "7.1.1",

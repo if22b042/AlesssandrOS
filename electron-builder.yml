@@ -1,0 +1,20 @@
+appId: at.alessandros.app
+productName: AlessandrOS
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**
+  - package.json
+asarUnpack:
+  - out/main/tito.js
+  - out/main/chunks/**
+win:
+  target: nsis
+  icon: build/icon.png
+  artifactName: AlessandrOS-Setup-${version}.${ext}
+nsis:
+  oneClick: true
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: false

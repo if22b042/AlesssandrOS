@@ -19,6 +19,7 @@ import { loadSettings } from './shell/settings'
 import { startTito, type TitoHandle } from '../tito'
 import { registerTitoInsights, type TitoInsightsHandle } from './tito-insights'
 import { hideWindow, showWindow } from './shell/window'
+import { registerPhoneSync, type PhoneSyncHandle } from './sync'
 
 // Single instance first, before any module opens the data folder (a second launch only focuses the first).
 if (!app.requestSingleInstanceLock()) app.quit()
@@ -30,6 +31,7 @@ let tito: TitoHandle | undefined
 let wiring: WiringHandle | undefined
 let command: CommandHandle | undefined
 let titoInsights: TitoInsightsHandle | undefined
+let phone: PhoneSyncHandle | undefined
 
 function dataRoot(): string {
   const fromEnv = process.env['AOS_DATA_DIR']
@@ -71,7 +73,7 @@ async function start(): Promise<void> {
     dataRoot: root,
     device,
     exclude: settings.titoExclude,
-    forkPath: join(__dirname, 'tito.js'),
+    forkPath: join(__dirname, 'tito.js').replace('app.asar', 'app.asar.unpacked'),
     fork: (path) => utilityProcess.fork(path, [], { serviceName: 'AlessandrOS Tito' }),
   })
   void tito.start().catch((e: unknown) => console.error('[tito] not started:', e))
@@ -129,6 +131,7 @@ async function start(): Promise<void> {
     rendererIndexPath: join(__dirname, '../renderer/index.html'),
     isPackaged: app.isPackaged,
   })
+  phone = await registerPhoneSync({ handle, store, dataRoot: root, device, ai, userDataDir: app.getPath('userData') })
   if (!app.isPackaged && process.env['AOS_SCREENSHOT']) void devScreenshots(process.env['AOS_SCREENSHOT'])
 }
 
@@ -159,6 +162,7 @@ let flushed = false
 app.on('before-quit', (event) => {
   wiring?.stop()
   titoInsights?.stop()
+  void phone?.stop()
   if (flushed || !history) return
   event.preventDefault()
   flushed = true
