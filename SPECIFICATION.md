@@ -1,6 +1,6 @@
 # AlessandrOS: Requirements Specification
 
-Version 0.1 (draft), 2026-11-26. Source of truth for *what* gets built. `REQUIREMENTS.md` is the
+Version 0.2, 2026-11-27. Status: phases 1–8 implemented (phone app written, not yet built on a device); phase 9 is a separate project. Source of truth for *what* gets built. `REQUIREMENTS.md` is the
 exploration record (why and how decisions were reached); where they disagree, this document wins.
 
 ---
@@ -124,7 +124,7 @@ Exactly one user. No accounts, no multi-user, no sharing features.
 | **BR-02** | **Private data never leaves the devices.** It is processed only by the local model. When a task needs Claude, the local model first produces a neutral summary containing no raw private text; only that summary is sent. |
 | **BR-03** | **Nothing negative, ever.** No streaks that reset to zero, no red walls of overdue items, no guilt messages. Consistency is rewarded; gaps are acknowledged neutrally. |
 | **BR-04** | **User data is plain files the user owns.** Everything the user creates or the app records about the user is stored as human-readable files in the data folder. The app MUST remain usable with only the data folder (index rebuildable). |
-| **BR-05** | **Account passwords are never stored in the data folder or in logs.** Only in Windows Credential Manager; only tokens are kept where the protocol allows. |
+| **BR-05** | **Account passwords are never stored in the data folder or in logs.** Only in the app's secret store in userData, encrypted for the current Windows user with DPAPI (Electron safeStorage; replaces Windows Credential Manager, decided 2026-11-26, same protection); only tokens are kept where the protocol allows (Moodle). |
 | **BR-06** | **`~/.claude` is read-only for AlessandrOS**, with exactly two exceptions: (a) the managed section of a `CLAUDE.md` written by decision nodes (FR-CLA-09), (b) hooks created from decision nodes after explicit confirmation (FR-CLA-11). |
 | **BR-07** | **The user can always escape.** One hotkey always hides AlessandrOS to the tray, in every state. |
 | **BR-08** | **Never interrupt a game or a scheduled game block.** No nudges, no full-screen prompts, no ritual pop-ups while a full-screen game runs or a game block is active. |
@@ -286,7 +286,7 @@ overdue list.
 
 | ID | Requirement | Phase | Pri |
 |---|---|---|---|
-| FR-EMI-01 | Accounts: Gmail and FHTW SOGo (IMAP). Credentials in Credential Manager. Gmail via app password over IMAP [A] (OAuth as fallback). | P3 | MUST |
+| FR-EMI-01 | Accounts: Gmail and FHTW SOGo (IMAP). Credentials in the encrypted secret store (BR-05). Gmail via app password over IMAP [A] (OAuth as fallback). | P3 | MUST |
 | FR-EMI-02 | Fetch new mail every **30 min** while online (plus on app start and manual); read-only (never sends, never deletes, never marks read [A]). | P3 | MUST |
 | FR-EMI-03 | Each new mail is summarised in one line and classified by the **local model**: Important / Normal / Low (BR-02). | P3 | MUST |
 | FR-EMI-04 | Home and morning screens show "look at this": important mails with sender, one-line summary, why it's important; click opens the mail in its webmail. | P3 | MUST |
@@ -535,7 +535,7 @@ Last updated: <date> by AlessandrOS
 | ID | Requirement |
 |---|---|
 | NFR-SEC-01 | BR-02 enforced by the AI layer's privacy gate; automated test proves private fields never reach the Claude provider. |
-| NFR-SEC-02 | Credentials in Windows Credential Manager only (BR-05). |
+| NFR-SEC-02 | Credentials only in the DPAPI-encrypted secret store in userData (BR-05). |
 | NFR-SEC-03 | Local server for future phone sync binds to LAN/Tailscale only, requires pairing, never exposed to the internet. |
 | NFR-SEC-04 | No telemetry, no analytics, no third-party calls other than listed integrations. |
 
