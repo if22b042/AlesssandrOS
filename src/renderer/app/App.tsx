@@ -1,11 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Carmine } from '../carmine'
+import { Claudio } from '../claudio'
 import { Search } from '../command'
+import { Emilio } from '../emilio'
+import { Giacomo } from '../giacomo'
+import { Fabio } from '../fabio'
+import { Filippo } from '../filippo'
 import { Home } from '../home/Home'
+import { Matteo } from '../matteo'
 import { Orazio } from '../orazio'
-import { destinationForShortcut, DESTINATIONS, SEARCH_ROUTE, SETTINGS_ROUTE } from '../lib/routes'
+import { destinationForShortcut, DESTINATIONS, NUDGE_ROUTE, SEARCH_ROUTE, SETTINGS_ROUTE, FILIPPO_ROUTE } from '../lib/routes'
 import { Rituals, useMorningAutoOpen } from '../rituals'
 import { Umberto } from '../umberto'
+import { Nudge, Tito } from '../tito'
 import { Settings } from '../settings/Settings'
 import { Dock } from './Dock'
 import { Placeholder } from './Placeholder'
@@ -35,7 +42,9 @@ export function App() {
   }, [])
 
   const destination = DESTINATIONS.find((d) => d.id === route)
-  const title = route === SETTINGS_ROUTE ? 'Settings' : route === SEARCH_ROUTE ? 'Search' : (destination?.name ?? 'Home')
+  const title = route === SETTINGS_ROUTE ? 'Settings' : route === SEARCH_ROUTE ? 'Search' : route === FILIPPO_ROUTE ? 'Filippo' : (destination?.name ?? 'Home')
+
+  if (route === NUDGE_ROUTE) return <Nudge />
 
   return (
     <div className="shell">
@@ -65,8 +74,22 @@ export function App() {
           <Carmine />
         ) : route === 'alessandro' ? (
           <Rituals />
+        ) : route === 'tito' ? (
+          <Tito />
         ) : route === 'umberto' ? (
           <Umberto />
+        ) : route === 'fabio' ? (
+          <Fabio />
+        ) : route === FILIPPO_ROUTE ? (
+          <Filippo />
+        ) : route === 'giacomo' ? (
+          <Giacomo />
+        ) : route === 'emilio' ? (
+          <Emilio />
+        ) : route === 'matteo' ? (
+          <Matteo />
+        ) : route === 'claudio' ? (
+          <Claudio />
         ) : destination ? (
           <Placeholder destination={destination} />
         ) : null}

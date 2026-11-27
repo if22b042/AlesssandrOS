@@ -1,6 +1,6 @@
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
-import { app, safeStorage, shell as electronShell, utilityProcess } from 'electron'
+import { app, Notification, safeStorage, shell as electronShell, utilityProcess } from 'electron'
 import type { Settings } from '../shared/types'
 import { createAiLayer, registerAi } from './ai'
 import { createDataStore } from './data'
@@ -12,9 +12,13 @@ import { registerRituals } from './rituals'
 import { migrateSettings, registerWiring, type WiringHandle } from './wiring'
 import { startCommand, type CommandHandle } from './command'
 import { registerUmberto } from './umberto'
+import { registerPlans } from './plans'
+import { listRegisteredProjects, registerFilippo } from './filippo'
 import { registerShell, startShell, type ShellHandle } from './shell'
 import { loadSettings } from './shell/settings'
 import { startTito, type TitoHandle } from '../tito'
+import { registerTitoInsights, type TitoInsightsHandle } from './tito-insights'
+import { hideWindow, showWindow } from './shell/window'
 
 // Single instance first, before any module opens the data folder (a second launch only focuses the first).
 if (!app.requestSingleInstanceLock()) app.quit()
@@ -25,6 +29,7 @@ let shell: ShellHandle | undefined
 let tito: TitoHandle | undefined
 let wiring: WiringHandle | undefined
 let command: CommandHandle | undefined
+let titoInsights: TitoInsightsHandle | undefined
 
 function dataRoot(): string {
   const fromEnv = process.env['AOS_DATA_DIR']
@@ -94,6 +99,23 @@ async function start(): Promise<void> {
     openExternal: (url) => electronShell.openExternal(url),
   })
   registerUmberto({ handle, dataRoot: root, openPath: (p) => electronShell.openPath(p) })
+  registerPlans({ handle, store, dataRoot: root, device, ai, openExternal: (url) => electronShell.openExternal(url) })
+  registerFilippo({ handle, dataRoot: root, projects: () => listRegisteredProjects(root), openPath: (p) => electronShell.openPath(p) })
+  titoInsights = registerTitoInsights({
+    handle,
+    store,
+    dataRoot: root,
+    device,
+    notify: (title, body) => new Notification({ title, body, silent: true }).show(),
+    showNudge: () => {
+      const win = shell?.window
+      if (!win || win.isDestroyed()) return
+      void win.webContents.executeJavaScript("location.hash = '#nudge'").finally(() => showWindow(win))
+    },
+    hideWindow: () => {
+      if (shell?.window) hideWindow(shell.window)
+    },
+  })
   command = await startCommand({
     handle,
     store,
@@ -136,6 +158,7 @@ void app.whenReady().then(start)
 let flushed = false
 app.on('before-quit', (event) => {
   wiring?.stop()
+  titoInsights?.stop()
   if (flushed || !history) return
   event.preventDefault()
   flushed = true

@@ -86,6 +86,29 @@ const samples: Record<EntityType, Record<string, unknown>> = {
     payload: { title: 'Run' },
     state: 'pending',
   },
+  plan: { ...base, type: 'plan', kind: 'study', goalId: 'g1', milestoneId: 'm1', createdBlocks: [], status: 'preview' },
+  'quiz-card': {
+    ...base,
+    type: 'quiz-card',
+    pdfPath: 'WS2026/algorithms/slides.pdf',
+    page: 3,
+    question: 'What is the worst case of quicksort?',
+    answer: 'Quadratic time',
+    ease: 2.5,
+    intervalDays: 0,
+    due: '2026-12-01',
+    history: [],
+  },
+  'video-pick': {
+    ...base,
+    type: 'video-pick',
+    goalId: 'g1',
+    week: '2026-11-23',
+    title: 'Intro to carbon chains',
+    channel: 'Example Channel',
+    url: 'https://example.com/watch?v=1',
+    why: 'Covers the basics',
+  },
   settings: {
     ...base,
     type: 'settings',
@@ -145,6 +168,6 @@ describe('entity details', () => {
   })
 
   it('lists private types for the privacy gate (BR-02)', () => {
-    expect(PRIVATE_ENTITY_TYPES).toEqual(['thought', 'review', 'feedback', 'workout', 'command', 'suggestion', 'mail-day', 'tito', 'mail-summary'])
+    expect(PRIVATE_ENTITY_TYPES).toEqual(['thought', 'review', 'feedback', 'workout', 'command', 'suggestion', 'mail-day', 'quiz-card', 'tito', 'mail-summary'])
   })
 })

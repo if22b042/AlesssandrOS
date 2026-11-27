@@ -16,12 +16,13 @@ import { formatOrazioHash, parseOrazioHash, shiftRoute, visibleRange, VIEWS, typ
 import { ScopeDialog } from './ScopeDialog'
 import { FeedbackForm, ImportCis, MilestoneForm } from './SideForms'
 import { emptyStack, record, redo, undo, type UndoStack } from './undo'
+import { ghostBlocks, PlansPanel, usePlanPreviews } from '../plans'
 import { MonthView } from './MonthView'
 import { WeekGrid } from './WeekGrid'
 import { YearView } from './YearView'
 import './orazio.css'
 
-type PanelId = 'goals' | 'tasks' | 'constraints'
+type PanelId = 'goals' | 'tasks' | 'constraints' | 'plans'
 
 type Aside =
   | { kind: 'block'; key: string; seed: EditorSeed }
@@ -34,6 +35,7 @@ const PANEL_OPTIONS: { value: PanelId; label: string }[] = [
   { value: 'goals', label: 'Goals' },
   { value: 'tasks', label: 'Tasks' },
   { value: 'constraints', label: 'Constraints' },
+  { value: 'plans', label: 'Plans' },
 ]
 
 function subscribeHash(callback: () => void): () => void {
@@ -65,6 +67,8 @@ export function Orazio() {
   const milestones = useEntities('milestone')
   const constraints = useEntities('constraint')
   const tasks = useEntities('recurring-task')
+  const planPreviews = usePlanPreviews()
+  const planGhosts = useMemo(() => ghostBlocks(planPreviews.data ?? []), [planPreviews.data])
 
   const [panel, setPanel] = useState<PanelId>('goals')
   const [aside, setAside] = useState<Aside | null>(null)
@@ -242,6 +246,7 @@ export function Orazio() {
             colours={colours}
             constraints={constraintList}
             milestones={milestoneList}
+            planGhosts={planGhosts}
             selectedId={selectedId}
             draft={draft}
             onCreate={openNew}
@@ -328,6 +333,7 @@ export function Orazio() {
         {panel === 'goals' ? <GoalsPanel goals={goals} progress={thisWeek} today={today} /> : null}
         {panel === 'tasks' ? <TasksPanel tasks={tasks} /> : null}
         {panel === 'constraints' ? <ConstraintsPanel constraints={constraints} /> : null}
+        {panel === 'plans' ? <PlansPanel /> : null}
       </div>
     )
   }

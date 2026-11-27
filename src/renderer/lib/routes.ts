@@ -25,9 +25,14 @@ export const DESTINATIONS: readonly Destination[] = [
 export const SETTINGS_ROUTE = 'settings'
 /** Global search (`#search?q=...`), opened by the command bar. */
 export const SEARCH_ROUTE = 'search'
+/** Filippo, the file explorer (`#filippo/<root>/<path>`), reached from Fabio; not in the dock. */
+export const FILIPPO_ROUTE = 'filippo'
+
+/** Full-screen off-plan reminder (`#nudge`), shown by main; not in the dock. */
+export const NUDGE_ROUTE = 'nudge'
 
 export function isKnownRoute(id: string): boolean {
-  return id === SETTINGS_ROUTE || id === SEARCH_ROUTE || DESTINATIONS.some((d) => d.id === id)
+  return id === SETTINGS_ROUTE || id === NUDGE_ROUTE || id === SEARCH_ROUTE || id === FILIPPO_ROUTE || DESTINATIONS.some((d) => d.id === id)
 }
 
 /** `#orazio` -> `orazio`; anything unknown or empty falls back to `home`. */

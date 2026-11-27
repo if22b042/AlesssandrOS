@@ -5,6 +5,8 @@ import { dateOf, formatTime, minutesOf } from './dates'
 import { createSpan, endMinutes, minutesAtOffset, movedTimes, resizedTimes, SNAP, type DaySpan, type Times } from './drag'
 import { dayNumber, statusLabel, timeRange, weekdayLabel, weekdayName, formatDayMonth } from './format'
 import { GRID_END, GRID_START, layoutDay, spanOnDay, windowBox, windowsOnDay, type Placement, type Span } from './layout'
+import { PlanGhosts } from '../plans/PlanGhosts'
+import type { GhostBlock } from '../plans/model'
 
 export interface WeekGridProps {
   /** One date for the day view, seven for the week view. */
@@ -25,6 +27,8 @@ export interface WeekGridProps {
   onChange: (block: Block, times: Times) => void
   onOpenDay?: (date: string) => void
   onOpenMilestone?: (milestone: Milestone) => void
+  /** Blocks of a plan preview, drawn dashed over the day columns (FR-ORA-33). */
+  planGhosts?: readonly GhostBlock[]
 }
 
 type DragState =
@@ -68,7 +72,7 @@ function locate(root: HTMLElement, clientX: number): { date: string; index: numb
 }
 
 export function WeekGrid(props: WeekGridProps) {
-  const { dates, today, nowMs, blocks, colours, constraints, milestones, selectedId, draft, onCreate, onOpen, onChange, onOpenDay, onOpenMilestone } = props
+  const { dates, today, nowMs, blocks, colours, constraints, milestones, selectedId, draft, onCreate, onOpen, onChange, onOpenDay, onOpenMilestone, planGhosts } = props
   const [drag, setDrag] = useState<DragState | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const dragging = drag !== null
@@ -287,6 +291,7 @@ export function WeekGrid(props: WeekGridProps) {
                       </div>
                     )
                   })}
+                  {planGhosts && planGhosts.length > 0 ? <PlanGhosts date={date} blocks={planGhosts} colours={colours} /> : null}
                   {ghost ? (
                     <div
                       className="wk-ghost"

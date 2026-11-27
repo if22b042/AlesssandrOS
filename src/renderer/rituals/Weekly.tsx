@@ -2,6 +2,7 @@ import { useCallback, useState, type CSSProperties } from 'react'
 import { navigate } from '../app/useRoute'
 import { wallClock } from '../lib/clock'
 import { goalVar } from '../lib/dayLine'
+import { WeeklyPlans } from '../plans'
 import { useNow } from '../lib/useNow'
 import { Button, ErrorState, Skeleton } from '../ui'
 import { figure, ratio, shiftDate, weekStartOf } from './format'
@@ -118,6 +119,8 @@ export function Weekly() {
           </ul>
         </section>
       ) : null}
+
+      <WeeklyPlans weekStart={data.weekStart} />
 
       <div className="rt-actions">
         <Button variant="quiet" onClick={() => setOffset((n) => n - 1)}>

@@ -16,6 +16,9 @@ export const TYPE_FOLDERS: Record<EntityType, string> = {
   workout: 'carmine/workouts',
   'mail-day': 'emilio/mail',
   settings: 'settings',
+  plan: 'plans',
+  'quiz-card': 'umberto/quiz',
+  'video-pick': 'learning/videos',
 }
 
 export const ENTITY_TYPES = Object.keys(TYPE_FOLDERS) as EntityType[]
@@ -35,6 +38,9 @@ export const MAIN_DATE_FIELD: Record<EntityType, string> = {
   workout: 'start',
   'mail-day': 'date',
   settings: 'created',
+  plan: 'created',
+  'quiz-card': 'due',
+  'video-pick': 'week',
 }
 
 export const TRASH_DIR = '_trash'

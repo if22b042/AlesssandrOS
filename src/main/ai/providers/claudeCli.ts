@@ -8,6 +8,8 @@ import { join } from 'node:path'
 
 /** Built-in tools Claude must not use in app tasks: text in, text out only. Later tasks (web search) opt in explicitly. */
 const NO_TOOLS = 'Bash,Edit,Write,Read,Glob,Grep,WebFetch,WebSearch,NotebookEdit,Task,Agent'
+/** Same, with WebSearch left out: for the one task that opts in (still no file, shell or fetch tools). */
+const NO_TOOLS_EXCEPT_SEARCH = NO_TOOLS.replace('WebSearch,', '')
 
 let sandbox: string | undefined
 function sandboxDir(): string {
@@ -45,7 +47,9 @@ export function createClaudeCliProvider(opts: ClaudeCliOptions): ClaudeProvider 
         try {
           child = opts.execFile(
             file,
-            ['-p', '--output-format', 'json', '--disallowedTools', NO_TOOLS],
+            request.allowWebSearch === true
+              ? ['-p', '--output-format', 'json', '--allowedTools', 'WebSearch', '--disallowedTools', NO_TOOLS_EXCEPT_SEARCH]
+              : ['-p', '--output-format', 'json', '--disallowedTools', NO_TOOLS],
             // Empty working directory: even if a tool slipped through, there is nothing local to read (BR-02).
             { cwd: sandboxDir(), timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, windowsHide: true, shell: false },
             (err, stdout) => {

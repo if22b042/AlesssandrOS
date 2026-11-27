@@ -1,0 +1,39 @@
+/* Hallmark · shape: app screen · genre: atmospheric · theme: Midnight (deal 2/3, seed personal-full-screen-desktop-app-f61f·c3f07601·2026-11-26·r0)
+ * nav: left dock · signature: the night clock and the day line · states: loading, empty, error, full
+ * axes: dark/grotesk-sans/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, the dock plus one huge numeral is a known night-instrument shape; scale of the clock and the real day line carry it instead of tiles */
+/* Emilio: mail summaries. Rules between rows only; tokens only. */
+
+.emilio { max-width: 64rem; }
+.emilio-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-md); }
+.emilio-quiet { color: var(--color-muted); }
+.emilio-note { color: var(--color-muted); }
+.emilio-skeleton { display: grid; gap: var(--space-sm); }
+.emilio-section { display: grid; gap: var(--space-sm); align-content: start; }
+
+.accounts { list-style: none; margin: 0; padding: 0; display: grid; }
+.account { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-xs) var(--space-lg); padding: var(--space-xs) 0; border-top: var(--rule-hair) solid var(--color-rule); }
+.account-name { font-weight: 500; }
+.account-status { color: var(--color-muted); }
+
+.mail-list { list-style: none; margin: 0; padding: 0; }
+.mail { display: grid; gap: var(--space-xs); padding: var(--space-sm) 0; border-top: var(--rule-hair) solid var(--color-rule); }
+.mail-open { display: grid; gap: var(--space-3xs); justify-items: start; min-height: 44px; padding: var(--space-xs); background: transparent; border: 0; color: var(--color-ink); text-align: left; cursor: pointer; }
+.mail-open:hover { background: var(--color-paper-2); }
+.mail-open:active { background: var(--color-paper-3); }
+.mail-from { font-weight: 500; }
+.mail-subject { overflow-wrap: anywhere; }
+.mail-summary { color: var(--color-muted); overflow-wrap: anywhere; }
+.mail-why { color: var(--color-ink-2); overflow-wrap: anywhere; }
+.mail-meta { font-size: var(--text-sm); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+
+.rules { display: grid; gap: var(--space-sm); padding-top: var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
+.rules-grid { display: grid; gap: var(--space-lg); grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.rules-input { min-height: 8rem; padding: var(--space-sm); background: var(--color-paper-2); color: var(--color-ink); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); resize: vertical; }
+.rules-input:hover { border-color: var(--color-muted); }
+.rules-input:disabled { color: var(--color-muted); border-color: var(--color-rule); cursor: not-allowed; }
+.rules-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
+
+.mail-open:focus-visible, .rules-input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.mail-open:disabled, .rules-input:disabled { cursor: not-allowed; }
+.rules-input:active { background: var(--color-paper); }

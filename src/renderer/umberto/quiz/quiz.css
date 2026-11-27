@@ -1,0 +1,39 @@
+/* Hallmark · shape: app screen · genre: atmospheric · theme: Midnight (deal 2/3, seed personal-full-screen-desktop-app-f61f·c3f07601·2026-11-26·r0)
+ * nav: left dock · signature: the night clock and the day line · states: loading, empty, error, full
+ * axes: dark/grotesk-sans/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, the dock plus one huge numeral is a known night-instrument shape; scale of the clock and the real day line carry it instead of tiles */
+/* Umberto quiz: due count, review session, exam review blocks. Tokens only; transform and opacity only. */
+
+.qz { gap: var(--space-xl); }
+.qz-hero { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-lg); padding: var(--space-lg) 0; border-top: var(--rule-hair) solid var(--color-rule); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.qz-figure { font-size: clamp(4rem, 12vw, 9rem); font-stretch: var(--display-stretch); font-weight: var(--display-weight); letter-spacing: var(--tracking-display); line-height: 1; font-variant-numeric: tabular-nums; }
+.qz-hero-text { display: grid; gap: var(--space-3xs); flex: 1 1 10rem; }
+.qz-lead { font-size: var(--text-xl); }
+.qz-hint { font-size: var(--text-sm); color: var(--color-muted); }
+.qz-section { display: grid; gap: var(--space-md); align-content: start; min-width: 0; }
+.qz-h2 { font-size: var(--text-xl); font-stretch: var(--display-stretch); font-weight: var(--display-weight); letter-spacing: var(--tracking-display); }
+.qz-title { font-size: var(--text-2xl); font-stretch: var(--display-stretch); font-weight: var(--display-weight); letter-spacing: var(--tracking-display); }
+.qz-row { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+
+.qz-rows { list-style: none; margin: 0; padding: 0; display: grid; }
+.qz-source { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-sm) 0; border-top: var(--rule-hair) solid var(--color-rule); }
+.qz-source-text { display: grid; gap: var(--space-3xs); min-width: 0; flex: 1 1 14rem; }
+.qz-name { font-weight: 500; overflow-wrap: anywhere; }
+
+/* Review */
+.qz-card, .qz-done { display: grid; gap: var(--space-lg); align-content: start; max-width: 44rem; }
+.qz-question { font-size: var(--text-3xl); font-stretch: var(--display-stretch); font-weight: var(--display-weight); letter-spacing: var(--tracking-display); line-height: 1.2; overflow-wrap: anywhere; }
+.qz-choices { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-xs); }
+.qz-choice { display: block; width: 100%; min-height: 56px; padding: var(--space-xs) var(--space-md); background: var(--color-paper-2); color: var(--color-ink); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); font: inherit; text-align: left; cursor: pointer; }
+.qz-choice:hover:not(:disabled) { background: var(--color-paper-3); }
+.qz-choice:active:not(:disabled) { transform: translateY(1px); }
+.qz-choice:disabled { cursor: default; color: var(--color-muted); }
+.qz-choice[data-state="right"] { color: var(--color-ink); border-color: var(--color-success); box-shadow: inset 3px 0 0 var(--color-success); }
+.qz-choice[data-state="wrong"] { border-color: var(--color-error); box-shadow: inset 3px 0 0 var(--color-error); }
+.qz-choice:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.qz-reveal { display: grid; gap: var(--space-sm); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
+.qz-answer { font-size: var(--text-xl); overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) {
+  .qz-choice:active:not(:disabled) { transform: none; }
+}

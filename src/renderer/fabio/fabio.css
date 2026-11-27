@@ -1,0 +1,63 @@
+/* Hallmark · shape: app screen · genre: atmospheric · theme: Midnight (deal 2/3, seed personal-full-screen-desktop-app-f61f·c3f07601·2026-11-26·r0)
+ * nav: left dock · signature: the night clock and the day line · states: loading, empty, error, full
+ * axes: dark/grotesk-sans/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, the dock plus one huge numeral is a known night-instrument shape; scale of the clock and the real day line carry it instead of tiles */
+/* Fabio: project cards and the project dashboard. Tokens only. */
+
+.fab { min-width: 0; }
+.fab-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-md); }
+.fab-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+.fab-note { font-size: var(--text-sm); color: var(--color-muted); }
+.fab-result { color: var(--color-ink-2); }
+
+.fab-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-md); grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
+.fab-card { display: grid; align-content: start; gap: var(--space-xs); padding: 0 0 var(--space-sm); background: var(--color-paper-2); box-shadow: var(--shadow-card); min-width: 0; }
+.fab-skeleton { padding: var(--space-md); gap: var(--space-sm); }
+.fab-card-main { display: grid; gap: var(--space-2xs); width: 100%; min-height: 44px; padding: var(--space-md) var(--space-md) var(--space-xs); text-align: left; background: transparent; color: var(--color-ink); border: 0; cursor: pointer; }
+.fab-card-main:hover { background: var(--color-paper-3); }
+.fab-card-main:active { background: var(--color-paper-3); transform: translateY(1px); }
+.fab-card-main:focus-visible { outline-offset: -2px; }
+.fab-card-name { font-family: var(--font-display); font-stretch: var(--display-stretch); font-weight: var(--display-weight); font-size: var(--text-xl); letter-spacing: var(--tracking-display); line-height: 1.15; overflow-wrap: anywhere; }
+.fab-card-state { font-size: var(--text-sm); font-weight: 500; color: var(--color-muted); }
+.fab-card-state[data-up] { color: var(--color-success); }
+.fab-card-goal { color: var(--color-ink-2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.fab-card-meta { font-size: var(--text-sm); color: var(--color-muted); }
+.fab-card-actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); padding: 0 var(--space-md); }
+.fab-card > .fab-note, .fab-card > .field-error { padding: 0 var(--space-md); }
+
+.fab-form { display: grid; gap: var(--space-md); max-width: 32rem; padding: var(--space-lg); background: var(--color-paper-2); box-shadow: var(--shadow-card); }
+.fab-form .field { max-width: none; }
+
+.fab-columns { display: grid; gap: var(--space-xl); align-items: start; }
+@media (min-width: 70rem) { .fab-columns { grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); } }
+.fab-main, .fab-side { display: grid; gap: var(--space-xl); align-content: start; min-width: 0; }
+.fab-section { display: grid; gap: var(--space-sm); align-content: start; padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); min-width: 0; }
+.fab-section > h2 { font-size: var(--text-xl); text-wrap: balance; }
+
+.fab-list { list-style: none; margin: 0; padding: 0; }
+.fab-item { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: var(--space-sm); padding: var(--space-xs) 0; border-top: var(--rule-hair) solid var(--color-rule); overflow-wrap: anywhere; }
+.fab-item:first-child { border-top: 0; }
+.fab-item:not(:has(.fab-item-mark)) { grid-template-columns: minmax(0, 1fr); }
+.fab-item-mark { font-size: var(--text-sm); color: var(--color-muted); }
+.fab-item[data-done] { color: var(--color-muted); }
+.fab-add { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-xs); }
+.fab-add .field { flex: 1 1 14rem; }
+
+.fab-figure { font-family: var(--font-display); font-stretch: var(--display-stretch); font-weight: var(--display-weight); font-size: var(--text-3xl); letter-spacing: var(--tracking-display); line-height: 1.1; }
+.fab-days { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+.fab-day { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) 5.5rem; align-items: center; gap: var(--space-sm); font-size: var(--text-sm); }
+.fab-day-time { text-align: right; color: var(--color-ink-2); }
+
+.fab-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2xs) var(--space-md); margin: 0; }
+.fab-facts dt { font-size: var(--text-sm); font-weight: 500; color: var(--color-muted); }
+.fab-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+.fab-chats { list-style: none; margin: 0; padding: 0; }
+.fab-chat { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); padding: var(--space-xs) 0; border-top: var(--rule-hair) solid var(--color-rule); }
+.fab-chat:first-child { border-top: 0; }
+.fab-chat-title { font-weight: 500; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Disabled controls read as inert. */
+.fab-card-main:disabled { color: var(--color-muted); cursor: not-allowed; }
+
+@media (prefers-reduced-motion: reduce) { .fab-card-main:active { transform: none; } }

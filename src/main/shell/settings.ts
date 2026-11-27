@@ -3,7 +3,7 @@ import { settingsSchema, type Settings } from '../../shared/types'
 import type { DataStore } from '../data/DataStore'
 
 /** FR-SYS-08: one `settings` entity in the data folder is the single source of truth. */
-const PATCH_KEYS = ['autostart', 'escapeHotkey', 'timeZone', 'localModel', 'titoExclude'] as const
+const PATCH_KEYS = ['autostart', 'escapeHotkey', 'timeZone', 'localModel', 'titoExclude', 'nudges'] as const
 
 export type SettingsPatch = Partial<Pick<Settings, (typeof PATCH_KEYS)[number]>>
 

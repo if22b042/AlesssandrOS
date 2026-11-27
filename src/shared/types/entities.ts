@@ -245,8 +245,67 @@ export const settingsSchema = z.object({
     .optional(),
   /** Vienna by default (Matteo, FR-MAT-01). */
   weather: z.object({ lat: z.number(), lon: z.number(), place: z.string() }).optional(),
+  /** Tito nudges (FR-TIT-06..08); defaults in code (resolveNudges). */
+  nudges: z
+    .object({
+      enabled: z.boolean(),
+      notifyAfterMin: z.number().min(1).max(240),
+      fullscreenAfterMin: z.number().min(1).max(240),
+      allowed: z.record(z.string(), z.array(z.string())),
+    })
+    .optional(),
 })
 export type Settings = z.infer<typeof settingsSchema>
+
+// ---- Plans, quiz, videos (P7) ----------------------------------------------------------------------
+
+/**
+ * A generated study or training plan (FR-ORA-31..34). While `preview` the proposed blocks live in the Markdown body
+ * (JSON); `applied` lists the real blocks that were written (BR-01: only on the user's accept).
+ */
+export const planSchema = z.object({
+  ...baseShape,
+  type: z.literal('plan'),
+  kind: z.enum(['study', 'training']),
+  goalId: z.string().min(1),
+  milestoneId: z.string().optional(),
+  createdBlocks: z.array(z.string()),
+  status: z.enum(['preview', 'applied', 'archived']),
+})
+export type Plan = z.infer<typeof planSchema>
+
+/** One question of the revision quiz (FR-UMB-10/11); private because it is built from the user's own notes. */
+export const quizCardSchema = z.object({
+  ...baseShape,
+  type: z.literal('quiz-card'),
+  /** Path relative to `uni/`. */
+  pdfPath: z.string().min(1),
+  page: z.number().int().min(1),
+  question: z.string().min(1),
+  answer: z.string().min(1),
+  choices: z.array(z.string().min(1)).min(2).max(6).optional(),
+  ease: z.number().min(1.3),
+  intervalDays: z.number().int().min(0),
+  due: isoDateSchema,
+  history: z.array(z.object({ date: isoDateSchema, grade: z.number().int().min(0).max(5) })),
+})
+export type QuizCard = z.infer<typeof quizCardSchema>
+
+/** A recommended video of a learning goal's week (FR-ORA-41..43); the URL is https only. */
+export const videoPickSchema = z.object({
+  ...baseShape,
+  type: z.literal('video-pick'),
+  goalId: z.string().min(1),
+  /** Monday of the week it was picked for. */
+  week: isoDateSchema,
+  title: z.string().min(1),
+  channel: z.string().min(1),
+  url: z.url().refine((u) => u.startsWith('https://'), 'https only'),
+  lengthMin: z.number().positive().optional(),
+  why: z.string().min(1),
+  feedback: z.enum(['watched', 'too-easy', 'too-hard', 'not-useful']).optional(),
+})
+export type VideoPick = z.infer<typeof videoPickSchema>
 
 // ---- Registry ------------------------------------------------------------------------------------
 
@@ -264,6 +323,9 @@ export const ENTITY_SCHEMAS = {
   'mail-day': mailDaySchema,
   suggestion: suggestionSchema,
   settings: settingsSchema,
+  plan: planSchema,
+  'quiz-card': quizCardSchema,
+  'video-pick': videoPickSchema,
 } as const
 
 export interface EntityByType {
@@ -280,6 +342,9 @@ export interface EntityByType {
   'mail-day': MailDay
   suggestion: Suggestion
   settings: Settings
+  plan: Plan
+  'quiz-card': QuizCard
+  'video-pick': VideoPick
 }
 export type EntityType = keyof EntityByType
 export type AnyEntity = EntityByType[EntityType]
@@ -296,5 +361,5 @@ export interface EntityFile<T extends BaseEntity = AnyEntity> {
  * (daily JSONL / mail module output) but are private data classes the privacy gate must know.
  */
 /** `command` holds raw typed text (may contain thoughts); `suggestion` reasons may quote thoughts (BR-09). */
-export const PRIVATE_ENTITY_TYPES = ['thought', 'review', 'feedback', 'workout', 'command', 'suggestion', 'mail-day', 'tito', 'mail-summary'] as const
+export const PRIVATE_ENTITY_TYPES = ['thought', 'review', 'feedback', 'workout', 'command', 'suggestion', 'mail-day', 'quiz-card', 'tito', 'mail-summary'] as const
 export type PrivateEntityType = (typeof PRIVATE_ENTITY_TYPES)[number]

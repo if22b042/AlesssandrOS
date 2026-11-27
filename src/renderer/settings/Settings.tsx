@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import type { Settings as SettingsEntity } from '../../shared/types'
 import { Button, ErrorState, Field, Skeleton, Switch } from '../ui'
+import { Accounts } from './Accounts'
 import './settings.css'
 
 type Patch = Partial<Omit<SettingsEntity, 'id' | 'type' | 'created' | 'updated' | 'device'>>
@@ -149,6 +150,8 @@ export function Settings() {
               </Button>
             </form>
           </div>
+
+          <Accounts settings={settings} onSettings={setSettings} />
 
           {saveError !== null ? (
             <p className="settings-error" role="alert">

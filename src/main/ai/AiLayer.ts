@@ -76,6 +76,8 @@ export interface GatedRequest {
   /** What may actually be sent to `provider`. */
   input: string
   reducedByLocal: boolean
+  /** Set by the layer (never by callers) for tasks that need Claude's web search: only `video-recommendations`. */
+  allowWebSearch?: boolean
 }
 
 /**

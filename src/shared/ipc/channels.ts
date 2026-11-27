@@ -46,7 +46,24 @@ import type {
   WeeklyData,
 } from '../../main/rituals/types'
 import type { CoursesResponse, PdfNote, PdfPosition, UniFile } from '../../main/umberto/types'
+import type { FilippoEntry, FilippoHit, FilippoLinks, FilippoRoot } from '../filippo'
 import type { TitoSample, TitoState } from '../../tito/TitoRecorder'
+import type { CategoriesResponse, NudgeAction, NudgeView, RecategoriseRequest, TitoCurrent, TitoSummary } from '../tito'
+import type {
+  PlanApplyResult,
+  PlanPreviewData,
+  PlanPreviewRequest,
+  PlanPreviewResponse,
+  QuizCardView,
+  QuizGenerateResult,
+  QuizSession,
+  QuizStats,
+  RacePrediction,
+  ReplanResult,
+  VideoFeedback,
+  VideosRefreshResult,
+  VideoView,
+} from '../plans/types'
 import type { AnyEntity, EntityFile, EntityType, Settings } from '../types'
 
 export const CHANNELS = {
@@ -130,6 +147,12 @@ export const CHANNELS = {
     pause: 'tito:pause',
     resume: 'tito:resume',
     segments: 'tito:segments',
+    summary: 'tito:summary',
+    current: 'tito:current',
+    categories: 'tito:categories',
+    recategorise: 'tito:recategorise',
+    nudgeState: 'tito:nudge-state',
+    nudgeAction: 'tito:nudge-action',
   },
   weather: {
     get: 'weather:get',
@@ -175,6 +198,35 @@ export const CHANNELS = {
     hookApply: 'claudio:hook-apply',
     whatWouldHappen: 'claudio:what-would-happen',
     start: 'claudio:start',
+  },
+  filippo: {
+    roots: 'filippo:roots',
+    tree: 'filippo:tree',
+    read: 'filippo:read',
+    write: 'filippo:write',
+    create: 'filippo:create',
+    rename: 'filippo:rename',
+    delete: 'filippo:delete',
+    links: 'filippo:links',
+    search: 'filippo:search',
+    openExternal: 'filippo:open-external',
+  },
+  plans: {
+    preview: 'plans:preview',
+    list: 'plans:list',
+    apply: 'plans:apply',
+    discard: 'plans:discard',
+    prediction: 'plans:prediction',
+    videos: 'plans:videos',
+    videosRefresh: 'plans:videos-refresh',
+    videoFeedback: 'plans:video-feedback',
+    openVideo: 'plans:open-video',
+    quizGenerate: 'plans:quiz-generate',
+    quizSession: 'plans:quiz-session',
+    quizAnswer: 'plans:quiz-answer',
+    quizStats: 'plans:quiz-stats',
+    quizReviewPlan: 'plans:quiz-review-plan',
+    weeklyReplan: 'plans:weekly-replan',
   },
 } as const
 
@@ -247,6 +299,14 @@ export interface IpcContract {
   'tito:pause': { request: undefined; response: TitoState }
   'tito:resume': { request: undefined; response: TitoState }
   'tito:segments': { request: { date: string }; response: TitoSample[] }
+  /** Totals over an inclusive Vienna date range (at most 31 days); no window titles. */
+  'tito:summary': { request: { from: string; to: string }; response: TitoSummary }
+  'tito:current': { request: undefined; response: TitoCurrent | null }
+  'tito:categories': { request: undefined; response: CategoriesResponse }
+  'tito:recategorise': { request: RecategoriseRequest; response: CategoriesResponse }
+  /** The pending full-screen nudge, or null. */
+  'tito:nudge-state': { request: undefined; response: NudgeView | null }
+  'tito:nudge-action': { request: { action: NudgeAction }; response: void }
 
   'weather:get': { request: { refresh?: boolean } | undefined; response: WeatherData | null }
 
@@ -290,6 +350,43 @@ export interface IpcContract {
   'claudio:hook-apply': { request: ClaudioHookApplyRequest; response: ClaudioHookApplyResponse }
   'claudio:what-would-happen': { request: { task: string; project?: string }; response: ClaudioWhatWouldHappen }
   'claudio:start': { request: { folder: string }; response: ActionResult }
+
+  /** `root` is `data` or a Fabio project id; paths are relative to it ('' = the root). Main refuses anything that leaves it. */
+  'filippo:roots': { request: undefined; response: FilippoRoot[] }
+  'filippo:tree': { request: { root: string; path: string }; response: FilippoEntry[] }
+  'filippo:read': { request: { root: string; path: string }; response: { text: string; mtime: number } }
+  /** Markdown only; atomic. */
+  'filippo:write': { request: { root: string; path: string; text: string }; response: { mtime: number } }
+  'filippo:create': { request: { root: string; path: string; dir?: boolean; text?: string }; response: FilippoEntry }
+  'filippo:rename': { request: { root: string; from: string; to: string }; response: FilippoEntry }
+  /** Data root: moved to `_trash/`. Project roots: refused. */
+  'filippo:delete': { request: { root: string; path: string }; response: { trashed: boolean } }
+  'filippo:links': { request: { root: string }; response: FilippoLinks }
+  'filippo:search': { request: { root: string; query: string }; response: FilippoHit[] }
+  'filippo:open-external': { request: { root: string; path: string }; response: void }
+
+  /** Generates a plan and keeps it as a preview (status preview); nothing reaches the calendar until plans:apply (BR-01). */
+  'plans:preview': { request: PlanPreviewRequest; response: PlanPreviewResponse }
+  'plans:list': { request: { status?: 'preview' | 'applied' | 'archived' } | undefined; response: PlanPreviewData[] }
+  /** draftIds omitted = apply all; writes blocks with source plan. */
+  'plans:apply': { request: { planId: string; draftIds?: string[] }; response: PlanApplyResult }
+  'plans:discard': { request: { planId: string }; response: void }
+  'plans:prediction': { request: { goalId: string; distanceKm?: number; targetSeconds?: number }; response: RacePrediction }
+  /** This week's picks plus unwatched ones of earlier weeks; without goalId all learning goals. */
+  'plans:videos': { request: { goalId?: string } | undefined; response: VideoView[] }
+  'plans:videos-refresh': { request: { goalId: string; count?: number }; response: VideosRefreshResult }
+  'plans:video-feedback': { request: { id: string; feedback: VideoFeedback | null }; response: VideoView[] }
+  /** Opens the stored https link of a pick in the system browser. */
+  'plans:open-video': { request: { id: string }; response: void }
+  'plans:quiz-generate': { request: { path: string }; response: QuizGenerateResult }
+  /** Due cards (oldest first), optionally of one PDF or course; limit default 20. */
+  'plans:quiz-session': { request: { path?: string; course?: string; limit?: number } | undefined; response: QuizSession }
+  /** grade: 1 again, 3 hard, 4 good, 5 easy (SM-2 quality). */
+  'plans:quiz-answer': { request: { id: string; grade: number }; response: QuizCardView | null }
+  'plans:quiz-stats': { request: undefined; response: QuizStats }
+  /** Preview (like plans:preview) of review blocks before an exam milestone. */
+  'plans:quiz-review-plan': { request: { milestoneId: string }; response: PlanPreviewResponse }
+  'plans:weekly-replan': { request: { weekStart?: string } | undefined; response: ReplanResult }
 }
 
 export type IpcChannel = keyof IpcContract

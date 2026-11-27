@@ -21,3 +21,7 @@
 .exclude-item .btn:focus-visible, .settings-group .field-input:focus-visible, .settings-group .switch:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .exclude-item:active { background: var(--color-paper-3); }
 .settings-group:disabled, .settings-group[aria-disabled="true"] { color: var(--color-muted); cursor: not-allowed; }
+
+/* Accounts (U8) */
+.settings-accounts { display: grid; gap: var(--space-sm); padding-top: var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
+.settings-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-accent); }

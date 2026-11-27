@@ -1,0 +1,70 @@
+/* Hallmark · shape: app screen · genre: atmospheric · theme: Midnight (deal 2/3, seed personal-full-screen-desktop-app-f61f·c3f07601·2026-11-26·r0)
+ * nav: left dock · signature: the night clock and the day line · states: loading, empty, error, full
+ * axes: dark/grotesk-sans/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, the dock plus one huge numeral is a known night-instrument shape; scale of the clock and the real day line carry it instead of tiles */
+/* Plans: generate, preview overlay, predicted race time, learning videos. Tokens only; transform and opacity only. */
+
+.pl-panel { display: grid; gap: var(--space-xl); }
+.pl-section { display: grid; gap: var(--space-md); align-content: start; min-width: 0; }
+.pl-h2 { font-size: var(--text-xl); font-stretch: var(--display-stretch); font-weight: var(--display-weight); letter-spacing: var(--tracking-display); }
+.pl-h3 { font-size: var(--text-md); font-weight: 500; }
+.pl-goal { display: grid; gap: var(--space-xs); padding-top: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); }
+.pl-hint { font-size: var(--text-sm); color: var(--color-muted); }
+.pl-form { display: grid; gap: var(--space-sm); justify-items: start; }
+.pl-form .field { width: 100%; }
+select.field-input { appearance: auto; }
+
+/* Preview list */
+.pl-preview { display: grid; gap: var(--space-sm); padding: var(--space-md) 0 var(--space-md) var(--space-md); border-left: 3px solid var(--plan-colour, var(--goal-none)); background: var(--color-paper-2); }
+.pl-preview-title { font-size: var(--text-lg); font-weight: 500; }
+.pl-notes { margin: 0; padding-left: var(--space-md); font-size: var(--text-sm); color: var(--color-ink-2); }
+.pl-days { display: grid; gap: var(--space-sm); max-height: 24rem; overflow-y: auto; padding-right: var(--space-sm); }
+.pl-day { display: grid; margin: 0; padding: 0; border: 0; min-width: 0; }
+.pl-day-name { padding: 0 0 var(--space-3xs); font-size: var(--text-sm); font-weight: 500; color: var(--color-muted); }
+.pl-block { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: var(--space-3xs) var(--space-xs); border-top: var(--rule-hair) solid var(--color-rule); cursor: pointer; }
+.pl-block:hover { background: var(--color-paper-3); }
+.pl-block input { width: 20px; height: 20px; flex: none; accent-color: var(--color-accent); }
+.pl-block-text { display: grid; min-width: 0; }
+.pl-block-title { font-weight: 500; overflow-wrap: anywhere; }
+.pl-block-meta { font-size: var(--text-sm); color: var(--color-muted); }
+.pl-actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+
+/* Calendar overlay inside a day column of the week grid */
+.pl-ghost { position: absolute; left: 0; right: 0; padding: var(--space-3xs) var(--space-xs); background: color-mix(in oklab, var(--plan-colour, var(--goal-none)) 18%, transparent); outline: 2px dashed var(--plan-colour, var(--goal-none)); outline-offset: -2px; font-size: var(--text-sm); line-height: 1.25; color: var(--color-ink); overflow: hidden; pointer-events: none; z-index: var(--z-raised); }
+.pl-ghost-title { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-ghost-meta { display: block; font-size: var(--text-xs); color: var(--color-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Prediction */
+.pl-prediction { display: grid; gap: var(--space-xs); margin: 0; }
+.pl-prediction-head { display: grid; gap: var(--space-3xs); }
+.pl-figure { font-size: var(--text-3xl); font-stretch: var(--display-stretch); font-weight: var(--display-weight); letter-spacing: var(--tracking-display); line-height: 1.1; }
+.pl-chart { width: 100%; height: auto; max-height: 10rem; }
+.pl-chart-line { fill: none; stroke: var(--color-ink-2); stroke-width: 2; }
+.pl-chart-dot { fill: var(--color-ink); }
+.pl-chart-target { stroke: var(--color-muted); stroke-width: 1; stroke-dasharray: 4 4; }
+
+/* Videos */
+.pl-videos { display: grid; gap: var(--space-sm); }
+.pl-video-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.pl-video { display: grid; gap: var(--space-xs); padding: var(--space-sm) 0; border-top: var(--rule-hair) solid var(--color-rule); }
+.pl-video[data-done] .pl-video-link { color: var(--color-muted); }
+.pl-video-main { display: grid; gap: var(--space-3xs); }
+.pl-video-link { justify-self: start; min-height: 44px; padding: 0; background: transparent; border: 0; color: var(--color-ink); font: inherit; font-weight: 500; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pl-video-link:hover { color: var(--color-ink-2); }
+.pl-video-why { font-size: var(--text-sm); color: var(--color-ink-2); }
+.pl-feedback { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+.pl-chip { min-height: 44px; padding: 0 var(--space-sm); background: transparent; color: var(--color-muted); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.pl-chip:hover { color: var(--color-ink); background: var(--color-paper-2); }
+.pl-chip:active { background: var(--color-paper-3); transform: translateY(1px); }
+.pl-chip[aria-pressed="true"] { color: var(--color-ink); background: var(--color-paper-3); box-shadow: inset 0 -2px 0 var(--color-accent); }
+
+.pl-chip:disabled, .pl-video-link:disabled { color: var(--color-muted); cursor: not-allowed; }
+.pl-chip:focus-visible, .pl-video-link:focus-visible, .pl-block:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* Weekly review */
+.pl-watch { list-style: none; margin: 0; padding: 0; display: grid; }
+.pl-watch-row { display: grid; gap: var(--space-3xs); padding: var(--space-xs) 0; border-top: var(--rule-hair) solid var(--color-rule); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-chip:active { transform: none; }
+}

@@ -5,6 +5,7 @@ import { overlapsConstraint } from '../../shared/time'
 import { suggestionSchema, type Block } from '../../shared/types'
 import { addDays } from './clock'
 import { baseFields, type RitualsEnv } from './env'
+import { runSuggestHooks } from './hooks'
 import { currentMissed } from './missed'
 import { parseSuggestions, suggestionHash, suggestParts, type SuggestContext } from './prompts'
 import { loadFacts, storedReason } from './review'
@@ -26,7 +27,12 @@ const inFlight = new Map<string, Promise<SuggestResult>>()
 export function suggest(env: RitualsEnv, date: string, options: SuggestOptions = {}): Promise<SuggestResult> {
   const running = inFlight.get(date)
   if (running) return running
-  const run = doSuggest(env, date, options).finally(() => inFlight.delete(date))
+  const run = doSuggest(env, date, options)
+    .then(async (r) => {
+      const extra = await runSuggestHooks(env, date)
+      return extra > 0 ? { ...r, created: r.created + extra } : r
+    })
+    .finally(() => inFlight.delete(date))
   inFlight.set(date, run)
   return run
 }

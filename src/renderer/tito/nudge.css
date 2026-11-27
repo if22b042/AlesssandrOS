@@ -1,0 +1,20 @@
+/* Hallmark · shape: app screen · genre: atmospheric · theme: Midnight (deal 2/3, seed personal-full-screen-desktop-app-f61f·c3f07601·2026-11-26·r0)
+ * nav: left dock · signature: the night clock and the day line · states: loading, empty, error, full
+ * axes: dark/grotesk-sans/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, the dock plus one huge numeral is a known night-instrument shape; scale of the clock and the real day line carry it instead of tiles */
+/* Tito nudge: the full-screen reminder. One heading, one large figure, two buttons. */
+
+.nd { min-height: 100vh; display: grid; align-items: center; padding: var(--space-xl) var(--gutter); background: var(--color-paper); }
+.nd-body { display: grid; gap: var(--space-lg); align-content: start; max-width: 56rem; }
+.nd h1 { max-width: 24ch; font-size: clamp(2rem, 4vw, 3.5rem); }
+.nd-figure { font-family: var(--font-display); font-stretch: var(--display-stretch); font-weight: var(--display-weight); font-size: clamp(6rem, 18vw, 14rem); letter-spacing: var(--tracking-display); line-height: 0.9; font-variant-numeric: tabular-nums; }
+.nd-unit { font-size: var(--text-2xl); color: var(--color-muted); }
+.nd-line { font-size: var(--text-xl); max-width: 36ch; }
+.nd-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.nd-error { color: var(--color-error); }
+
+.nd .btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; }
+.nd .btn:active { transform: translateY(1px); }
+.nd .btn:disabled { color: var(--color-muted); cursor: not-allowed; }
+.nd h1 { text-wrap: balance; }
+@media (prefers-reduced-motion: reduce) { .nd .btn:active { transform: none; } }

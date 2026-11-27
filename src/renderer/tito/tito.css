@@ -1,0 +1,48 @@
+/* Hallmark · shape: app screen · genre: atmospheric · theme: Midnight (deal 2/3, seed personal-full-screen-desktop-app-f61f·c3f07601·2026-11-26·r0)
+ * nav: left dock · signature: the night clock and the day line · states: loading, empty, error, full
+ * axes: dark/grotesk-sans/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, the dock plus one huge numeral is a known night-instrument shape; scale of the clock and the real day line carry it instead of tiles */
+/* Tito: screen time. One large figure, then rows on 1px rules with a thin bar and a tabular h:mm. */
+
+.ti { display: grid; gap: var(--space-lg); align-content: start; max-width: 64rem; }
+.ti-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.ti-quiet { color: var(--color-muted); }
+.ti-error { color: var(--color-error); }
+.ti-loading { display: grid; gap: var(--space-sm); }
+.ti-body { display: grid; gap: var(--space-lg); align-content: start; }
+
+.ti-figures { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-md) var(--space-2xl); }
+.ti-figure { display: grid; gap: var(--space-2xs); }
+.ti-figure-label { font-size: var(--text-sm); font-weight: 500; color: var(--color-muted); }
+.ti-figure-value { font-family: var(--font-display); font-stretch: var(--display-stretch); font-weight: var(--display-weight); font-size: clamp(3.5rem, 9vw, 8rem); letter-spacing: var(--tracking-display); line-height: 0.95; font-variant-numeric: tabular-nums; }
+.ti-figure-small { font-size: clamp(2rem, 4vw, 3.5rem); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.ti-figure-unit { font-size: var(--text-xl); color: var(--color-muted); }
+
+.ti-by { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md); margin-top: var(--space-md); }
+
+.ti-table { display: grid; gap: var(--space-xs); }
+.ti-caption { font-size: var(--text-sm); font-weight: 500; color: var(--color-muted); }
+.ti-rows { list-style: none; margin: 0; padding: 0; }
+.ti-row { display: grid; grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr) 4.5rem; align-items: center; gap: var(--space-md); min-height: 48px; border-top: var(--rule-hair) solid var(--color-rule); }
+.ti-row:last-child { border-bottom: var(--rule-hair) solid var(--color-rule); }
+.ti-row-pick { grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr) 4.5rem 10rem; }
+.ti-label { font-weight: 500; overflow-wrap: anywhere; }
+.ti-time { text-align: right; font-variant-numeric: tabular-nums; }
+.ti-select { min-height: 44px; max-width: 10rem; }
+
+.ti-nudges { display: grid; gap: var(--space-md); margin-top: var(--space-xl); padding-top: var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); max-width: 48rem; }
+.ti-form { display: grid; gap: var(--space-md); align-content: start; }
+.ti-form-pair { display: flex; flex-wrap: wrap; gap: var(--space-md); }
+.ti-allowed { display: grid; gap: var(--space-sm); grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.ti-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
+.ti-footer { display: flex; justify-content: flex-start; }
+
+@media (max-width: 40rem) {
+  .ti-row, .ti-row-pick { grid-template-columns: minmax(0, 1fr) 4.5rem; }
+  .ti-row > .meter { grid-column: 1 / -1; order: 3; }
+  .ti-row-pick > .ti-select { grid-column: 1 / -1; max-width: none; }
+}
+
+.ti-select:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.ti-select:active { background: var(--color-paper); }
+.ti-select:disabled { color: var(--color-muted); cursor: not-allowed; }

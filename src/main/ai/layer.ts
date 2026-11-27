@@ -1,5 +1,5 @@
 import { execFile as nodeExecFile } from 'node:child_process'
-import type { AiLayer, AiRequest, AiResult, AiStatus, GatedRequest, Provider } from './AiLayer'
+import type { AiLayer, AiRequest, AiResult, AiStatus, AiTaskType, GatedRequest, Provider } from './AiLayer'
 import { PrivacyError, ProviderError, ProviderUnavailableError } from './errors'
 import { createAiLog } from './log'
 import { createPrivacyGate } from './privacyGate'
@@ -26,6 +26,9 @@ export interface CreateAiLayerOptions {
   /** Called when a task that was reported as queued finally finishes. */
   onQueuedResult?: (result: AiResult) => void
 }
+
+/** The one task that may use Claude's web search (FR-ORA-41). Every other task runs with no tools at all. */
+const WEB_SEARCH_TASKS: ReadonlySet<AiTaskType> = new Set<AiTaskType>(['video-recommendations'])
 
 const defaultSetTimer = (fn: () => void, ms: number): unknown => {
   const t = setTimeout(fn, ms)
@@ -103,7 +106,10 @@ export function createAiLayer(opts: CreateAiLayerOptions): AiLayer {
       })
       try {
         gated ??= await gate.prepare(request, provider)
-        const c = provider === 'local' ? await localComplete(gated.input) : await claudeSend(gated)
+        const c =
+          provider === 'local'
+            ? await localComplete(gated.input)
+            : await claudeSend(WEB_SEARCH_TASKS.has(request.task) ? { ...gated, allowWebSearch: true } : gated)
         return { kind: 'done', value: { ok: true, provider, output: c.text, durationMs: record(true, undefined, c) } }
       } catch (e) {
         if (e instanceof ProviderUnavailableError) {
