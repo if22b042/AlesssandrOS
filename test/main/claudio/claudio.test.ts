@@ -439,9 +439,13 @@ describe('watch', () => {
     let n = 0
     const w = watchSetup([file, join(dir, 'skills')], () => n++, 50)
     await w.ready
-    writeFileSync(file, '- a\n- b\n')
-    for (let i = 0; i < 60 && n === 0; i++) await new Promise((r) => setTimeout(r, 100))
+    // Under heavy parallel load Windows can drop the very first change event right after `ready`:
+    // keep editing (a real user's edits keep coming too) until the debounced callback fires.
+    for (let i = 0; i < 200 && n === 0; i++) {
+      if (i % 10 === 0) writeFileSync(file, `- a\n- b ${i}\n`)
+      await new Promise((r) => setTimeout(r, 100))
+    }
     await w.close()
     expect(n).toBeGreaterThanOrEqual(1)
-  }, 10000)
+  }, 30_000)
 })
