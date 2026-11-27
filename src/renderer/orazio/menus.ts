@@ -1,6 +1,7 @@
 /** Right-click menus of the calendar (contract: ../ui/contextMenu.ts). Pure builders: the caller supplies the actions. */
 import type { Block, Goal } from '../../shared/types'
 import type { MenuEntry, MenuRequest } from '../ui/contextMenu'
+import { allDayRange, rangeLabel, type DayRange } from './allDay'
 import { LENGTHS, lengthMinutes } from './blockActions'
 import { dateOf, formatTime, minutesOf } from './dates'
 import { COLOUR_NAMES, durationLabel, KIND_LABELS, weekdayLabel } from './format'
@@ -133,6 +134,45 @@ export function blockMenu(block: Block, selection: Block[], goals: readonly Goal
       { id: 'feedback', label: 'Feedback on this', onSelect: () => ops.feedback(block) },
       sep,
       { id: 'delete', label: 'Delete', shortcut: 'Del', danger: true, onSelect: () => ops.remove(one) },
+    ],
+  }
+}
+
+export interface AllDayOps {
+  /** Opens the quick dialog for a new entry over the days. */
+  add: (kind: 'vacation' | 'event', range: DayRange) => void
+  edit: (block: Block, rename: boolean) => void
+  toggleBlocking: (block: Block) => void
+  remove: (block: Block) => void
+  clear: () => void
+}
+
+/** Right-click on selected days (or one day): add a vacation or an all-day event. */
+export function daysMenu(range: DayRange, ops: AllDayOps, selected: boolean): MenuRequest {
+  const label = rangeLabel(range)
+  return {
+    title: label,
+    subject: `Calendar days ${range.from} to ${range.to}`,
+    items: [
+      { id: 'vacation', label: 'Add vacation…', onSelect: () => ops.add('vacation', range) },
+      { id: 'all-day', label: 'Add all-day event…', onSelect: () => ops.add('event', range) },
+      ...(selected ? [sep, { id: 'clear', label: 'Clear selection', shortcut: 'Esc', onSelect: ops.clear }] : []),
+    ],
+  }
+}
+
+/** Right-click on a vacation or all-day bar. */
+export function allDayMenu(block: Block, ops: AllDayOps): MenuRequest {
+  const range = allDayRange(block)
+  return {
+    title: `${block.title}, ${rangeLabel(range)}`,
+    subject: `${block.free === true ? 'All-day event' : 'Vacation'} "${block.title}", ${range.from} to ${range.to}`,
+    items: [
+      { id: 'edit', label: 'Edit…', onSelect: () => ops.edit(block, false) },
+      { id: 'rename', label: 'Rename…', onSelect: () => ops.edit(block, true) },
+      { id: 'blocks-planning', label: 'Blocks planning', checked: block.free !== true, onSelect: () => ops.toggleBlocking(block) },
+      sep,
+      { id: 'delete', label: 'Delete', shortcut: 'Del', danger: true, onSelect: () => ops.remove(block) },
     ],
   }
 }

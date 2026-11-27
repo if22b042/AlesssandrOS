@@ -65,7 +65,7 @@ async function doSuggest(env: RitualsEnv, date: string, options: SuggestOptions)
   // FR-ORA-21: a task whose group is away right now is never suggested.
   const nowIso = env.now().toISOString()
   const tasks = allTasks.filter((t) => !frozenNow(t, allBlocks, nowIso))
-  const todays = concreteBlocks(window.blocks, date, date).filter((b) => b.status !== 'cancelled')
+  const todays = concreteBlocks(window.blocks, date, date).filter((b) => b.status !== 'cancelled' && b.allDay !== true)
   const replan = [...missed, ...(options.extraMissed ?? [])]
   const context: SuggestContext = {
     date,

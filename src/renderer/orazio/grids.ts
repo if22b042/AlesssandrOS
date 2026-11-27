@@ -123,7 +123,7 @@ export interface Progress {
 export function goalProgress(blocks: Block[], from: string, to: string): Map<string, Progress> {
   const result = new Map<string, Progress>()
   for (const block of concreteBlocks(blocks, from, to)) {
-    if (block.goal === undefined || block.status === 'cancelled' || block.status === 'skipped') continue
+    if (block.goal === undefined || block.allDay === true || block.status === 'cancelled' || block.status === 'skipped') continue
     const minutes = Math.max(0, (Date.parse(block.end) - Date.parse(block.start)) / 60_000)
     const entry = result.get(block.goal) ?? { plannedMin: 0, doneMin: 0 }
     entry.plannedMin += minutes

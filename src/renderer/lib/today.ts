@@ -6,11 +6,17 @@ import type { LineBlock } from './dayLine'
 
 const HIDDEN: readonly Block['status'][] = ['cancelled', 'skipped']
 
+/** The all-day entry (vacation) covering the Vienna day of `nowMs`, if any: Home shows it as one line, not as a 24 h block. */
+export function allDayToday(blocks: Block[], nowMs: number): Block | undefined {
+  const today = wallClock(nowMs).date
+  return concreteBlocks(blocks, today, today).find((b) => b.allDay === true && !HIDDEN.includes(b.status) && Date.parse(b.start) <= nowMs && nowMs < Date.parse(b.end))
+}
+
 /** Concrete blocks of the Vienna day containing `nowMs`, in start order, without cancelled/skipped ones. */
 export function todaysBlocks(blocks: Block[], nowMs: number): Block[] {
   const today = wallClock(nowMs).date
   return concreteBlocks(blocks, today, today)
-    .filter((b) => !HIDDEN.includes(b.status))
+    .filter((b) => !HIDDEN.includes(b.status) && b.allDay !== true)
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
 }
 

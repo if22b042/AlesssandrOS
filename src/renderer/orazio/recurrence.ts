@@ -20,6 +20,9 @@ export interface BlockFields {
   recurrence?: RecurrenceRule
   /** Task groups the user is away from during the block (FR-ORA-21). */
   awayFrom?: string[]
+  /** Vacation / all-day entry (see Block.allDay) and whether it leaves planning free. */
+  allDay?: boolean
+  free?: boolean
 }
 
 export interface EditPlan {
@@ -51,6 +54,8 @@ export function fieldsOf(block: Block): BlockFields {
   if (block.location !== undefined) fields.location = block.location
   if (block.recurrence !== undefined) fields.recurrence = block.recurrence
   if (block.awayFrom !== undefined) fields.awayFrom = block.awayFrom
+  if (block.allDay !== undefined) fields.allDay = block.allDay
+  if (block.free !== undefined) fields.free = block.free
   return fields
 }
 
@@ -61,6 +66,7 @@ function withFields(base: Block, fields: BlockFields): Block {
   if (fields.location === undefined) delete next.location
   if (fields.recurrence === undefined) delete next.recurrence
   if (fields.awayFrom === undefined) delete next.awayFrom
+  if (fields.free === undefined) delete next.free
   return next
 }
 

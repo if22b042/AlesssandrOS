@@ -48,7 +48,7 @@ export interface SlotQuery {
   from: string
   to: string
   /** Concrete blocks (recurring series already expanded). Cancelled ones are ignored. */
-  blocks: Pick<Block, 'start' | 'end' | 'status'>[]
+  blocks: Pick<Block, 'start' | 'end' | 'status' | 'free'>[]
   constraints: Constraint[]
   prefs: PlanPrefs
   kind: PlanKindKey
@@ -72,7 +72,7 @@ function busyIntervals(q: SlotQuery): Interval[] {
   const buffer = (q.bufferMin ?? 0) * 60_000
   const busy: Interval[] = []
   for (const b of q.blocks) {
-    if (b.status === 'cancelled') continue
+    if (b.status === 'cancelled' || b.free === true) continue
     const start = Date.parse(b.start)
     const end = Date.parse(b.end)
     if (Number.isNaN(start) || Number.isNaN(end) || end <= start) continue

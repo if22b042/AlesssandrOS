@@ -212,7 +212,7 @@ export class PhoneApi {
     const tomorrow = addDays(today, 1)
     const all = (await this.deps.store.list('block')).map((f) => f.frontmatter)
     const concrete = concreteBlocks(all, today, tomorrow)
-      .filter((b) => b.status !== 'cancelled')
+      .filter((b) => b.status !== 'cancelled' && b.allDay !== true)
       .filter((b) => {
         const d = viennaDay(b.start)
         return d === today || d === tomorrow

@@ -231,7 +231,7 @@ export function missedBlocks(blocks: Block[], now: string, statusOf: StatusOf): 
   const from = new Date(earliest).toISOString()
   return concreteBlocks(blocks, from, now)
     .filter((block) => {
-      if (block.status !== 'planned') return false
+      if (block.status !== 'planned' || block.allDay === true) return false
       const end = ms(block.end)
       return end <= nowMs && end >= earliest && statusOf(block) === 'none'
     })
@@ -277,7 +277,7 @@ export function dayTotals(blocks: Block[], statuses: StatusLookup, date: string)
   let plannedMinutes = 0
   let doneMinutes = 0
   concreteBlocks(blocks, date, date).forEach((block, index) => {
-    if (viennaDate(block.start) !== target) return
+    if (viennaDate(block.start) !== target || block.allDay === true) return
     const duration = Math.max(0, (ms(block.end) - ms(block.start)) / MINUTE_MS)
     plannedMinutes += duration
     const { status, onPlanMinutes: onPlan } = detailFor(statuses, block, index)
@@ -515,7 +515,7 @@ export function catchUpSummary(
   let total = 0
 
   concreteBlocks(blocks, from, to).forEach((block, index) => {
-    if (block.status !== 'planned') return
+    if (block.status !== 'planned' || block.allDay === true) return
     if (ms(block.end) > nowMs) return
     if (detailFor(statuses, block, index).status !== 'none') return
     const endDate = viennaDate(block.end)

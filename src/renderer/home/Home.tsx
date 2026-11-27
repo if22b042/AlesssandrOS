@@ -5,7 +5,7 @@ import { countdown } from '../../shared/time'
 import type { Block, RecurringTask } from '../../shared/types'
 import { describeCountdown, formatClock, formatDate, formatMinutes, greeting, minutesOfDay, wallClock } from '../lib/clock'
 import { dayLine, goalVar } from '../lib/dayLine'
-import { nextBlock, todaysBlocks, toLineBlocks } from '../lib/today'
+import { allDayToday, nextBlock, todaysBlocks, toLineBlocks } from '../lib/today'
 import { useEntities, type LoadState } from '../lib/useEntities'
 import { useNow } from '../lib/useNow'
 import { Button, EmptyState, ErrorState, Skeleton } from '../ui'
@@ -26,6 +26,7 @@ export function Home() {
   const today = useMemo(() => todaysBlocks(all, minute), [all, minute])
   // Noon of tomorrow's Vienna date keeps this DST-safe.
   const tomorrow = useMemo(() => todaysBlocks(all, Date.parse(`${clock.date}T12:00:00Z`) + DAY_MS), [all, clock.date])
+  const allDay = useMemo(() => allDayToday(all, minute), [all, minute])
   const goalList = useMemo(() => goals.items.map((g) => g.frontmatter), [goals.items])
   const goalColours = useMemo(
     () => new Map(goals.items.map((g) => [g.frontmatter.id, g.frontmatter.colour] as const)),
@@ -37,6 +38,7 @@ export function Home() {
       <header className="home-head">
         <h1>{greeting(clock.hour)}, Alessandro</h1>
         <p className="screen-sub">{formatDate(minute)}</p>
+        {allDay ? <p className="screen-sub">{`${allDay.free === true ? 'All day' : 'On vacation'}: ${allDay.title}`}</p> : null}
       </header>
       <div className="home-top">
         <p className="night-clock num" aria-label={`Time ${formatClock(minute)}`}>

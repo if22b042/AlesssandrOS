@@ -29,7 +29,7 @@ function displayStatus(block: Block, evidence: EvidenceStatus, nowMs: number): R
 /** Pure: the review of one Vienna day from already loaded data. Cancelled blocks do not count. */
 export function buildFacts(date: string, blocks: Block[], segments: ActivitySegment[], workouts: Workout[], nowMs: number): DayFacts {
   const day = concreteBlocks(blocks, date, date)
-    .filter((b) => b.status !== 'cancelled' && viennaDate(Date.parse(b.start)) === date && Date.parse(b.end) > Date.parse(b.start))
+    .filter((b) => b.allDay !== true && b.status !== 'cancelled' && viennaDate(Date.parse(b.start)) === date && Date.parse(b.end) > Date.parse(b.start))
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
 
   const lookup: Record<string, { status: EvidenceStatus; onPlanMinutes: number }> = {}

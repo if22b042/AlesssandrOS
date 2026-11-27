@@ -120,6 +120,9 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: 'Drag top or bottom edge', does: 'Change the start or the end' },
       { keys: 'Hold Shift while dragging', does: 'Snap to 5 minutes' },
       { keys: 'Right-click', does: 'Menu for the block, the slot or the day' },
+      { keys: 'Drag across day headers', does: 'Select days; right-click them to add a vacation or all-day event (month view: drag across the days)' },
+      { keys: 'Shift+click a day', does: 'Extend the selected days' },
+      { keys: 'Shift+F10', does: 'Menu of the focused day header or bar' },
     ],
   },
   {

@@ -5,7 +5,7 @@ import { isValidDate } from './dates'
 import { SHORTCUT_GROUPS } from './shortcuts'
 
 /** A native modal dialog: focus trap and Escape come with it. */
-function Modal({ open, onClose, labelledBy, children }: { open: boolean; onClose: () => void; labelledBy: string; children: ReactNode }) {
+export function Modal({ open, onClose, labelledBy, children }: { open: boolean; onClose: () => void; labelledBy: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current

@@ -26,7 +26,7 @@ export async function completionRate(env: PlansEnv, kind: Block['kind']): Promis
   let planned = 0
   let done = 0
   for (const b of concreteBlocks(window.blocks, addDays(today, -13), today)) {
-    if (b.kind !== kind || b.status === 'cancelled' || Date.parse(b.end) > nowMs) continue
+    if (b.kind !== kind || b.allDay === true || b.status === 'cancelled' || Date.parse(b.end) > nowMs) continue
     planned++
     const s = statusOf(b)
     if (s === 'done' || s === 'auto-done') done++

@@ -146,7 +146,7 @@ export async function weeklyReplan(env: PlansEnv, weekStart?: string): Promise<R
   const { slots } = await slotsFor(env, 'study', week, weekEnd)
   const training = (await slotsFor(env, 'training', week, weekEnd)).slots
   const allSlots = [...slots, ...training].sort((a, b) => a.startMs - b.startMs)
-  const coming = concreteBlocks(window.blocks, week, weekEnd).filter((b) => b.status !== 'cancelled')
+  const coming = concreteBlocks(window.blocks, week, weekEnd).filter((b) => b.status !== 'cancelled' && b.allDay !== true)
   const slipped = missed.slice(0, 10)
   if (slipped.length === 0 && coming.length === 0) return { created: 0, modelAway: false }
 

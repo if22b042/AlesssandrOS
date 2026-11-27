@@ -26,7 +26,7 @@ export async function weeklyData(env: RitualsEnv, weekStart: string): Promise<We
   for (const block of concreteBlocks(window.blocks, weekStart, weekEnd)) {
     const date = viennaDate(Date.parse(block.start))
     // Only blocks that already started count: the plan of a future day is not a miss.
-    if (date < weekStart || date > weekEnd || block.status === 'cancelled' || Date.parse(block.start) > nowMs) continue
+    if (date < weekStart || date > weekEnd || block.allDay === true || block.status === 'cancelled' || Date.parse(block.start) > nowMs) continue
     const minutes = Math.max(0, (Date.parse(block.end) - Date.parse(block.start)) / MINUTE_MS)
     const segments = window.segments.get(date) ?? []
     const evidence = evidenceStatus(block, segments, window.workouts)

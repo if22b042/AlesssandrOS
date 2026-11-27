@@ -230,7 +230,7 @@ export function BlockEditor({ seed, goals, blocks, groups, busy, error, onSave, 
   )
 }
 
-function AwayPicker({ groups, away, onToggle, onAdd }: { groups: string[]; away: string[]; onToggle: (group: string) => void; onAdd: (group: string) => void }) {
+export function AwayPicker({ groups, away, onToggle, onAdd }: { groups: string[]; away: string[]; onToggle: (group: string) => void; onAdd: (group: string) => void }) {
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
 

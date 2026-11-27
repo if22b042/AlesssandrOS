@@ -63,6 +63,10 @@ export const blockSchema = z.object({
   seriesId: z.string().optional(),
   /** Task groups the user is away from during this block (FR-ORA-21), e.g. ['Home'] for a trip. */
   awayFrom: z.array(z.string().min(1)).optional(),
+  /** A vacation or all-day entry: start is 00:00 of the first day, end 00:00 of the day after the last (Vienna). Never in the timed grid. */
+  allDay: z.boolean().optional(),
+  /** true: shown, but does not block planning. Absent or false: blocks planning. */
+  free: z.boolean().optional(),
   /** The recurring task this block was scheduled from by drag and drop (FR-ORA-19). */
   taskId: ulidSchema.optional(),
 })

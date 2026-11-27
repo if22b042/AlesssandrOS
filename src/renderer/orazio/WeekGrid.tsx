@@ -6,6 +6,8 @@ import { createSpan, endMinutes, minutesAtOffset, movedTimes, resizedStart, resi
 import { dayNumber, durationLabel, durationSpoken, statusLabel, timeRange, weekdayLabel, weekdayName, formatDayMonth } from './format'
 import { dayTotal, hiddenOutside, layoutDay, spanOnDay, windowBox, windowsOnDay, type Grid, type Placement, type Span } from './layout'
 import { HoverCard } from './HoverCard'
+import { allDayBars, allDayRange, datesLabel, inRange, laneCount, type AllDayBar, type DaySelection } from './allDay'
+import { useDaySelect } from './useDaySelect'
 import { awayLabel } from './tasks'
 import { PlanGhosts } from '../plans/PlanGhosts'
 import type { GhostBlock } from '../plans/model'
@@ -17,6 +19,7 @@ export type CtxTarget =
   | { kind: 'slot'; date: string; startMin: number }
   | { kind: 'day'; date: string }
   | { kind: 'milestone'; milestone: Milestone }
+  | { kind: 'allday'; block: Block }
 
 export interface BlockChange {
   block: Block
@@ -64,6 +67,12 @@ export interface WeekGridProps {
   onContext: (e: MouseEvent, target: CtxTarget) => void
   onOpenDay?: (date: string) => void
   onOpenMilestone?: (milestone: Milestone) => void
+  /** Days selected by dragging across the headers (for adding a vacation), and a way to change them. */
+  daySel: DaySelection | null
+  onDaySelect: (next: DaySelection | null) => void
+  /** A vacation or all-day bar was clicked. */
+  onOpenAllDay: (block: Block) => void
+  onDeleteAllDay: (block: Block) => void
   /** Blocks of a plan preview, drawn dashed over the day columns (FR-ORA-33). */
   planGhosts?: readonly GhostBlock[]
   /** Where a task being dragged from the Tasks panel would land (FR-ORA-19). */
@@ -133,7 +142,7 @@ function ghostLabel(startMin: number, endMin: number, prefix = ''): string {
 
 export function WeekGrid(props: WeekGridProps) {
   const { dates, today, nowMs, blocks, colours, goalNames, constraints, milestones, grid, density, selectedId, selection, draft, scrollKey, planGhosts, taskGhost } = props
-  const { onCreate, onOpen, onChange, onChangeMany, onCopy, onToggleDone, onToggleSelect, onPick, onHoverDay, onContext, onOpenDay, onOpenMilestone, notesOf } = props
+  const { onCreate, onOpen, onChange, onChangeMany, onCopy, onToggleDone, onToggleSelect, onPick, onHoverDay, onContext, onOpenDay, onOpenMilestone, notesOf, daySel, onDaySelect, onOpenAllDay, onDeleteAllDay } = props
   const [drag, setDrag] = useState<DragState | null>(null)
   const [hover, setHover] = useState<{ block: Block; rect: DOMRect } | null>(null)
   const hoverTimer = useRef<number | undefined>(undefined)
@@ -162,6 +171,18 @@ export function WeekGrid(props: WeekGridProps) {
     }
     return { byId, placed, outside }
   }, [dates, blocks, grid])
+
+  const bars = useMemo(() => allDayBars(blocks, dates), [blocks, dates])
+  const lanes = laneCount(bars)
+  const barById = useMemo(() => new Map(bars.map((b) => [b.block.id, b.block])), [bars])
+  const select = useDaySelect(daySel, onDaySelect)
+
+  function onTopOver(e: PointerEvent<HTMLDivElement>): void {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-allday-id]')
+    const block = el ? barById.get(el.dataset['alldayId'] ?? '') : undefined
+    if (el && block) showHoverSoon(block, el)
+    else hideHover()
+  }
 
   const first = dates[0] ?? ''
   useEffect(() => {
@@ -345,13 +366,14 @@ export function WeekGrid(props: WeekGridProps) {
 
   return (
     <div className="wk" data-single={single || undefined} data-density={density} style={{ '--days': dates.length, '--hours': range / 60 } as CSSProperties}>
+      <div className="wk-top" {...select} onPointerOver={onTopOver} onPointerLeave={hideHover}>
       <div className="wk-head">
         <span className="wk-gutter-head" aria-hidden="true" />
         {dates.map((date) => {
           const here = milestones.filter((m) => m.date === date)
           const total = dayTotal(blocks, date)
           return (
-            <div key={date} className="wk-day" data-today={date === today || undefined} onContextMenu={(e) => onContext(e, { kind: 'day', date })}>
+            <div key={date} className="wk-day" data-day={date} data-today={date === today || undefined} data-selected={(daySel !== null && inRange(date, daySel)) || undefined} onContextMenu={(e) => onContext(e, { kind: 'day', date })}>
               {onOpenDay && !single ? (
                 <button type="button" className="wk-day-button" onClick={() => onOpenDay(date)} aria-label={`${weekdayName(date)} ${formatDayMonth(date)}, open day`}>
                   <span className="wk-day-name">{weekdayLabel(date)}</span>
@@ -394,6 +416,38 @@ export function WeekGrid(props: WeekGridProps) {
             </div>
           )
         })}
+      </div>
+      {lanes > 0 ? (
+        <div className="wk-allday" style={{ '--lanes': lanes } as CSSProperties}>
+          <span className="wk-allday-label" aria-hidden="true">
+            All day
+          </span>
+          {dates.map((date, i) => (
+            <div
+              key={date}
+              className="wk-allday-cell"
+              data-day={date}
+              data-today={date === today || undefined}
+              data-selected={(daySel !== null && inRange(date, daySel)) || undefined}
+              style={{ gridColumn: i + 2, gridRow: `1 / span ${lanes}` }}
+              onContextMenu={(e) => onContext(e, { kind: 'day', date })}
+            />
+          ))}
+          {bars.map((bar) => (
+            <AllDayBarButton
+              key={bar.block.id}
+              bar={bar}
+              colour={bar.block.goal ? colours.get(bar.block.goal) : undefined}
+              column={{ start: bar.startCol + 2, end: bar.endCol + 3 }}
+              onOpen={onOpenAllDay}
+              onDelete={onDeleteAllDay}
+              onContext={(e) => onContext(e, { kind: 'allday', block: bar.block })}
+              onFocusShow={showHoverSoon}
+              onBlur={hideHover}
+            />
+          ))}
+        </div>
+      ) : null}
       </div>
       <div className="wk-scroll" ref={scrollRef} onScroll={hideHover}>
         <div className="wk-body">
@@ -533,5 +587,60 @@ function MoreMarker({ edge, blocks, word, onOpen }: { edge: 'top' | 'bottom'; bl
         {`${blocks.length} ${word}`}
       </button>
     </span>
+  )
+}
+
+/** One vacation or all-day entry spanning its days under the day headers. A real button: Enter edits, Delete removes. */
+function AllDayBarButton({
+  bar,
+  colour,
+  column,
+  onOpen,
+  onDelete,
+  onContext,
+  onFocusShow,
+  onBlur,
+}: {
+  bar: AllDayBar
+  colour: string | undefined
+  column: { start: number; end: number }
+  onOpen: (block: Block) => void
+  onDelete: (block: Block) => void
+  onContext: (e: MouseEvent) => void
+  onFocusShow: (block: Block, el: HTMLElement) => void
+  onBlur: () => void
+}) {
+  const { block } = bar
+  const away = awayLabel(block)
+  return (
+    <button
+      type="button"
+      className="wk-bar"
+      data-bar
+      data-allday-id={block.id}
+      data-free={block.free === true || undefined}
+      data-open-start={bar.openStart || undefined}
+      data-open-end={bar.openEnd || undefined}
+      aria-label={`${block.title}, ${datesLabel(allDayRange(block))}, ${block.free === true ? 'does not block planning' : 'blocks planning'}${away ? `, ${away}` : ''}. Enter to edit, Delete to remove.`}
+      style={{ gridColumn: `${column.start} / ${column.end}`, gridRow: bar.lane + 1, '--block-colour': goalVar(colour) } as CSSProperties}
+      onClick={() => onOpen(block)}
+      onContextMenu={(e) => {
+        e.stopPropagation()
+        onContext(e)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          e.preventDefault()
+          e.stopPropagation()
+          onDelete(block)
+        }
+      }}
+      onFocus={(e) => {
+        if (e.currentTarget.matches(':focus-visible')) onFocusShow(block, e.currentTarget)
+      }}
+      onBlur={onBlur}
+    >
+      <span className="wk-bar-title">{block.title}</span>
+    </button>
   )
 }

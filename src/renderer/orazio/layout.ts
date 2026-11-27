@@ -33,10 +33,11 @@ export interface Placement extends Span {
 
 /**
  * Span of a block on `date` in wall-clock minutes: starts before the day clamp to 00:00, ends after it (or exactly at
- * the next midnight) clamp to 24:00. Null when the block is not on that day. Positions are wall-clock, so on the
+ * the next midnight) clamp to 24:00. Null when the block is not on that day, and for all-day entries (they have their own row). Positions are wall-clock, so on the
  * 23- and 25-hour DST days a block that crosses the change keeps the hour labels aligned.
  */
-export function spanOnDay(block: Pick<Block, 'id' | 'start' | 'end'>, date: string): Span | null {
+export function spanOnDay(block: Pick<Block, 'id' | 'start' | 'end'> & { allDay?: boolean }, date: string): Span | null {
+  if (block.allDay === true) return null
   const startMs = Date.parse(block.start)
   const endMs = Date.parse(block.end)
   const startDate = dateOf(startMs)
@@ -62,7 +63,7 @@ export function hiddenOutside(spans: readonly Span[], grid: Grid = DEFAULT_GRID)
 }
 
 /** Planned minutes of a day: blocks that are not skipped or cancelled, clamped to the day. */
-export function dayTotal(blocks: readonly Pick<Block, 'id' | 'start' | 'end' | 'status'>[], date: string): number {
+export function dayTotal(blocks: readonly (Pick<Block, 'id' | 'start' | 'end' | 'status'> & { allDay?: boolean })[], date: string): number {
   let total = 0
   for (const block of blocks) {
     if (block.status === 'skipped' || block.status === 'cancelled') continue
@@ -152,8 +153,8 @@ export function windowBox(w: Window, grid: Grid = DEFAULT_GRID): { top: number; 
 }
 
 /** Blocks (not cancelled or skipped) that overlap the span [startMs, endMs), except the one with `ignoreId`, by start time. */
-export function overlapping<T extends Pick<Block, 'id' | 'start' | 'end' | 'status'>>(blocks: readonly T[], startMs: number, endMs: number, ignoreId?: string): T[] {
+export function overlapping<T extends Pick<Block, 'id' | 'start' | 'end' | 'status'> & { allDay?: boolean }>(blocks: readonly T[], startMs: number, endMs: number, ignoreId?: string): T[] {
   return blocks
-    .filter((b) => b.id !== ignoreId && b.status !== 'cancelled' && b.status !== 'skipped' && Date.parse(b.start) < endMs && Date.parse(b.end) > startMs)
+    .filter((b) => b.id !== ignoreId && b.allDay !== true && b.status !== 'cancelled' && b.status !== 'skipped' && Date.parse(b.start) < endMs && Date.parse(b.end) > startMs)
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
 }

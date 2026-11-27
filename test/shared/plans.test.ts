@@ -49,6 +49,15 @@ const query = (over: Partial<Parameters<typeof freeSlots>[0]> = {}): Parameters<
 })
 
 describe('free slots', () => {
+  it('an all-day block over two days leaves no free slot on them; a free one leaves them free', () => {
+    const away = { start: '2026-12-01T00:00:00+01:00', end: '2026-12-03T00:00:00+01:00', status: 'planned' as const }
+    const q = { from: '2026-12-01', to: '2026-12-03', dayStart: '07:00', dayEnd: '22:00' }
+    const blocked = freeSlots(query({ ...q, blocks: [away] }))
+    expect(blocked.map((s) => s.start.slice(0, 10))).toEqual(['2026-12-03'])
+    const free = freeSlots(query({ ...q, blocks: [{ ...away, free: true }] }))
+    expect(free.map((s) => s.start.slice(0, 10))).toEqual(['2026-12-01', '2026-12-02', '2026-12-03'])
+  })
+
   it('gives the whole planning day when nothing is busy', () => {
     const [slot] = freeSlots(query({ dayStart: '07:00', dayEnd: '22:00' }))
     expect(slot?.minutes).toBe(15 * 60)

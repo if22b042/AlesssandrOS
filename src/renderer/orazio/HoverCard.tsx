@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Block } from '../../shared/types'
+import { allDayRange, dayCount, daysLabel, rangeLabel } from './allDay'
 import { dateOf, formatTime, minutesOf } from './dates'
 import { durationLabel, formatDayMonth, KIND_LABELS, statusLabel, weekdayName } from './format'
 import { placeCard } from './layout'
@@ -27,6 +28,7 @@ export function HoverCard({ block, anchor, goal, colour, notes }: HoverCardProps
   }, [anchor, block.id])
 
   const day = dateOf(block.start)
+  const range = allDayRange(block)
   const minutes = (Date.parse(block.end) - Date.parse(block.start)) / 60_000
   const status = statusLabel(block.status)
   const away = awayLabel(block)
@@ -38,13 +40,26 @@ export function HoverCard({ block, anchor, goal, colour, notes }: HoverCardProps
         {block.title}
         {block.taskId ? <span className="wk-block-tag">Task</span> : null}
       </p>
-      <p className="wk-card-line num">{`${weekdayName(day)} ${formatDayMonth(day)}, ${formatTime(minutesOf(block.start))} to ${formatTime(minutesOf(block.end))}, ${durationLabel(minutes)}`}</p>
-      <p className="wk-card-line">
-        <span className="wk-card-dot" />
-        {goal ?? 'No goal'}
-        {` · ${KIND_LABELS[block.kind]}`}
-        {status ? ` · ${status}` : ''}
-      </p>
+      {block.allDay === true ? (
+        <>
+          <p className="wk-card-line num">{`${rangeLabel(range)}${dayCount(range) === 1 ? `, ${daysLabel(1)}` : ''}`}</p>
+          <p className="wk-card-line">
+            <span className="wk-card-dot" />
+            {goal ?? 'No goal'}
+            {` · ${block.free === true ? 'Does not block planning' : 'Blocks planning'}`}
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="wk-card-line num">{`${weekdayName(day)} ${formatDayMonth(day)}, ${formatTime(minutesOf(block.start))} to ${formatTime(minutesOf(block.end))}, ${durationLabel(minutes)}`}</p>
+          <p className="wk-card-line">
+            <span className="wk-card-dot" />
+            {goal ?? 'No goal'}
+            {` · ${KIND_LABELS[block.kind]}`}
+            {status ? ` · ${status}` : ''}
+          </p>
+        </>
+      )}
       {block.location ? <p className="wk-card-line">{block.location}</p> : null}
       {away ? <p className="wk-card-line">{away}</p> : null}
       {lines.map((line, i) => (

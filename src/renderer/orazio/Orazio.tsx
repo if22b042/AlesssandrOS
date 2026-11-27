@@ -14,7 +14,9 @@ import { dateOf, formatTime, minutesOf, weekDates } from './dates'
 import { snap, timesOfSpan, type DaySpan, type Times } from './drag'
 import { formatDayMonth, rangeLabels, weekdayName } from './format'
 import { goalProgress } from './grids'
-import { blockMenu, moveMenu, type BlockOps } from './menus'
+import { allDayMenu, blockMenu, daysMenu, moveMenu, type AllDayOps, type BlockOps } from './menus'
+import { allDayRange, dayCount, daysLabel, inRange, rangeLabel, timedInRange, type DayRange, type DaySelection } from './allDay'
+import { VacationDialog, type AllDayKind, type AllDaySeed } from './VacationDialog'
 import { DEFAULT_PREFS, gridOf, resolvePrefs, weekColumns, type CalendarPrefs } from './calendarPrefs'
 import { MiniMonth } from './MiniMonth'
 import { ConstraintsPanel, GoalsPanel } from './Panels'
@@ -111,6 +113,8 @@ export function Orazio() {
   const [picked, setPicked] = useState<string | null>(null)
   const [clipboard, setClipboard] = useState<Clipboard | null>(null)
   const [prefs, setPrefs] = useState<CalendarPrefs>(DEFAULT_PREFS)
+  const [daySel, setDaySel] = useState<DaySelection | null>(null)
+  const [allDaySeed, setAllDaySeed] = useState<AllDaySeed | null>(null)
   const [gotoOpen, setGotoOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [scrollKey, setScrollKey] = useState(0)
@@ -140,6 +144,7 @@ export function Orazio() {
 
   const go = useCallback((next: OrazioRoute) => {
     setSelection([])
+    setDaySel(null)
     window.location.hash = formatOrazioHash(next)
   }, [])
 
@@ -408,6 +413,44 @@ export function Orazio() {
     go({ view: route.view === 'week' || route.view === 'day' ? route.view : 'day', date })
   }
 
+  // ---- vacations and all-day entries ------------------------------------------------------------
+
+  function openAllDay(kind: AllDayKind, range: DayRange): void {
+    setError(null)
+    setAllDaySeed({ mode: 'new', kind, range })
+  }
+
+  function editAllDay(block: Block, rename: boolean): void {
+    setError(null)
+    setAllDaySeed({ mode: 'edit', block, range: allDayRange(block), notes: notesOf(block), rename })
+  }
+
+  async function saveAllDay(fields: BlockFields, notes: string, edit: Block | null): Promise<void> {
+    const days = daysLabel(dayCount(allDayRange(fields)))
+    const ok = edit
+      ? await save(edit, fields, notes, 'Change', { label: `Changed “${fields.title}”` })
+      : await save(null, fields, notes, 'Create', { label: `Added “${fields.title}”, ${days}` })
+    if (!ok) return
+    setAllDaySeed(null)
+    setDaySel(null)
+    reveal(dateOf(fields.start))
+  }
+
+  function toggleBlocking(block: Block): void {
+    const fields = fieldsOf(block)
+    if (block.free === true) delete fields.free
+    else fields.free = true
+    void save(block, fields, undefined, 'Change', { label: `“${block.title}” ${block.free === true ? 'blocks' : 'no longer blocks'} planning` })
+  }
+
+  const allDayOps: AllDayOps = {
+    add: openAllDay,
+    edit: editAllDay,
+    toggleBlocking,
+    remove: (block) => void remove([block]),
+    clear: () => setDaySel(null),
+  }
+
   // ---- context menus ----------------------------------------------------------------------------
 
   function onContext(e: MouseEvent, target: CtxTarget): void {
@@ -427,14 +470,21 @@ export function Orazio() {
           { id: 'keys', label: 'Keyboard shortcuts', shortcut: '?', onSelect: () => setHelpOpen(true) },
         ],
       })
+    } else if (target.kind === 'allday') {
+      openContextMenu(e, allDayMenu(target.block, allDayOps))
+    } else if (target.kind === 'day' && daySel !== null && inRange(target.date, daySel)) {
+      openContextMenu(e, daysMenu(daySel, allDayOps, true))
     } else if (target.kind === 'day') {
       const { date } = target
+      const add = daysMenu({ from: date, to: date }, allDayOps, false).items
       openContextMenu(e, {
         title: `${weekdayName(date)} ${formatDayMonth(date)}`,
         subject: `The calendar day ${weekdayName(date)} ${date}`,
         items: [
           { id: 'open', label: 'Open day', onSelect: () => go({ view: 'day', date }) },
           { id: 'new', label: 'New block on this day', onSelect: () => newBlockOn(date) },
+          separator,
+          ...add,
         ],
       })
     } else {
@@ -538,7 +588,8 @@ export function Orazio() {
           break
         }
         case 'escape':
-          if (selection.length > 0 || picked !== null) {
+          if (daySel !== null) setDaySel(null)
+          else if (selection.length > 0 || picked !== null) {
             setSelection([])
             setPicked(null)
           } else if (aside) setAside(null)
@@ -597,6 +648,10 @@ export function Orazio() {
             onContext={onContext}
             onOpenDay={(date) => go({ view: 'day', date })}
             onOpenMilestone={openMilestone}
+            daySel={daySel}
+            onDaySelect={setDaySel}
+            onOpenAllDay={(block) => editAllDay(block, false)}
+            onDeleteAllDay={(block) => void remove([block])}
           />
         ) : null}
         {route.view === 'month' ? (
@@ -609,6 +664,9 @@ export function Orazio() {
             onOpenDay={(date) => go({ view: 'day', date })}
             onOpenWeek={(date) => go({ view: 'week', date })}
             onContext={onContext}
+            daySel={daySel}
+            onDaySelect={setDaySel}
+            onOpenAllDay={(block) => editAllDay(block, false)}
           />
         ) : null}
         {route.view === 'year' ? yearView() : null}
@@ -798,6 +856,22 @@ export function Orazio() {
         </p>
       ) : null}
 
+      {daySel !== null ? (
+        // Floats like the block selection bar, so selecting days never shifts the headers under the pointer.
+        <div className="oz-selbar" role="region" aria-label="Selected days" onContextMenu={(e) => openContextMenu(e, daysMenu(daySel, allDayOps, true))}>
+          <span className="oz-selbar-count num" role="status">{`${rangeLabel(daySel)} selected`}</span>
+          <Button variant="quiet" onClick={() => allDayOps.add('vacation', daySel)}>
+            Add vacation…
+          </Button>
+          <Button variant="quiet" onClick={() => allDayOps.add('event', daySel)}>
+            Add all-day event…
+          </Button>
+          <Button variant="quiet" onClick={() => setDaySel(null)} title="Esc">
+            Clear
+          </Button>
+        </div>
+      ) : null}
+
       {taskNote ? (
         <p className="oz-note" data-tone={taskNote.tone} role="status">
           {taskNote.text}
@@ -815,6 +889,20 @@ export function Orazio() {
       <TaskDragChip drag={taskDrag.active} chipRef={taskDrag.chip} />
       <ScopeDialog action={scopeAsk?.action ?? null} onChoose={chooseScope} />
       <GoToDate open={gotoOpen} now={now} date={route.date} onGo={jumpTo} onClose={() => setGotoOpen(false)} />
+      <VacationDialog
+        seed={allDaySeed}
+        goals={goalList}
+        groups={groupNames}
+        timedIn={(range) => timedInRange(concreteBlocks(blockList, range.from, range.to), range)}
+        busy={busy}
+        error={error}
+        onSave={(fields, notes, edit) => void saveAllDay(fields, notes, edit)}
+        onDelete={(block) => {
+          setAllDaySeed(null)
+          void remove([block])
+        }}
+        onClose={() => setAllDaySeed(null)}
+      />
       <CheatSheet open={helpOpen} onClose={() => setHelpOpen(false)} />
       <UndoToast
         toast={toast}
