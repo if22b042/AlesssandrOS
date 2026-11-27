@@ -24,7 +24,7 @@ function Cover({ game }: { game: GameEntry }) {
 
 function GameCard({ game, busy, onPlay, onRemove }: { game: GameEntry; busy: boolean; onPlay: () => void; onRemove: () => void }) {
   return (
-    <li className="game">
+    <li className="game" data-ctx-label={`Game: ${game.name}`}>
       <Cover game={game} />
       <div className="game-body">
         <h3 className="game-name">{game.name}</h3>

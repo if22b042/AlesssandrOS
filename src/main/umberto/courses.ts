@@ -1,6 +1,6 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { kindOf, parseCourseId, uniRoot } from './paths'
+import { isFolderName, kindOf, parseCourseId, uniRoot } from './paths'
 import type { UmbertoState } from './store'
 import type { CourseInfo, CoursesResponse, SemesterInfo, UniFile } from './types'
 
@@ -27,7 +27,8 @@ export async function readManifest(dir: string): Promise<Map<string, ManifestEnt
 
 async function dirs(path: string): Promise<string[]> {
   try {
-    return (await readdir(path, { withFileTypes: true })).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name)
+    // A folder name the course id check would reject is skipped, so one odd folder cannot break the whole list.
+    return (await readdir(path, { withFileTypes: true })).filter((e) => e.isDirectory() && isFolderName(e.name)).map((e) => e.name)
   } catch {
     return []
   }

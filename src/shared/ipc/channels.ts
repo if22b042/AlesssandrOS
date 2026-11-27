@@ -102,6 +102,7 @@ export const CHANNELS = {
     hide: 'shell:hide',
     getSettings: 'shell:get-settings',
     setSettings: 'shell:set-settings',
+    edit: 'shell:edit',
   },
   secrets: {
     set: 'secrets:set',
@@ -273,6 +274,7 @@ export interface IpcContract {
   'ai:status': { request: undefined; response: AiStatus }
 
   'shell:hide': { request: undefined; response: void }
+  'shell:edit': { request: { action: 'cut' | 'copy' | 'paste' | 'selectAll' }; response: void }
   'shell:get-settings': { request: undefined; response: Settings }
   'shell:set-settings': { request: Partial<Omit<Settings, 'id' | 'type' | 'created' | 'updated' | 'device'>>; response: Settings }
 

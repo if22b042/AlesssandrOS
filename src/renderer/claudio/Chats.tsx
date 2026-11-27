@@ -19,7 +19,7 @@ function ChatRow({ session, org, now, onMove, onResume, resuming, problem }: Row
   const folder = org.chatFolder[session.id]
   const title = chatTitle(session, org)
   return (
-    <li className="cl-chat">
+    <li className="cl-chat" data-ctx-label={`Chat: ${title}`}>
       <div className="cl-chat-main">
         <p className="cl-chat-title">{title}</p>
         <p className="cl-chat-meta">

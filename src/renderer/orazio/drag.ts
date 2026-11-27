@@ -1,6 +1,6 @@
 /** Snap and drag math for creating, moving and resizing blocks. Pure: pixels and minutes in, ISO times out. */
 import { addDays, dateOf, instantAt, isoAt, minutesOf, formatIso } from './dates'
-import { GRID_END, GRID_START, MIN_BLOCK } from './layout'
+import { DEFAULT_GRID, MIN_BLOCK, type Grid } from './layout'
 
 export const SNAP = 15
 const DEFAULT_NEW_BLOCK = 60
@@ -9,11 +9,11 @@ export function snap(minutes: number, step: number = SNAP): number {
   return Math.round(minutes / step) * step
 }
 
-/** Pointer offset inside the grid (px from its top) -> snapped wall-clock minutes within 06:00-24:00. */
-export function minutesAtOffset(y: number, gridHeight: number): number {
-  if (gridHeight <= 0) return GRID_START
-  const raw = GRID_START + (y / gridHeight) * (GRID_END - GRID_START)
-  return Math.min(GRID_END, Math.max(GRID_START, snap(raw)))
+/** Pointer offset inside the grid (px from its top) -> snapped wall-clock minutes within the shown hours. */
+export function minutesAtOffset(y: number, gridHeight: number, grid: Grid = DEFAULT_GRID, step: number = SNAP): number {
+  if (gridHeight <= 0) return grid.start
+  const raw = grid.start + (y / gridHeight) * (grid.end - grid.start)
+  return Math.min(grid.end, Math.max(grid.start, snap(raw, step)))
 }
 
 export interface DaySpan {
@@ -44,21 +44,27 @@ export interface Times {
  * Moves a block by whole days and snapped minutes, keeping its real duration.
  * The start is held inside its (new) day so a drag cannot push a block across midnight by accident.
  */
-export function movedTimes(start: string, end: string, deltaMin: number, dayDelta: number): Times {
+export function movedTimes(start: string, end: string, deltaMin: number, dayDelta: number, step: number = SNAP): Times {
   const startMs = Date.parse(start)
   const durationMs = Date.parse(end) - startMs
   const date = addDays(dateOf(startMs), dayDelta)
-  const startMin = Math.min(1440 - MIN_BLOCK, Math.max(0, snap(minutesOf(startMs) + deltaMin)))
+  const startMin = Math.min(1440 - MIN_BLOCK, Math.max(0, snap(minutesOf(startMs) + deltaMin, step)))
   const newStart = instantAt(date, startMin)
   return { start: formatIso(newStart), end: formatIso(newStart + durationMs) }
 }
 
 /** Moves the end of a block to `endMin` on the day it ends (snapped, at least 15 minutes after the start). */
-export function resizedTimes(start: string, end: string, endMin: number): Times {
+export function resizedTimes(start: string, end: string, endMin: number, step: number = SNAP): Times {
   const startMs = Date.parse(start)
   const endDate = dateOf(Math.max(Date.parse(end) - 1000, startMs))
-  const wanted = instantAt(endDate, Math.min(1440, snap(endMin)))
+  const wanted = instantAt(endDate, Math.min(1440, snap(endMin, step)))
   return { start, end: formatIso(Math.max(wanted, startMs + MIN_BLOCK * 60_000)) }
+}
+
+/** Moves the start of a block to `startMin` on the day it starts (snapped, at least 15 minutes before the end). */
+export function resizedStart(start: string, end: string, startMin: number, step: number = SNAP): Times {
+  const wanted = instantAt(dateOf(start), Math.max(0, snap(startMin, step)))
+  return { start: formatIso(Math.min(wanted, Date.parse(end) - MIN_BLOCK * 60_000)), end }
 }
 
 /** The end of a block as wall-clock minutes on its last day (24:00 for an end at midnight). */

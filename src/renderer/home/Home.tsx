@@ -135,6 +135,7 @@ function DaySection({ state, error, reload, today, colours, nowMs }: DaySectionP
                 <li
                   key={seg.id}
                   className="dayline-segment"
+                  data-ctx-label={seg.title}
                   data-past={seg.endMin <= nowMin || undefined}
                   data-end={seg.left > 60 || undefined}
                   tabIndex={0}
@@ -235,7 +236,7 @@ function TasksSection({ nowMs, blocks }: { nowMs: number; blocks: Block[] }) {
           <ul className="tasks">
             {rows.map(({ file, status }) => {
               return (
-                <li key={file.frontmatter.id} className="task" data-frozen={status.state === 'frozen' || undefined}>
+                <li key={file.frontmatter.id} className="task" data-ctx-label={file.frontmatter.title} data-frozen={status.state === 'frozen' || undefined}>
                   <span className="task-title">{file.frontmatter.title}</span>
                   <span className="task-left num" data-due={status.state === 'due' || undefined}>
                     {status.state === 'frozen' ? frozenText(status.awayUntil) : status.state === 'due' ? 'Due' : describeCountdown(status.countdown)}

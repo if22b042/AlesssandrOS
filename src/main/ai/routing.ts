@@ -19,6 +19,8 @@ export const ROUTING: Record<AiTaskType, Provider> = {
   'chat-title': 'claude',
   'chat-summary': 'claude',
   'what-would-happen': 'claude',
+  'screen-summary': 'local',
+  'screen-ask': 'claude',
 }
 
 export const AI_TASKS = Object.keys(ROUTING) as AiTaskType[]

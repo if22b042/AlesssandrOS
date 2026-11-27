@@ -1,17 +1,25 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { concreteBlocks } from '../../shared/rituals'
 import { groupsOf, NO_GROUP } from '../../shared/tasks'
 import type { Block, EntityFile, Milestone, RecurringTask } from '../../shared/types'
 import { useEntities } from '../lib/useEntities'
 import { useNow } from '../lib/useNow'
 import { Button, EmptyState, ErrorState, Segmented, Skeleton } from '../ui'
+import { currentContextMenu, openContextMenu, separator } from '../ui/contextMenu'
 import { BlockEditor, type EditorSeed } from './BlockEditor'
+import { copyOf, duplicateTimes, onDate, atTime, planMany, setLength, shiftTimes, toggledDone, changeVerb, withGoal, withKind, withStatus, withTimes } from './blockActions'
+import { CheatSheet, GoToDate } from './Dialogs'
 import { applyPlan, baseFields, errorMessage, newId, replay, writeEntity, type Stored } from './data'
 import { dateOf, formatTime, minutesOf, weekDates } from './dates'
 import { snap, timesOfSpan, type DaySpan, type Times } from './drag'
-import { rangeLabels, weekdayName } from './format'
+import { formatDayMonth, rangeLabels, weekdayName } from './format'
 import { goalProgress } from './grids'
+import { blockMenu, moveMenu, type BlockOps } from './menus'
+import { DEFAULT_PREFS, gridOf, resolvePrefs, weekColumns, type CalendarPrefs } from './calendarPrefs'
+import { MiniMonth } from './MiniMonth'
 import { ConstraintsPanel, GoalsPanel } from './Panels'
+import { QuickAdd } from './QuickAddBox'
+import { shortcutFor } from './shortcuts'
 import { TasksPanel } from './TasksPanel'
 import { TaskDragChip } from './TaskDragChip'
 import { planDrop, resetOnDone, taskBlockFields, taskMinutes } from './tasks'
@@ -20,10 +28,12 @@ import { fieldsOf, planDelete, planEdit, type BlockFields, type EditPlan, type S
 import { formatOrazioHash, parseOrazioHash, shiftRoute, visibleRange, VIEWS, type OrazioRoute, type View } from './route'
 import { ScopeDialog } from './ScopeDialog'
 import { FeedbackForm, ImportCis, MilestoneForm } from './SideForms'
+import { UndoToast, type Toast } from './UndoToast'
 import { emptyStack, record, redo, undo, type UndoStack } from './undo'
+import { ViewOptions } from './ViewOptions'
 import { ghostBlocks, PlansPanel, usePlanPreviews } from '../plans'
 import { MonthView } from './MonthView'
-import { WeekGrid } from './WeekGrid'
+import { WeekGrid, type BlockChange, type CtxTarget } from './WeekGrid'
 import { YearView } from './YearView'
 import './orazio.css'
 
@@ -34,6 +44,11 @@ type Aside =
   | { kind: 'milestone'; existing: EntityFile<Milestone> | null }
   | { kind: 'feedback'; target: string; about: string }
   | { kind: 'import' }
+
+interface Clipboard {
+  fields: BlockFields
+  notes: string
+}
 
 const VIEW_OPTIONS: { value: View; label: string }[] = VIEWS.map((value) => ({ value, label: value[0]!.toUpperCase() + value.slice(1) }))
 const PANEL_OPTIONS: { value: PanelId; label: string }[] = [
@@ -51,6 +66,13 @@ function subscribeHash(callback: () => void): () => void {
 function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 }
+
+/** Block shortcuts act when nothing else that takes keys has focus: the page itself or a block. */
+function onBlockOrPage(target: EventTarget | null): boolean {
+  return target === document.body || (target instanceof HTMLElement && target.closest('[data-block-id]') !== null)
+}
+
+const nameOf = (blocks: readonly Block[]): string => (blocks.length === 1 ? `“${blocks[0]?.title ?? ''}”` : `${blocks.length} blocks`)
 
 function GridSkeleton() {
   return (
@@ -84,6 +106,18 @@ export function Orazio() {
   const [scopeAsk, setScopeAsk] = useState<{ action: string; resolve: (scope: Scope | null) => void } | null>(null)
   const [counter, setCounter] = useState(0)
   const [taskNote, setTaskNote] = useState<{ tone: 'ok' | 'warn' | 'refused'; text: string } | null>(null)
+  const [toast, setToast] = useState<Toast | null>(null)
+  const [selection, setSelection] = useState<string[]>([])
+  const [picked, setPicked] = useState<string | null>(null)
+  const [clipboard, setClipboard] = useState<Clipboard | null>(null)
+  const [prefs, setPrefs] = useState<CalendarPrefs>(DEFAULT_PREFS)
+  const [gotoOpen, setGotoOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [scrollKey, setScrollKey] = useState(0)
+  const [quickSeed, setQuickSeed] = useState<{ text: string; key: number } | null>(null)
+  const toastCount = useRef(0)
+  const hoverDay = useRef<string | null>(null)
+  const quickRef = useRef<HTMLInputElement>(null)
 
   const blockList = useMemo(() => blocks.items.map((f) => f.frontmatter), [blocks.items])
   const files = useMemo(() => new Map<string, Stored>(blocks.items.map((f) => [f.frontmatter.id, f as Stored])), [blocks.items])
@@ -93,17 +127,35 @@ export function Orazio() {
   const taskList = useMemo(() => tasks.items.map((f) => f.frontmatter), [tasks.items])
   const groupNames = useMemo(() => groupsOf(taskList).filter((g) => g !== NO_GROUP), [taskList])
   const colours = useMemo(() => new Map(goalList.map((g) => [g.id, g.colour])), [goalList])
+  const goalNames = useMemo(() => new Map(goalList.map((g) => [g.id, g.title])), [goalList])
+  const grid = useMemo(() => gridOf(prefs), [prefs])
 
   const range = useMemo(() => visibleRange(route), [route])
   const concrete = useMemo(() => concreteBlocks(blockList, range.from, range.to), [blockList, range])
+  const selectedBlocks = useMemo(() => concrete.filter((b) => selection.includes(b.id)), [concrete, selection])
   const thisWeek = useMemo(() => {
     const days = weekDates(today)
     return goalProgress(blockList, days[0] ?? today, days[6] ?? today)
   }, [blockList, today])
 
   const go = useCallback((next: OrazioRoute) => {
+    setSelection([])
     window.location.hash = formatOrazioHash(next)
   }, [])
+
+  const dismissToast = useCallback(() => setToast(null), [])
+
+  useEffect(() => {
+    window.aos.invoke('shell:get-settings').then(
+      (settings) => setPrefs(resolvePrefs(settings.calendar)),
+      () => undefined,
+    )
+  }, [])
+
+  function changePrefs(next: CalendarPrefs): void {
+    setPrefs(next)
+    window.aos.invoke('shell:set-settings', { calendar: next }).catch((e: unknown) => setError(errorMessage(e)))
+  }
 
   // ---- editing ----------------------------------------------------------------------------------
 
@@ -124,12 +176,19 @@ export function Orazio() {
     return files.get(block.id)?.body ?? (block.seriesId ? files.get(block.seriesId)?.body : undefined) ?? ''
   }
 
+  function say(text: string, undoable = true): void {
+    toastCount.current += 1
+    setToast({ id: toastCount.current, text, undo: undoable })
+  }
+
+  /** Applies a plan as one undo step; `label` is also the toast text. */
   async function run(label: string, plan: EditPlan, notes?: string): Promise<boolean> {
     setBusy(true)
     setError(null)
     try {
       const edit = await applyPlan(label, plan, files, notes)
       setStack((s) => record(s, edit))
+      if (edit.changes.length > 0) say(label)
       return true
     } catch (e) {
       setError(errorMessage(e))
@@ -139,20 +198,23 @@ export function Orazio() {
     }
   }
 
-  /** Saves a new block (target null) or an edit/move of a shown one; asks the scope for repeating blocks. */
-  async function save(target: Block | null, fields: BlockFields, notes: string | undefined, action: string): Promise<boolean> {
+  /**
+   * Saves a new block (target null) or an edit/move of a shown one. Repeating blocks ask the scope unless `opts.scope`
+   * is given (status changes and the done tick always mean "this occurrence").
+   */
+  async function save(target: Block | null, fields: BlockFields, notes: string | undefined, action: string, opts: { label?: string; scope?: Scope } = {}): Promise<boolean> {
     if (target === null) {
       const block: Block = { ...baseFields(), type: 'block', source: 'manual', ...fields }
-      return run('Create block', { put: [block], remove: [] }, notes)
+      return run(opts.label ?? `Created “${fields.title}”`, { put: [block], remove: [] }, notes)
     }
     const series = seriesOf(target)
-    let scope: Scope = 'this'
-    if (series) {
+    let scope: Scope = opts.scope ?? 'this'
+    if (series && opts.scope === undefined) {
       const chosen = await askScope(action)
       if (chosen === null) return false
       scope = chosen
     }
-    const ok = await run('Edit block', planEdit({ target, series, fields, scope, newId }), notes ?? notesOf(target))
+    const ok = await run(opts.label ?? `Changed “${target.title}”`, planEdit({ target, series, fields, scope, newId }), notes ?? notesOf(target))
     if (ok) await resetTaskOnDone(target, fields)
     return ok
   }
@@ -178,24 +240,59 @@ export function Orazio() {
       return plan.note
     }
     const block: Block = { ...baseFields(), type: 'block', source: 'manual', ...taskBlockFields(task, plan.start, plan.end) }
-    if (!(await run('Schedule task', { put: [block], remove: [] }))) return 'The block could not be saved.'
+    if (!(await run(`Scheduled “${task.title}”`, { put: [block], remove: [] }))) return 'The block could not be saved.'
     setTaskNote(plan.warning ? { tone: 'warn', text: plan.warning } : { tone: 'ok', text: `${task.title} is in the calendar on ${weekdayName(date)} at ${formatTime(startMin)}.` })
     return null
   }
 
-  async function move(block: Block, times: Times): Promise<void> {
-    await save(block, { ...fieldsOf(block), ...times }, undefined, 'Move')
+  /** Several blocks at once: occurrences change "this one only", all as one undo step. */
+  async function change(label: string, targets: Block[], build: (block: Block) => BlockFields, mode: 'ask' | 'this', action = 'Change'): Promise<void> {
+    const only = targets.length === 1 ? targets[0] : undefined
+    if (only) {
+      await save(only, build(only), undefined, action, { label, ...(mode === 'this' ? { scope: 'this' as const } : {}) })
+      return
+    }
+    if (targets.length === 0) return
+    const plan = planMany({ targets, seriesOf, newId, fields: build })
+    if (await run(label, plan)) await Promise.all(targets.map((t) => resetTaskOnDone(t, build(t))))
   }
 
-  async function remove(target: Block): Promise<void> {
-    const series = seriesOf(target)
-    let scope: Scope = 'this'
-    if (series) {
-      const chosen = await askScope('Delete')
-      if (chosen === null) return
-      scope = chosen
+  /** New manual blocks copied from `sources` (duplicate, copy to, Alt+drag, paste). */
+  async function createCopies(label: string, sources: readonly { fields: BlockFields; notes: string }[], timesFor: (fields: BlockFields) => Times): Promise<void> {
+    const put: Block[] = sources.map(({ fields }) => ({ ...baseFields(), type: 'block', source: 'manual', ...copyOf(fields, timesFor(fields)) }))
+    await run(label, { put, remove: [] }, sources.length === 1 ? sources[0]?.notes : undefined)
+  }
+
+  const copyBlocks = (label: string, sources: Block[], timesFor: (times: Times) => Times): Promise<void> =>
+    createCopies(label, sources.map((b) => ({ fields: fieldsOf(b), notes: notesOf(b) })), timesFor)
+
+  async function move(block: Block, times: Times): Promise<void> {
+    await save(block, { ...fieldsOf(block), ...times }, undefined, 'Move', { label: `${changeVerb(block, times)} “${block.title}”` })
+  }
+
+  async function moveMany(changes: BlockChange[]): Promise<void> {
+    const times = new Map(changes.map((c) => [c.block.id, c.times]))
+    await change(`Moved ${changes.length} blocks`, changes.map((c) => c.block), (b) => withTimes(fieldsOf(b), times.get(b.id) ?? { start: b.start, end: b.end }), 'this')
+  }
+
+  async function remove(targets: Block[]): Promise<void> {
+    const only = targets.length === 1 ? targets[0] : undefined
+    const label = `Deleted ${nameOf(targets)}`
+    if (only) {
+      const series = seriesOf(only)
+      let scope: Scope = 'this'
+      if (series) {
+        const chosen = await askScope('Delete')
+        if (chosen === null) return
+        scope = chosen
+      }
+      if (!(await run(label, planDelete({ target: only, series, scope })))) return
+    } else if (targets.length > 1) {
+      if (!(await run(label, planMany({ targets, seriesOf, newId, fields: () => null })))) return
     }
-    if (await run('Delete block', planDelete({ target, series, scope }))) setAside(null)
+    setSelection([])
+    setPicked(null)
+    setAside((a) => (a?.kind === 'block' && targets.some((t) => t.id === a.seed.target?.id) ? null : a))
   }
 
   async function step(direction: 'undo' | 'redo'): Promise<void> {
@@ -207,6 +304,44 @@ export function Orazio() {
     } catch (e) {
       setError(errorMessage(e))
     }
+  }
+
+  const ops: BlockOps = {
+    edit: (b) => openBlock(b),
+    duplicate: (bs) => void copyBlocks(`Duplicated ${nameOf(bs)}`, bs, duplicateTimes),
+    copy: (b) => copyToClipboard(b),
+    copyTo: (bs, when) => void copyBlocks(`Copied ${nameOf(bs)} to ${when === 'tomorrow' ? 'tomorrow' : 'next week'}`, bs, (b) => shiftTimes(b, 0, when === 'tomorrow' ? 1 : 7)),
+    shift: (bs, minutes, days) => void change(`Moved ${nameOf(bs)}`, bs, (b) => withTimes(fieldsOf(b), shiftTimes(b, minutes, days)), 'ask', 'Move'),
+    length: (bs, minutes) => void change(`Resized ${nameOf(bs)}`, bs, (b) => withTimes(fieldsOf(b), setLength(b, minutes)), 'ask'),
+    status: (bs, status) => void change(`Marked ${nameOf(bs)} ${status}`, bs, (b) => withStatus(fieldsOf(b), status), 'this'),
+    goal: (bs, goal) => void change(`Changed ${nameOf(bs)}`, bs, (b) => withGoal(fieldsOf(b), goal), 'ask'),
+    kind: (bs, kind) => void change(`Changed ${nameOf(bs)}`, bs, (b) => withKind(fieldsOf(b), kind), 'ask'),
+    feedback: (b) => feedbackOnBlock(b),
+    remove: (bs) => void remove(bs),
+  }
+
+  function copyToClipboard(block: Block): void {
+    setClipboard({ fields: fieldsOf(block), notes: notesOf(block) })
+    say(`Copied “${block.title}”. Ctrl+V pastes it.`, false)
+  }
+
+  function pasteAt(date: string, startMin?: number): void {
+    if (!clipboard) return
+    const times = (f: BlockFields): Times => (startMin === undefined ? onDate(f, date) : atTime(f, date, startMin))
+    void createCopies(`Pasted “${clipboard.fields.title}”`, [clipboard], times)
+  }
+
+  function toggleDone(block: Block): void {
+    const next = toggledDone(block.status)
+    void change(`Marked “${block.title}” ${next}`, [block], (b) => withStatus(fieldsOf(b), toggledDone(b.status)), 'this')
+  }
+
+  function toggleSelect(block: Block): void {
+    setSelection((list) => {
+      if (list.includes(block.id)) return list.filter((id) => id !== block.id)
+      const before = list.length === 0 && picked !== null && picked !== block.id && concrete.some((b) => b.id === picked) ? [picked] : list
+      return [...before, block.id]
+    })
   }
 
   // ---- dragging a task onto the grid (FR-ORA-19) --------------------------------------------------
@@ -233,42 +368,184 @@ export function Orazio() {
     setAside({ kind: 'block', key: block.id, seed: { target: block, fields, notes: notesOf(block) } })
   }
 
-  function openNew(span: DaySpan): void {
+  function openNew(span: DaySpan, title = ''): void {
     const times = timesOfSpan(span)
-    const fields: BlockFields = { title: '', kind: 'other', outdoor: false, status: 'planned', ...times }
+    const fields: BlockFields = { title, kind: 'other', outdoor: false, status: 'planned', ...times }
     setError(null)
     setCounter((n) => n + 1)
     setAside({ kind: 'block', key: `new-${counter}`, seed: { target: null, fields, notes: '' } })
   }
 
+  /** Next full hour, kept inside the shown hours. */
+  function nextHour(): number {
+    return Math.min(grid.end - 60, Math.max(grid.start, Math.ceil(snap(minutesOf(now)) / 60) * 60))
+  }
+
+  function newBlockOn(date: string, title = ''): void {
+    const startMin = nextHour()
+    openNew({ date, startMin, endMin: startMin + 60 }, title)
+  }
+
   function newBlock(): void {
-    const date = route.view === 'day' || route.view === 'week' ? (range.from <= today && today <= range.to ? today : route.date) : today
-    const startMin = Math.min(22 * 60, Math.max(6 * 60, Math.ceil(snap(minutesOf(now)) / 60) * 60))
-    openNew({ date, startMin, endMin: startMin + 60 })
+    newBlockOn(route.view === 'day' || route.view === 'week' ? (range.from <= today && today <= range.to ? today : route.date) : today)
   }
 
   function feedbackOnBlock(block: Block): void {
     setAside({ kind: 'feedback', target: block.seriesId ?? block.id, about: `"${block.title}"` })
   }
 
+  /** Brings a date into view when it lies outside what is shown. */
+  function reveal(date: string): void {
+    if (date < range.from || date > range.to || route.view === 'year') go({ view: route.view === 'day' ? 'day' : 'week', date })
+  }
+
+  function jumpTo(date: string): void {
+    setGotoOpen(false)
+    go({ view: route.view, date })
+  }
+
+  function pickDay(date: string): void {
+    go({ view: route.view === 'week' || route.view === 'day' ? route.view : 'day', date })
+  }
+
+  // ---- context menus ----------------------------------------------------------------------------
+
+  function onContext(e: MouseEvent, target: CtxTarget): void {
+    if (target.kind === 'block') {
+      openContextMenu(e, blockMenu(target.block, selectedBlocks, goalList, ops))
+    } else if (target.kind === 'slot') {
+      const { date, startMin } = target
+      openContextMenu(e, {
+        title: `${weekdayName(date)} ${formatDayMonth(date)}, ${formatTime(startMin)}`,
+        subject: `An empty calendar slot on ${weekdayName(date)} ${date} at ${formatTime(startMin)}`,
+        items: [
+          { id: 'new', label: 'New block here', shortcut: 'N', onSelect: () => openNew({ date, startMin, endMin: Math.min(1440, startMin + 60) }) },
+          ...(clipboard ? [{ id: 'paste', label: 'Paste here', shortcut: 'Ctrl+V', onSelect: () => pasteAt(date, startMin) }] : []),
+          { id: 'quick', label: 'Quick add at this time…', onSelect: () => setQuickSeed({ text: ` ${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)} ${formatTime(startMin)}`, key: Date.now() }) },
+          separator,
+          { id: 'day', label: 'Go to this day', onSelect: () => go({ view: 'day', date }) },
+          { id: 'keys', label: 'Keyboard shortcuts', shortcut: '?', onSelect: () => setHelpOpen(true) },
+        ],
+      })
+    } else if (target.kind === 'day') {
+      const { date } = target
+      openContextMenu(e, {
+        title: `${weekdayName(date)} ${formatDayMonth(date)}`,
+        subject: `The calendar day ${weekdayName(date)} ${date}`,
+        items: [
+          { id: 'open', label: 'Open day', onSelect: () => go({ view: 'day', date }) },
+          { id: 'new', label: 'New block on this day', onSelect: () => newBlockOn(date) },
+        ],
+      })
+    } else {
+      const { milestone } = target
+      openContextMenu(e, {
+        title: milestone.title,
+        subject: `Milestone "${milestone.title}" on ${milestone.date}`,
+        items: [{ id: 'edit', label: 'Edit', onSelect: () => openMilestone(milestone) }],
+      })
+    }
+  }
+
+  function openMilestone(m: Milestone): void {
+    const file = milestones.items.find((f) => f.frontmatter.id === m.id)
+    if (file) setAside({ kind: 'milestone', existing: file })
+  }
+
   // ---- keyboard ---------------------------------------------------------------------------------
 
   useEffect(() => {
+    function currentTargets(): Block[] {
+      if (selectedBlocks.length > 0) return selectedBlocks
+      const id = picked ?? (aside?.kind === 'block' ? (aside.seed.target?.id ?? null) : null)
+      const one = id === null ? undefined : concrete.find((b) => b.id === id)
+      return one ? [one] : []
+    }
+
     function onKey(e: KeyboardEvent): void {
-      if (scopeAsk) return
-      if (e.key === 'Escape' && aside) {
-        setAside(null)
+      if (scopeAsk || gotoOpen || helpOpen) return
+      if (document.querySelector('dialog[open]') || currentContextMenu() !== null) return
+      const typing = isTyping(e.target)
+      if (typing) {
+        if (e.key === 'Escape' && aside) setAside(null)
         return
       }
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || isTyping(e.target)) return
-      const key = e.key.toLowerCase()
-      if (key === 'z' && !e.shiftKey) {
-        e.preventDefault()
-        void step('undo')
-      } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
-        e.preventDefault()
-        void step('redo')
+      const action = shortcutFor(e, e.target instanceof HTMLElement && e.target.closest('[data-block-id]') !== null)
+      if (action === null) return
+      const scoped = onBlockOrPage(e.target)
+      const targets = scoped ? currentTargets() : []
+      const hasText = (window.getSelection()?.toString() ?? '') !== ''
+      switch (action) {
+        case 'undo':
+        case 'redo':
+          e.preventDefault()
+          void step(action)
+          return
+        case 'today':
+          go({ view: route.view, date: today })
+          setScrollKey((n) => n + 1)
+          break
+        case 'previous':
+          go(shiftRoute(route, -1))
+          break
+        case 'next':
+          go(shiftRoute(route, 1))
+          break
+        case 'day':
+        case 'week':
+        case 'month':
+        case 'year':
+          go({ view: action, date: route.date })
+          break
+        case 'new':
+          newBlock()
+          break
+        case 'quick':
+          quickRef.current?.focus()
+          break
+        case 'goto':
+          setGotoOpen(true)
+          break
+        case 'help':
+          setHelpOpen(true)
+          break
+        case 'edit':
+          if (!scoped || !targets[0] || (e.key === 'Enter' && e.target !== document.body)) return
+          openBlock(targets[0])
+          break
+        case 'delete':
+          if (targets.length === 0) return
+          void remove(targets)
+          break
+        case 'duplicate':
+          if (targets.length === 0) return
+          ops.duplicate(targets)
+          break
+        case 'toggle-done':
+          if (!targets[0]) return
+          toggleDone(targets[0])
+          break
+        case 'copy': {
+          const first = targets[0]
+          if (!first || hasText) return
+          copyToClipboard(first)
+          break
+        }
+        case 'paste': {
+          if (!scoped || !clipboard) return
+          const first = targets[0]
+          pasteAt(hoverDay.current ?? (first ? dateOf(first.start) : today))
+          break
+        }
+        case 'escape':
+          if (selection.length > 0 || picked !== null) {
+            setSelection([])
+            setPicked(null)
+          } else if (aside) setAside(null)
+          else if (toast) setToast(null)
+          return
       }
+      e.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -277,7 +554,7 @@ export function Orazio() {
   // ---- render -----------------------------------------------------------------------------------
 
   const labels = rangeLabels(route)
-  const dates = route.view === 'day' ? [route.date] : weekDates(route.date)
+  const dates = route.view === 'day' ? [route.date] : weekColumns(route.date, prefs.showWeekends)
   const selectedId = aside?.kind === 'block' ? (aside.seed.target?.id ?? null) : null
   const editing = aside !== null && aside.kind !== 'import'
 
@@ -294,20 +571,32 @@ export function Orazio() {
             nowMs={now}
             blocks={concrete}
             colours={colours}
+            goalNames={goalNames}
             constraints={constraintList}
             milestones={milestoneList}
+            grid={grid}
+            density={prefs.hourHeight}
             planGhosts={planGhosts}
             taskGhost={taskGhost}
             selectedId={selectedId}
+            selection={new Set(selection)}
             draft={draft}
+            scrollKey={scrollKey}
+            notesOf={notesOf}
             onCreate={openNew}
             onOpen={openBlock}
             onChange={(block, times) => void move(block, times)}
-            onOpenDay={(date) => go({ view: 'day', date })}
-            onOpenMilestone={(m) => {
-              const file = milestones.items.find((f) => f.frontmatter.id === m.id)
-              if (file) setAside({ kind: 'milestone', existing: file })
+            onChangeMany={(changes) => void moveMany(changes)}
+            onCopy={(block, times) => void copyBlocks(`Copied “${block.title}”`, [block], () => times)}
+            onToggleDone={toggleDone}
+            onToggleSelect={toggleSelect}
+            onPick={(block) => setPicked(block?.id ?? null)}
+            onHoverDay={(date) => {
+              hoverDay.current = date
             }}
+            onContext={onContext}
+            onOpenDay={(date) => go({ view: 'day', date })}
+            onOpenMilestone={openMilestone}
           />
         ) : null}
         {route.view === 'month' ? (
@@ -319,6 +608,7 @@ export function Orazio() {
             milestones={milestoneList}
             onOpenDay={(date) => go({ view: 'day', date })}
             onOpenWeek={(date) => go({ view: 'week', date })}
+            onContext={onContext}
           />
         ) : null}
         {route.view === 'year' ? yearView() : null}
@@ -360,6 +650,7 @@ export function Orazio() {
           key={aside.key}
           seed={aside.seed}
           goals={goalList}
+          blocks={blockList}
           groups={groupNames}
           busy={busy}
           error={error}
@@ -370,7 +661,7 @@ export function Orazio() {
               if (ok) setAside(null)
             })
           }}
-          {...(target ? { onDelete: () => void remove(target), onFeedback: () => feedbackOnBlock(target) } : {})}
+          {...(target ? { onDelete: () => void remove([target]), onFeedback: () => feedbackOnBlock(target) } : {})}
         />
       )
     }
@@ -381,6 +672,7 @@ export function Orazio() {
     if (aside?.kind === 'import') return <ImportCis onClose={() => setAside(null)} />
     return (
       <div className="side-tabs">
+        <MiniMonth date={route.date} today={today} range={route.view === 'year' ? null : range} blocks={blockList} onPick={pickDay} />
         <Segmented label="Panel" options={PANEL_OPTIONS} value={panel} onChange={setPanel} />
         {panel === 'goals' ? <GoalsPanel goals={goals} progress={thisWeek} today={today} /> : null}
         {panel === 'tasks' ? (
@@ -420,7 +712,7 @@ export function Orazio() {
           <Button variant="secondary" onClick={() => setAside({ kind: 'milestone', existing: null })}>
             New milestone
           </Button>
-          <Button variant={editing ? 'secondary' : 'primary'} onClick={newBlock}>
+          <Button variant={editing ? 'secondary' : 'primary'} onClick={newBlock} title="N">
             New block
           </Button>
         </div>
@@ -428,21 +720,31 @@ export function Orazio() {
 
       <div className="orazio-bar">
         <div className="orazio-nav" role="group" aria-label="Move through time">
-          <Button variant="secondary" onClick={() => go(shiftRoute(route, -1))}>
+          <Button variant="secondary" onClick={() => go(shiftRoute(route, -1))} title="J or Left arrow">
             Previous
           </Button>
-          <Button variant="secondary" onClick={() => go({ view: route.view, date: today })}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              go({ view: route.view, date: today })
+              setScrollKey((n) => n + 1)
+            }}
+            title="T"
+          >
             Today
           </Button>
-          <Button variant="secondary" onClick={() => go(shiftRoute(route, 1))}>
+          <Button variant="secondary" onClick={() => go(shiftRoute(route, 1))} title="K or Right arrow">
             Next
+          </Button>
+          <Button variant="quiet" onClick={() => setGotoOpen(true)} title="G">
+            Go to date
           </Button>
         </div>
         <div className="orazio-range">
           <h2 className="orazio-title num">{labels.title}</h2>
           <p className="screen-sub">{labels.sub}</p>
         </div>
-        <Segmented label="View" options={VIEW_OPTIONS} value={route.view} onChange={(view) => go({ view, date: route.date })} />
+        <Segmented label="View (D, W, M, Y)" options={VIEW_OPTIONS} value={route.view} onChange={(view) => go({ view, date: route.date })} />
         <div className="orazio-undo" role="group" aria-label="History">
           <Button variant="quiet" disabled={stack.past.length === 0} onClick={() => void step('undo')} title="Ctrl+Z">
             Undo
@@ -450,8 +752,45 @@ export function Orazio() {
           <Button variant="quiet" disabled={stack.future.length === 0} onClick={() => void step('redo')} title="Ctrl+Y">
             Redo
           </Button>
+          <Button variant="quiet" onClick={() => setHelpOpen(true)} title="?" aria-label="Keyboard shortcuts">
+            Shortcuts
+          </Button>
         </div>
       </div>
+
+      <div className="orazio-bar">
+        <QuickAdd
+          inputRef={quickRef}
+          seed={quickSeed}
+          now={now}
+          onCreate={(fields) => {
+            void save(null, fields, undefined, 'Create').then((ok) => {
+              if (ok) reveal(dateOf(fields.start))
+            })
+          }}
+          onTitle={(title) => newBlockOn(route.view === 'day' ? route.date : today, title)}
+          onLeave={() => quickRef.current?.blur()}
+        />
+        <ViewOptions prefs={prefs} onChange={changePrefs} />
+      </div>
+
+      {selectedBlocks.length > 0 ? (
+        <div className="oz-selbar" role="region" aria-label="Selection">
+          <span className="oz-selbar-count num">{`${selectedBlocks.length} selected`}</span>
+          <Button variant="quiet" aria-haspopup="menu" onClick={(e) => openContextMenu(e, moveMenu(selectedBlocks, ops))}>
+            Change time ▾
+          </Button>
+          <Button variant="quiet" onClick={() => ops.status(selectedBlocks, 'done')}>
+            Mark done
+          </Button>
+          <Button variant="quiet" onClick={() => ops.remove(selectedBlocks)}>
+            Delete
+          </Button>
+          <Button variant="quiet" onClick={() => setSelection([])}>
+            Clear
+          </Button>
+        </div>
+      ) : null}
 
       {error && aside?.kind !== 'block' ? (
         <p className="field-error" role="alert">
@@ -475,6 +814,16 @@ export function Orazio() {
       </div>
       <TaskDragChip drag={taskDrag.active} chipRef={taskDrag.chip} />
       <ScopeDialog action={scopeAsk?.action ?? null} onChoose={chooseScope} />
+      <GoToDate open={gotoOpen} now={now} date={route.date} onGo={jumpTo} onClose={() => setGotoOpen(false)} />
+      <CheatSheet open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <UndoToast
+        toast={toast}
+        onUndo={() => {
+          setToast(null)
+          void step('undo')
+        }}
+        onDismiss={dismissToast}
+      />
     </section>
   )
 }

@@ -74,14 +74,25 @@ export function semesterOf(date: Date): string {
   return `SS${year}`
 }
 
-/** ASCII-safe folder name. */
+/** Moodle multi-language text `{mlang de}A{mlang}{mlang en}B{mlang}`: the English part, else the first one. */
+export function pickLanguage(text: string): string {
+  const block = /\{mlang\s+([\w-]+)\}(.*?)\{mlang\}/gis
+  const langs = [...text.matchAll(block)].map((m) => (m[1] ?? '').toLowerCase())
+  if (langs.length === 0) return text
+  const keep = langs.find((l) => l.startsWith('en')) ?? langs[0]
+  return text.replace(block, (_, lang: string, inner: string) => (lang.toLowerCase() === keep ? inner : '')).trim()
+}
+
+/** ASCII-safe folder name, at most 80 characters (Umberto's course id limit). */
 export function safeFolderName(name: string, fallback: string): string {
-  const s = name
+  const s = pickLanguage(name)
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^A-Za-z0-9._-]+/g, '-')
     .replace(/-+/g, '-')
     .replace(/^[-.]+|[-.]+$/g, '')
+    .slice(0, 80)
+    .replace(/[-.]+$/, '')
   return s === '' ? fallback : s
 }
 
@@ -150,14 +161,14 @@ export async function syncMoodle(options: MoodleSyncOptions): Promise<MoodleSync
   const usedFolders = new Map<string, number>()
   const courseLabel = new Map<number, string>()
   for (const course of courses) {
-    courseLabel.set(course.id, course.shortname)
+    courseLabel.set(course.id, pickLanguage(course.shortname))
     try {
       const start = course.startdate ? new Date(course.startdate * 1000) : now()
       const semester = semesterOf(start)
       let folder = safeFolderName(course.shortname, `course-${course.id}`)
       const key = `${semester}/${folder}`
       const owner = usedFolders.get(key)
-      if (owner !== undefined && owner !== course.id) folder = `${folder}-${course.id}`
+      if (owner !== undefined && owner !== course.id) folder = `${folder.slice(0, 79 - String(course.id).length)}-${course.id}`
       usedFolders.set(`${semester}/${folder}`, course.id)
       await syncCourseFiles(course, join(dataRoot, 'uni', semester, folder))
     } catch (e) {

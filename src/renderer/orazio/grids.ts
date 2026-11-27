@@ -132,3 +132,31 @@ export function goalProgress(blocks: Block[], from: string, to: string): Map<str
   }
   return result
 }
+
+export interface MiniDay {
+  date: string
+  inMonth: boolean
+  today: boolean
+  /** Inside the range the calendar shows now. */
+  inRange: boolean
+  hasBlocks: boolean
+}
+
+/** Cells of the side panel's mini month: Monday-first weeks with today, the shown range and block dots. */
+export function miniMonth(
+  year: number,
+  month: number,
+  today: string,
+  range: { from: string; to: string } | null,
+  blockDays: ReadonlySet<string>,
+): MiniDay[][] {
+  return monthGrid(year, month).map((week) =>
+    week.days.map((d) => ({
+      date: d.date,
+      inMonth: d.inMonth,
+      today: d.date === today,
+      inRange: range !== null && d.date >= range.from && d.date <= range.to,
+      hasBlocks: blockDays.has(d.date),
+    })),
+  )
+}

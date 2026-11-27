@@ -28,7 +28,7 @@ function Card({ view, nowMs, reload }: { view: ProjectView; nowMs: number; reloa
   }
 
   return (
-    <li className="fab-card">
+    <li className="fab-card" data-ctx-label={`Project: ${project.name}`}>
       <button type="button" className="fab-card-main" onClick={() => go(projectHash(project.id))}>
         <span className="fab-card-name">{project.name}</span>
         <span className="fab-card-state" data-up={up || undefined}>

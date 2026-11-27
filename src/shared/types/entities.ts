@@ -253,6 +253,15 @@ export const settingsSchema = z.object({
     .optional(),
   /** Vienna by default (Matteo, FR-MAT-01). */
   weather: z.object({ lat: z.number(), lon: z.number(), place: z.string() }).optional(),
+  /** Orazio view options (spec change 2026-11): defaults in code (resolvePrefs), so old files stay valid. */
+  calendar: z
+    .object({
+      startHour: z.number().int().min(0).max(12),
+      endHour: z.number().int().min(14).max(24),
+      showWeekends: z.boolean(),
+      hourHeight: z.enum(['compact', 'normal', 'roomy']),
+    })
+    .optional(),
   /** Tito nudges (FR-TIT-06..08); defaults in code (resolveNudges). */
   nudges: z
     .object({

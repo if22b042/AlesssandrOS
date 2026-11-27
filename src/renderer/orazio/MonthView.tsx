@@ -1,9 +1,10 @@
-import { useMemo, type CSSProperties } from 'react'
+import { useMemo, type CSSProperties, type MouseEvent } from 'react'
 import type { Block, Milestone } from '../../shared/types'
 import { goalVar } from '../lib/dayLine'
 import { dateOf, formatTime, minutesOf } from './dates'
 import { dayNumber, formatDayMonth, weekdayLabel, weekdayName } from './format'
 import { monthGrid } from './grids'
+import type { CtxTarget } from './WeekGrid'
 
 export interface MonthViewProps {
   /** Any date inside the month. */
@@ -15,12 +16,14 @@ export interface MonthViewProps {
   milestones: Milestone[]
   onOpenDay: (date: string) => void
   onOpenWeek: (date: string) => void
+  /** Right-click on a day or on one of its blocks. */
+  onContext?: (e: MouseEvent, target: CtxTarget) => void
 }
 
 const SHOWN = 3
 const HEADERS = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']
 
-export function MonthView({ date, today, blocks, colours, milestones, onOpenDay, onOpenWeek }: MonthViewProps) {
+export function MonthView({ date, today, blocks, colours, milestones, onOpenDay, onOpenWeek, onContext }: MonthViewProps) {
   const weeks = useMemo(() => monthGrid(Number(date.slice(0, 4)), Number(date.slice(5, 7))), [date])
 
   const byDay = useMemo(() => {
@@ -66,6 +69,7 @@ export function MonthView({ date, today, blocks, colours, milestones, onOpenDay,
                     type="button"
                     className="mo-button"
                     onClick={() => onOpenDay(day.date)}
+                    onContextMenu={(e) => onContext?.(e, { kind: 'day', date: day.date })}
                     aria-label={`${weekdayName(day.date)} ${formatDayMonth(day.date)}, ${items.length} blocks`}
                   >
                     <span className="mo-num num">{dayNumber(day.date)}</span>
@@ -79,6 +83,7 @@ export function MonthView({ date, today, blocks, colours, milestones, onOpenDay,
                         key={b.id}
                         className="mo-item"
                         data-status={b.status}
+                        onContextMenu={(e) => onContext?.(e, { kind: 'block', block: b })}
                         style={{ '--block-colour': goalVar(b.goal ? colours.get(b.goal) : undefined) } as CSSProperties}
                       >
                         <span className="num mo-time">{formatTime(minutesOf(b.start))}</span> {b.title}

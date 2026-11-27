@@ -1,11 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { concreteBlocks } from '../../shared/rituals'
 import { firstWeeklyDate } from '../../shared/time'
 import type { Block, Goal, RecurrenceRule } from '../../shared/types'
 import { Button, Field } from '../ui'
-import { addDays, dateOf, daysBetween, formatTime, isoAt, minutesOf, parseTime } from './dates'
+import { addDays, dateOf, daysBetween, formatTime, instantAt, isoAt, minutesOf, parseTime } from './dates'
 import { endMinutes, type DaySpan } from './drag'
 import { CheckField, SelectField, TextAreaField } from './forms'
 import { KIND_LABELS, STATUS_OPTIONS, weekdayShortName } from './format'
+import { overlapping } from './layout'
 import type { BlockFields } from './recurrence'
 
 export interface EditorSeed {
@@ -18,6 +20,8 @@ export interface EditorSeed {
 export interface BlockEditorProps {
   seed: EditorSeed
   goals: Goal[]
+  /** Every block (series included), to point out overlaps with the time being edited. */
+  blocks: Block[]
   /** Existing task groups, offered in "I am away from" (FR-ORA-21). */
   groups: string[]
   busy: boolean
@@ -46,7 +50,7 @@ function repeatOf(rule: RecurrenceRule | undefined): Repeat {
   return rule.freq
 }
 
-export function BlockEditor({ seed, goals, groups, busy, error, onSave, onCancel, onDelete, onFeedback, onDraft }: BlockEditorProps) {
+export function BlockEditor({ seed, goals, blocks, groups, busy, error, onSave, onCancel, onDelete, onFeedback, onDraft }: BlockEditorProps) {
   const { fields, target } = seed
   const startDate = dateOf(fields.start)
   const [title, setTitle] = useState(fields.title)
@@ -69,6 +73,11 @@ export function BlockEditor({ seed, goals, groups, busy, error, onSave, onCancel
 
   const startMin = parseTime(start)
   const endMin = parseTime(end)
+
+  const overlaps = useMemo(() => {
+    if (date === '' || Number.isNaN(startMin) || Number.isNaN(endMin) || endMin <= startMin) return []
+    return overlapping(concreteBlocks(blocks, date, date), instantAt(date, startMin), instantAt(date, endMin), target?.id)
+  }, [blocks, date, startMin, endMin, target?.id])
 
   useEffect(() => {
     if (!onDraft) return
@@ -151,6 +160,11 @@ export function BlockEditor({ seed, goals, groups, busy, error, onSave, onCancel
         <Field label="Start" type="time" step={900} value={start} onChange={(e) => setStart(e.target.value)} required />
         <Field label="End" type="time" step={900} value={end} onChange={(e) => setEnd(e.target.value)} required />
       </div>
+      {overlaps[0] ? (
+        <p className="editor-note" role="status">
+          {`Overlaps “${overlaps[0].title}” ${formatTime(minutesOf(overlaps[0].start))}–${formatTime(minutesOf(overlaps[0].end))}${overlaps.length > 1 ? ` and ${overlaps.length - 1} more` : ''}`}
+        </p>
+      ) : null}
       <SelectField
         label="Repeat"
         value={repeat}

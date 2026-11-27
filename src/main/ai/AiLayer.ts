@@ -22,13 +22,23 @@ export type AiTaskType =
   | 'chat-title'
   | 'chat-summary'
   | 'what-would-happen'
+  | 'screen-summary'
+  | 'screen-ask'
 
 /**
  * Where a piece of input came from. Privacy is derived from this by the gate, never declared by the caller:
  * a part whose source is in PRIVATE_ENTITY_TYPES, or any source not explicitly listed as public, is private
  * (default-deny, BR-02).
  */
-export type AiInputSource = EntityType | PrivateEntityType | 'public-web' | 'course-material' | 'code' | 'instruction'
+export type AiInputSource =
+  | EntityType
+  | PrivateEntityType
+  | 'public-web'
+  | 'course-material'
+  | 'code'
+  | 'instruction'
+  /** Visible text of a screen ("Ask Claudio about this"). Private by default-deny: deliberately NOT on the gate's allow-list. */
+  | 'screen'
 
 export interface AiInputPart {
   source: AiInputSource

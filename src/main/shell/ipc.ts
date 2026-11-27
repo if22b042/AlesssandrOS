@@ -4,6 +4,18 @@ import type { DataStore } from '../data/DataStore'
 import { handle } from '../ipc'
 import { loadSettings, updateSettings } from './settings'
 
+const EDIT_ACTIONS = ['cut', 'copy', 'paste', 'selectAll'] as const
+type EditAction = (typeof EDIT_ACTIONS)[number]
+
+export function isEditAction(value: string): value is EditAction {
+  return (EDIT_ACTIONS as readonly string[]).includes(value)
+}
+
+/** Runs a clipboard/selection command on the window that asked (the generic right-click menu, renderer side). */
+export function editCommand(contents: Pick<Electron.WebContents, EditAction>, action: EditAction): void {
+  contents[action]()
+}
+
 /** Runtime link between the IPC handlers and the running window/hotkeys/autostart. */
 export interface ShellControl {
   hide(): void
@@ -38,6 +50,11 @@ export function registerShell(storeOrDeps?: DataStore | { store: DataStore }, co
     const settings = await updateSettings(storeOf(explicit), patch)
     const applied = await (control ?? state.control)?.applySettings(settings)
     return applied ?? settings
+  })
+  handle(CHANNELS.shell.edit, (payload, event) => {
+    const action = (payload as { action?: unknown } | null)?.action
+    if (typeof action !== 'string' || !isEditAction(action)) throw new Error('shell:edit: unknown action')
+    editCommand(event.sender, action)
   })
   handle(CHANNELS.shell.hide, async () => {
     ;(control ?? state.control)?.hide()

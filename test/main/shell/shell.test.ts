@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ipcMain } from 'electron'
 import type { DataStore } from '../../../src/main/data/DataStore'
 import { registerShell, startShell } from '../../../src/main/shell'
+import { editCommand, isEditAction } from '../../../src/main/shell/ipc'
 import { applyAutostart } from '../../../src/main/shell/autostart'
 import { trayMenuTemplate } from '../../../src/main/shell/tray'
 import { registerHotkey } from '../../../src/main/shell/hotkeys'
@@ -195,10 +196,34 @@ describe('shell settings', () => {
     const store = memoryStore()
     registerShell(store)
     const calls = vi.mocked(ipcMain.handle).mock.calls
-    expect(calls.map((c) => c[0])).toEqual(['shell:get-settings', 'shell:set-settings', 'shell:hide'])
+    expect(calls.map((c) => c[0])).toEqual(['shell:get-settings', 'shell:set-settings', 'shell:edit', 'shell:hide'])
     const get = calls[0]?.[1]
     const settings = await get?.({} as never, undefined)
     expect(settings).toMatchObject({ escapeHotkey: 'Super+Escape' })
+  })
+})
+
+describe('shell:edit', () => {
+  it('only knows the four edit actions', () => {
+    for (const a of ['cut', 'copy', 'paste', 'selectAll']) expect(isEditAction(a)).toBe(true)
+    for (const a of ['undo', 'delete', 'toString', '', 'executeJavaScript']) expect(isEditAction(a)).toBe(false)
+  })
+
+  it('refuses an unknown action and runs a known one on the sender', () => {
+    registerShell(memoryStore())
+    const edit = vi.mocked(ipcMain.handle).mock.calls.find((c) => c[0] === 'shell:edit')?.[1]
+    const paste = vi.fn()
+    expect(() => edit?.({ sender: { paste } } as never, { action: 'openDevTools' })).toThrow(/unknown action/)
+    expect(paste).not.toHaveBeenCalled()
+    edit?.({ sender: { paste } } as never, { action: 'paste' })
+    expect(paste).toHaveBeenCalledTimes(1)
+  })
+
+  it('editCommand calls the matching webContents method', () => {
+    const c = { cut: vi.fn(), copy: vi.fn(), paste: vi.fn(), selectAll: vi.fn() }
+    editCommand(c, 'selectAll')
+    expect(c.selectAll).toHaveBeenCalledTimes(1)
+    expect(c.cut).not.toHaveBeenCalled()
   })
 })
 

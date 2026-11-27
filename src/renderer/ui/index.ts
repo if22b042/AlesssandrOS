@@ -1,5 +1,19 @@
 import './ui.css'
 
+export { ContextMenuHost } from './ContextMenuHost'
+export {
+  closeContextMenu,
+  currentContextMenu,
+  openContextMenu,
+  separator,
+  subscribeContextMenu,
+  type MenuAction,
+  type MenuEntry,
+  type MenuRequest,
+  type MenuSeparator,
+  type MenuSubmenu,
+  type OpenMenu,
+} from './contextMenu'
 export { Button, type ButtonProps } from './Button'
 export { Field, type FieldProps } from './Field'
 export { Meter, type MeterProps } from './Meter'

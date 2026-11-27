@@ -7,6 +7,13 @@ export const GRID_START = 6 * 60
 export const GRID_END = 24 * 60
 export const MIN_BLOCK = 15
 
+/** The hours a grid shows, in wall-clock minutes. Defaults to 06:00-24:00; preferences can change it. */
+export interface Grid {
+  start: number
+  end: number
+}
+export const DEFAULT_GRID: Grid = { start: GRID_START, end: GRID_END }
+
 export interface Span {
   id: string
   /** Wall-clock minutes since local midnight, clamped to the day. */
@@ -40,15 +47,48 @@ export function spanOnDay(block: Pick<Block, 'id' | 'start' | 'end'>, date: stri
   return { id: block.id, startMin, endMin: Math.min(1440, Math.max(endMin, startMin + MIN_BLOCK)) }
 }
 
-function gridBox(startMin: number, endMin: number): { top: number; height: number } {
-  const range = GRID_END - GRID_START
-  const start = Math.min(Math.max(startMin, GRID_START), GRID_END)
-  const end = Math.min(Math.max(endMin, GRID_START), GRID_END)
-  return { top: ((start - GRID_START) / range) * 100, height: ((end - start) / range) * 100 }
+/** Top and height (percent of the grid) of a span, clamped to the shown hours. */
+export function gridBox(startMin: number, endMin: number, grid: Grid = DEFAULT_GRID): { top: number; height: number } {
+  const range = grid.end - grid.start
+  const start = Math.min(Math.max(startMin, grid.start), grid.end)
+  const end = Math.min(Math.max(endMin, grid.start), grid.end)
+  return { top: ((start - grid.start) / range) * 100, height: ((end - start) / range) * 100 }
 }
 
-/** Splits overlapping spans into side-by-side columns (greedy per overlap cluster). Spans outside 06-24 are dropped. */
-export function layoutDay(spans: Span[]): Placement[] {
+/** Spans wholly before / after the shown hours, so the grid can say "1 earlier" instead of hiding them silently. */
+export function hiddenOutside(spans: readonly Span[], grid: Grid = DEFAULT_GRID): { before: Span[]; after: Span[] } {
+  const sorted = [...spans].sort((a, b) => a.startMin - b.startMin)
+  return { before: sorted.filter((s) => s.endMin <= grid.start), after: sorted.filter((s) => s.startMin >= grid.end) }
+}
+
+/** Planned minutes of a day: blocks that are not skipped or cancelled, clamped to the day. */
+export function dayTotal(blocks: readonly Pick<Block, 'id' | 'start' | 'end' | 'status'>[], date: string): number {
+  let total = 0
+  for (const block of blocks) {
+    if (block.status === 'skipped' || block.status === 'cancelled') continue
+    const span = spanOnDay(block, date)
+    if (span) total += span.endMin - span.startMin
+  }
+  return total
+}
+
+export interface Box {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+/** Top-left of a floating card next to `anchor`: below it when it fits, above otherwise, kept inside the viewport. */
+export function placeCard(anchor: Box, size: { width: number; height: number }, viewport: { width: number; height: number }, gap = 6): { left: number; top: number } {
+  const below = anchor.top + anchor.height + gap
+  const top = below + size.height <= viewport.height ? below : Math.max(gap, anchor.top - gap - size.height)
+  const left = Math.max(gap, Math.min(anchor.left, viewport.width - size.width - gap))
+  return { left, top }
+}
+
+/** Splits overlapping spans into side-by-side columns (greedy per overlap cluster). Spans outside the grid hours are dropped. */
+export function layoutDay(spans: Span[], grid: Grid = DEFAULT_GRID): Placement[] {
   const sorted = [...spans].sort((a, b) => a.startMin - b.startMin || b.endMin - a.endMin)
   const placed: Placement[] = []
   let cluster: Placement[] = []
@@ -72,7 +112,7 @@ export function layoutDay(spans: Span[]): Placement[] {
       columnEnds[col] = span.endMin
     }
     clusterEnd = cluster.length === 0 ? span.endMin : Math.max(clusterEnd, span.endMin)
-    cluster.push({ ...span, col, cols: 1, ...gridBox(span.startMin, span.endMin) })
+    cluster.push({ ...span, col, cols: 1, ...gridBox(span.startMin, span.endMin, grid) })
   }
   flush()
   return placed.filter((p) => p.height > 0)
@@ -107,6 +147,13 @@ export function windowsOnDay(constraints: Constraint[], date: string): Window[] 
   return out
 }
 
-export function windowBox(w: Window): { top: number; height: number } {
-  return gridBox(w.startMin, w.endMin)
+export function windowBox(w: Window, grid: Grid = DEFAULT_GRID): { top: number; height: number } {
+  return gridBox(w.startMin, w.endMin, grid)
+}
+
+/** Blocks (not cancelled or skipped) that overlap the span [startMs, endMs), except the one with `ignoreId`, by start time. */
+export function overlapping<T extends Pick<Block, 'id' | 'start' | 'end' | 'status'>>(blocks: readonly T[], startMs: number, endMs: number, ignoreId?: string): T[] {
+  return blocks
+    .filter((b) => b.id !== ignoreId && b.status !== 'cancelled' && b.status !== 'skipped' && Date.parse(b.start) < endMs && Date.parse(b.end) > startMs)
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
 }

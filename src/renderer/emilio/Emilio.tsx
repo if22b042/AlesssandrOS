@@ -35,7 +35,7 @@ interface RowProps {
 function MailLine({ row, detail, onCorrect, onOpen }: RowProps) {
   const text = detail === 'why' ? row.why : undefined
   return (
-    <li className="mail">
+    <li className="mail" data-ctx-label={`Mail: ${row.subject}`}>
       <button type="button" className="mail-open" onClick={() => onOpen(row)} aria-label={`Open in webmail: ${row.subject}`}>
         <span className="mail-from">{senderName(row.from)}</span>
         <span className="mail-subject">{row.subject}</span>

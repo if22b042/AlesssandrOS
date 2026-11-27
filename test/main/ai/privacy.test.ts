@@ -118,6 +118,47 @@ describe('privacy gate (BR-02)', () => {
     expect(f.claudeCalls).toHaveLength(0)
   })
 
+  it('screen text is private by default-deny and never in the public allow-list', () => {
+    expect(isPrivateSource('screen')).toBe(true)
+  })
+
+  it('screen-ask (claude): the gate replaces the screen part with the local summary, never the raw text', async () => {
+    const { f, layer } = await layerWith()
+    const res = await layer.run({
+      task: 'screen-ask',
+      input: [
+        { source: 'instruction', text: PUBLIC_TEXT },
+        { source: 'screen', text: PRIVATE_TEXT },
+      ],
+    })
+    expect(res.ok).toBe(true)
+    expect(res.provider).toBe('claude')
+    const sent = f.claudeCalls[0]!.stdin
+    expect(sent).toContain(PUBLIC_TEXT)
+    expect(sent).toContain(NEUTRAL)
+    expect(sharesRun(PRIVATE_TEXT, sent)).toBe(false)
+    for (const secret of ['fenwick.test@example.invalid', '1234567', 'private.example.invalid', 'Quasimodo']) {
+      expect(sent).not.toContain(secret)
+    }
+  })
+
+  it('screen-ask: a summary that leaks the screen text is rejected and nothing reaches claude', async () => {
+    const { f, layer } = await layerWith()
+    f.localReply = () => PRIVATE_TEXT
+    const res = await layer.run({ task: 'screen-ask', input: [{ source: 'screen', text: PRIVATE_TEXT }] })
+    expect(res.ok).toBe(false)
+    expect(f.claudeCalls).toHaveLength(0)
+  })
+
+  it('screen-summary (local): the screen text reaches the local model as is, claude is never called', async () => {
+    const { f, layer } = await layerWith()
+    const res = await layer.run({ task: 'screen-summary', input: [{ source: 'screen', text: PRIVATE_TEXT }] })
+    expect(res.ok).toBe(true)
+    expect(res.provider).toBe('local')
+    expect(f.localPrompts[0]).toContain(PRIVATE_TEXT)
+    expect(f.claudeCalls).toHaveLength(0)
+  })
+
   it('leaksPrivateText unit checks', () => {
     expect(leaksPrivateText(PRIVATE_TEXT, NEUTRAL)).toBe(false)
     expect(leaksPrivateText(PRIVATE_TEXT, 'COULD NOT, sleep... properly at ALL')).toBe(true)

@@ -118,3 +118,22 @@ export function describeRecurrence(rule: RecurrenceRule): string {
 
 /** Date n days after `date`, for default ranges in forms. */
 export const plusDays = addDays
+
+/** "45 min", "2 h", "1 h 30": a length in minutes, empty for 0. */
+export function durationLabel(minutes: number): string {
+  const m = Math.round(minutes)
+  if (m <= 0) return ''
+  const h = Math.floor(m / 60)
+  const rest = m % 60
+  if (h === 0) return `${rest} min`
+  return rest === 0 ? `${h} h` : `${h} h ${rest}`
+}
+
+/** The same length for screen readers: "1 hour 30 minutes". */
+export function durationSpoken(minutes: number): string {
+  const m = Math.round(minutes)
+  const h = Math.floor(m / 60)
+  const rest = m % 60
+  const parts = [h > 0 ? `${h} ${h === 1 ? 'hour' : 'hours'}` : '', rest > 0 ? `${rest} ${rest === 1 ? 'minute' : 'minutes'}` : ''].filter(Boolean)
+  return parts.length > 0 ? parts.join(' ') : '0 minutes'
+}

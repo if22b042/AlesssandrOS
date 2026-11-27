@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Carmine } from '../carmine'
 import { Claudio } from '../claudio'
+import { AskClaudio } from '../claudio/AskClaudio'
 import { Search } from '../command'
 import { Emilio } from '../emilio'
 import { Giacomo } from '../giacomo'
@@ -15,6 +16,7 @@ import { Rituals, useMorningAutoOpen } from '../rituals'
 import { Umberto } from '../umberto'
 import { Nudge, Tito } from '../tito'
 import { Settings } from '../settings/Settings'
+import { ContextMenuHost } from '../ui'
 import { Dock } from './Dock'
 import { Placeholder } from './Placeholder'
 import { navigate, useRoute } from './useRoute'
@@ -97,6 +99,8 @@ export function App() {
           <Placeholder destination={destination} />
         ) : null}
       </main>
+      <ContextMenuHost />
+      <AskClaudio />
     </div>
   )
 }

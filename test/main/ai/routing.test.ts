@@ -20,6 +20,8 @@ const EXPECTED: Record<string, 'local' | 'claude'> = {
   'chat-title': 'claude',
   'chat-summary': 'claude',
   'what-would-happen': 'claude',
+  'screen-summary': 'local',
+  'screen-ask': 'claude',
 }
 
 describe('routing table', () => {

@@ -149,6 +149,8 @@ Exactly one user. No accounts, no multi-user, no sharing features.
 | FR-SYS-08 | Settings screen: autostart, hotkeys, data folder path (read-only display), backup settings, accounts, AI providers, Tito exclude list, nudge settings, Matteo location. | P1 | MUST |
 | FR-SYS-09 | Notifications use native Windows notifications. | P1 | MUST |
 | FR-SYS-10 | UI language: **English** (confirmed), with Italian persona names and Italian greetings (Buongiorno / Buonasera). | P1 | MUST |
+| FR-SYS-11 | **Right-click menu everywhere** (added 2026-11-27): a right-click (or the Menu key / Shift+F10) opens a menu whose items depend on what is under the cursor: the screen's own actions for that item (e.g. a calendar block, FR-ORA-50), else generic ones (copy for selected text; cut/copy/paste/select all in fields; open/copy for links; Go to Home). Fully keyboard-operable; closes on Escape, outside click, scroll or navigation. | P1 | MUST |
+| FR-SYS-12 | **"Ask Claudio about this"** is always the last item of the right-click menu. It captures what the user is looking at (screen name, the right-clicked item, selected text, the visible text of the screen) and opens a dialog with an optional question and a choice made each time: **Summarise on this PC** (local model, nothing leaves the PC) or **Ask Claude** (Claude receives only the local model's neutral summary, FR-AI-05). The dialog shows what will be read. Unavailable providers give a calm note (FR-AI-08). | P1 | MUST |
 
 **AC (P1):** after a reboot the app is full-screen within 10 s of desktop appearing; Win+Esc hides it from the
 morning screen, the calendar and a modal dialog; tray "Show" restores the previous screen.
@@ -214,7 +216,7 @@ overdue list.
 ### 6.1 Calendar core
 | ID | Requirement | Phase | Pri |
 |---|---|---|---|
-| FR-ORA-01 | Views: day, week, month, semester/year (goals and milestones only). Week starts Monday. Time zone Europe/Vienna. | P1 | MUST |
+| FR-ORA-01 | Views: day, week, month, semester/year (goals and milestones only). Week starts Monday. Time zone Europe/Vienna. Shown hours, weekends and hour height are preferences (FR-ORA-57). | P1 | MUST |
 | FR-ORA-02 | Create a block by drag on the grid, by command bar, or by form. Move/resize by drag. | P1 | MUST |
 | FR-ORA-03 | Blocks support recurrence (daily, weekly on chosen days, every N days/weeks, until date / count). Editing one occurrence vs. series. | P1 | MUST |
 | FR-ORA-04 | Block fields: title, start, end, goal (optional), type (lecture, study, training, project, game, appointment, other), linked item (PDF, project, game), notes, location, outdoor flag, source (manual / CIS / SOGo / plan). | P1 | MUST |
@@ -263,6 +265,21 @@ overdue list.
 | FR-ORA-42 | Shown as a **weekly list** (not calendar blocks) on the goal and on home. Unwatched videos carry over. | P7 | MUST |
 | FR-ORA-43 | Per-video feedback: watched / too easy / too hard / not useful. Feedback steers the next week's picks. | P7 | MUST |
 | FR-ORA-44 | Weekly review shows videos watched per learning goal. | P7 | SHOULD |
+
+### 6.5 Calendar quality of life (added 2026-11-27)
+Researched from public docs of Google Calendar, Outlook, Apple Calendar, Fantastical, Notion Calendar, Amie, Sunsama
+and Akiflow; all approved by the user. Every change below is applied directly and is undoable (FR-ORA-14).
+
+| ID | Requirement | Phase | Pri |
+|---|---|---|---|
+| FR-ORA-50 | **Block right-click menu:** Edit, Duplicate, Copy, Copy to (tomorrow, next week), Change time (±15 min, ±1 h, tomorrow, next week), Change length (15 min to 3 h), Status (planned/done/skipped), Goal, Type, Feedback on this, Delete. Empty slot: New block here, Paste here, Quick add at this time, Go to this day, Keyboard shortcuts. Day header, milestone and task rows have their own short menus. Status changes on an occurrence of a series affect that occurrence only; other edits ask this one / whole series (FR-ORA-03). | P1 | MUST |
+| FR-ORA-51 | **Delete is instant** (no confirmation) and followed by an **undo toast**; every calendar edit shows a toast naming it ("Moved “Run 8 km” · Undo") for a few seconds. Deleted files still go to trash (BR-11). | P1 | MUST |
+| FR-ORA-52 | **Keyboard shortcuts** in Orazio (ignored while typing): T today, J/← previous, K/→ next, D/W/M/Y views, N new block, Q or / quick add, G go to date, E/Enter edit, Delete delete, Ctrl+D duplicate, Ctrl+C / Ctrl+V copy and paste a block, Esc clear/close, ? cheat sheet; plus the existing Ctrl+Z/Y, Alt+arrows move, Shift+Alt+arrows resize. | P1 | MUST |
+| FR-ORA-53 | **Quick add** box in Orazio: free text parsed by the fast command parser (no model) with a live preview before Enter; a missing end uses the default length of the block's type (study/lecture/project 90 min, others 60 min). Not understood → the editor opens with the text as title. | P1 | MUST |
+| FR-ORA-54 | **Direct manipulation:** resize from the top and bottom edges; Alt+drag copies a block; the drag ghost shows time range and duration; Shift while dragging snaps to 5 min; a round tick on each block toggles done. | P1 | MUST |
+| FR-ORA-55 | **Multi-select:** Ctrl/Shift+click selects several blocks; move (drag or menu), mark done, change goal, duplicate or delete them together as one undo step. Bulk edits on series occurrences affect only those occurrences. | P1 | MUST |
+| FR-ORA-56 | **Overview aids:** hover card on a block (time, duration, goal, type, location, status, start of the notes); planned hours per day in the day header; a collapsible mini month in the side panel (busy dots, visible range, click to jump); a Go to date dialog that also takes text ("next friday"); the editor notes overlaps calmly. | P1 | MUST |
+| FR-ORA-57 | **View preferences** (amends FR-ORA-01): day start hour (default 06:00) and end hour (default 24:00), show weekends on/off (off = Mon–Fri week view), hour height (compact/normal/roomy). Stored in settings. Blocks outside the shown hours are marked at the column edge ("1 earlier"), never hidden silently. | P1 | MUST |
 
 ---
 
@@ -420,6 +437,8 @@ overdue list.
 | Video recommendations (web search) | claude |
 | Quiz generation from notes/PDFs | claude |
 | STATUS.md updates, chat titles/summaries, "what would happen?" | claude |
+| "Ask Claudio about this": Summarise on this PC (FR-SYS-12) | local |
+| "Ask Claudio about this": Ask Claude (FR-SYS-12); the screen text is private input, so Claude gets only the neutral summary | claude, with private input reduced to neutral summary by local first |
 
 | ID | Requirement | Phase | Pri |
 |---|---|---|---|

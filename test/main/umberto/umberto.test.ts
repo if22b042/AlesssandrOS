@@ -241,6 +241,13 @@ describe('course listing', () => {
     const files = await call<{ name: string; badge: string | null }[]>(CHANNELS.umberto.files, { course: 'WS2026/algorithms' })
     expect(files.find((f) => f.name === 'slides.pdf')?.badge).toBeNull()
   })
+  it('skips a folder with an invalid course name instead of failing the list', async () => {
+    await seedCourse()
+    await mkdir(join(root, 'uni', 'WS2022', 'x'.repeat(88)), { recursive: true })
+    const res = await listCourses(root, { positions: {}, seen: {} }, NOW)
+    expect(res.semesters.map((s) => s.semester)).toEqual(['WS2026', 'WS2022'])
+    expect(res.semesters[1]?.courses).toEqual([])
+  })
   it('an empty uni folder is an empty list', async () => {
     expect(await listCourses(root, { positions: {}, seen: {} }, NOW)).toEqual({ semesters: [], collections: [] })
   })

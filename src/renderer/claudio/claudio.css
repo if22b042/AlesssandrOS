@@ -130,3 +130,26 @@
   .cl-edge, .cl-node { transition: none; }
   .cl-folder:active, .cl-group-button:active { transform: none; }
 }
+
+/* Ask Claudio dialog (opened from the right-click menu). */
+.ask { width: min(36rem, calc(100vw - 2 * var(--space-md))); max-height: calc(100vh - 2 * var(--space-lg)); overflow-y: auto; padding: var(--space-lg); background: var(--color-paper-2); color: var(--color-ink); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.ask[open] { display: grid; gap: var(--space-md); }
+.ask::backdrop { background: color-mix(in oklab, var(--color-paper) 75%, transparent); }
+.ask-subject { max-width: none; overflow-wrap: anywhere; }
+.ask-screen { color: var(--color-muted); }
+.ask-reads summary { min-height: 44px; display: flex; align-items: center; color: var(--color-muted); cursor: pointer; }
+.ask-reads summary { gap: var(--space-xs); }
+.ask-reads summary::before { content: "+"; width: 1ch; }
+.ask-reads[open] summary::before { content: "−"; }
+.ask-reads summary:hover { color: var(--color-ink); }
+.ask-text { margin: 0; max-height: 14rem; overflow: auto; padding: var(--space-sm); background: var(--color-paper); border: var(--rule-hair) solid var(--color-rule); font: inherit; font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ask .field { max-width: none; }
+.ask-choices { display: grid; gap: var(--space-md); }
+@media (min-width: 40rem) { .ask-choices { grid-template-columns: 1fr 1fr; align-items: start; } }
+.ask-choice { display: grid; gap: var(--space-2xs); justify-items: start; }
+.ask-hint { max-width: none; color: var(--color-muted); font-size: var(--text-sm); }
+.ask-answer { display: grid; gap: var(--space-sm); min-height: 1px; }
+.ask-working { display: grid; gap: var(--space-xs); }
+.ask-result { max-width: none; white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--space-sm) 0; border-top: var(--rule-hair) solid var(--color-rule); }
+.ask-failed { max-width: none; color: var(--color-ink); padding: var(--space-sm); border-left: 2px solid var(--color-muted); background: var(--color-paper); }
+.ask-actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); justify-content: flex-end; }

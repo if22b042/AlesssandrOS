@@ -4,6 +4,7 @@ import type { Block, EntityFile, RecurringTask } from '../../shared/types'
 import type { Entities } from '../lib/useEntities'
 import { useNow } from '../lib/useNow'
 import { Button, EmptyState, ErrorState, Field, Skeleton } from '../ui'
+import { openContextMenu } from '../ui/contextMenu'
 import { baseFields, deleteEntity, errorMessage, writeEntity } from './data'
 import { nowIso, parseTime } from './dates'
 import { SelectField } from './forms'
@@ -135,6 +136,17 @@ export function TasksPanel(props: TasksPanelProps) {
                           data-frozen={status.state === 'frozen' || undefined}
                           data-dragging={draggingId === t.id || undefined}
                           data-draggable={dragEnabled || undefined}
+                          onContextMenu={(e) =>
+                            openContextMenu(e, {
+                              title: t.title,
+                              subject: `Recurring task "${t.title}", ${interval(t)}, ${taskMinutes(t)} minutes, ${statusText(t, status)}`,
+                              items: [
+                                { id: 'schedule', label: 'Schedule', onSelect: () => setScheduling(t.id) },
+                                { id: 'reset', label: 'Reset now', onSelect: () => void reset(file) },
+                                { id: 'edit', label: 'Edit', onSelect: () => setEditing(file) },
+                              ],
+                            })
+                          }
                           onPointerDown={(e) => {
                             if ((e.target as HTMLElement).closest('button, input, select, a, label')) return
                             onDragStart(t, e)

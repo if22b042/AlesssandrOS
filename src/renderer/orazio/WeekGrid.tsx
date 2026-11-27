@@ -1,16 +1,30 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import type { Block, Constraint, Milestone } from '../../shared/types'
 import { goalVar } from '../lib/dayLine'
 import { dateOf, formatTime, minutesOf } from './dates'
-import { createSpan, endMinutes, minutesAtOffset, movedTimes, resizedTimes, SNAP, type DaySpan, type Times } from './drag'
-import { dayNumber, statusLabel, timeRange, weekdayLabel, weekdayName, formatDayMonth } from './format'
-import { GRID_END, GRID_START, layoutDay, spanOnDay, windowBox, windowsOnDay, type Placement, type Span } from './layout'
+import { createSpan, endMinutes, minutesAtOffset, movedTimes, resizedStart, resizedTimes, SNAP, type DaySpan, type Times } from './drag'
+import { dayNumber, durationLabel, durationSpoken, statusLabel, timeRange, weekdayLabel, weekdayName, formatDayMonth } from './format'
+import { dayTotal, hiddenOutside, layoutDay, spanOnDay, windowBox, windowsOnDay, type Grid, type Placement, type Span } from './layout'
+import { HoverCard } from './HoverCard'
 import { awayLabel } from './tasks'
 import { PlanGhosts } from '../plans/PlanGhosts'
 import type { GhostBlock } from '../plans/model'
+import type { HourHeight } from './calendarPrefs'
+
+/** What a right-click landed on. */
+export type CtxTarget =
+  | { kind: 'block'; block: Block }
+  | { kind: 'slot'; date: string; startMin: number }
+  | { kind: 'day'; date: string }
+  | { kind: 'milestone'; milestone: Milestone }
+
+export interface BlockChange {
+  block: Block
+  times: Times
+}
 
 export interface WeekGridProps {
-  /** One date for the day view, seven for the week view. */
+  /** One date for the day view, up to seven for the week view. */
   dates: string[]
   today: string
   nowMs: number
@@ -18,14 +32,36 @@ export interface WeekGridProps {
   blocks: Block[]
   /** Goal id -> `goal-N`. */
   colours: ReadonlyMap<string, string>
+  /** Goal id -> title, for the hover card. */
+  goalNames: ReadonlyMap<string, string>
   constraints: Constraint[]
   milestones: Milestone[]
+  /** Hours shown and the px per hour setting. */
+  grid: Grid
+  density: HourHeight
+  /** Block open in the editor. */
   selectedId: string | null
+  /** Blocks in the multi-selection. */
+  selection: ReadonlySet<string>
   /** Span of the block being created in the editor, drawn as a draft. */
   draft: DaySpan | null
+  /** Bumped to scroll the grid to now (the T shortcut). */
+  scrollKey: number
+  notesOf: (block: Block) => string
   onCreate: (span: DaySpan) => void
   onOpen: (block: Block) => void
+  /** A block was moved or resized. */
   onChange: (block: Block, times: Times) => void
+  /** Several selected blocks were moved together. */
+  onChangeMany: (changes: BlockChange[]) => void
+  /** Alt+drag: a copy of `block` at `times`. */
+  onCopy: (block: Block, times: Times) => void
+  onToggleDone: (block: Block) => void
+  onToggleSelect: (block: Block) => void
+  /** The block last pointed at or focused (null: an empty slot was pressed). */
+  onPick: (block: Block | null) => void
+  onHoverDay: (date: string | null) => void
+  onContext: (e: MouseEvent, target: CtxTarget) => void
   onOpenDay?: (date: string) => void
   onOpenMilestone?: (milestone: Milestone) => void
   /** Blocks of a plan preview, drawn dashed over the day columns (FR-ORA-33). */
@@ -46,19 +82,21 @@ export interface TaskGhost {
 type DragState =
   | { mode: 'create'; pointerId: number; startX: number; startY: number; moved: boolean; anchorMin: number; anchorDate: string; span: DaySpan }
   | {
-      mode: 'move' | 'resize'
+      mode: 'move' | 'copy' | 'resize' | 'resize-start'
       pointerId: number
       startX: number
       startY: number
       moved: boolean
       anchorMin: number
       anchorIndex: number
-      block: Block
-      times: Times
+      /** Blocks that move together (the pressed one first); resizing and copying use only the pressed one. */
+      group: Block[]
+      items: BlockChange[]
     }
 
-const HOURS = Array.from({ length: (GRID_END - GRID_START) / 60 }, (_, i) => GRID_START / 60 + i)
 const DRAG_THRESHOLD = 4
+const HOVER_DELAY = 400
+const FINE_SNAP = 5
 
 function shortRange(startMin: number, endMin: number): string {
   return `${formatTime(startMin)}–${formatTime(endMin === 1440 ? 1440 : endMin)}`
@@ -83,15 +121,32 @@ function locate(root: HTMLElement, clientX: number): { date: string; index: numb
   return { date: col.dataset['date'] ?? '', index: best, top: rect.top, height: rect.height }
 }
 
+interface Ghost {
+  startMin: number
+  endMin: number
+  label: string
+}
+
+function ghostLabel(startMin: number, endMin: number, prefix = ''): string {
+  return `${prefix}${shortRange(startMin, endMin)} · ${durationLabel(endMin - startMin)}`
+}
+
 export function WeekGrid(props: WeekGridProps) {
-  const { dates, today, nowMs, blocks, colours, constraints, milestones, selectedId, draft, onCreate, onOpen, onChange, onOpenDay, onOpenMilestone, planGhosts, taskGhost } = props
+  const { dates, today, nowMs, blocks, colours, goalNames, constraints, milestones, grid, density, selectedId, selection, draft, scrollKey, planGhosts, taskGhost } = props
+  const { onCreate, onOpen, onChange, onChangeMany, onCopy, onToggleDone, onToggleSelect, onPick, onHoverDay, onContext, onOpenDay, onOpenMilestone, notesOf } = props
   const [drag, setDrag] = useState<DragState | null>(null)
+  const [hover, setHover] = useState<{ block: Block; rect: DOMRect } | null>(null)
+  const hoverTimer = useRef<number | undefined>(undefined)
+  const hoverId = useRef<string | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const dragging = drag !== null
+  const range = grid.end - grid.start
+  const hours = useMemo(() => Array.from({ length: Math.ceil(range / 60) }, (_, i) => grid.start / 60 + i), [grid.start, range])
 
   const columns = useMemo(() => {
     const byId = new Map<string, Block>()
     const placed = new Map<string, Placement[]>()
+    const outside = new Map<string, { before: Block[]; after: Block[] }>()
     for (const date of dates) {
       const spans: Span[] = []
       for (const block of blocks) {
@@ -101,20 +156,22 @@ export function WeekGrid(props: WeekGridProps) {
           byId.set(block.id, block)
         }
       }
-      placed.set(date, layoutDay(spans))
+      placed.set(date, layoutDay(spans, grid))
+      const hidden = hiddenOutside(spans, grid)
+      outside.set(date, { before: hidden.before.map((s) => byId.get(s.id)).filter((b): b is Block => b !== undefined), after: hidden.after.map((s) => byId.get(s.id)).filter((b): b is Block => b !== undefined) })
     }
-    return { byId, placed }
-  }, [dates, blocks])
+    return { byId, placed, outside }
+  }, [dates, blocks, grid])
 
   const first = dates[0] ?? ''
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
     const nowMin = minutesOf(Date.now())
-    const target = dates.includes(dateOf(Date.now())) ? Math.max(GRID_START, nowMin - 90) : 8 * 60
+    const target = dates.includes(dateOf(Date.now())) ? Math.max(grid.start, nowMin - 90) : Math.max(grid.start, 8 * 60)
     const body = el.firstElementChild
-    el.scrollTop = body instanceof HTMLElement ? ((target - GRID_START) / (GRID_END - GRID_START)) * body.offsetHeight : 0
-  }, [first, dates])
+    el.scrollTop = body instanceof HTMLElement ? ((target - grid.start) / range) * body.offsetHeight : 0
+  }, [first, dates, grid.start, range, scrollKey, density])
 
   useEffect(() => {
     if (!dragging) return
@@ -125,23 +182,70 @@ export function WeekGrid(props: WeekGridProps) {
     return () => window.removeEventListener('keydown', onKey)
   }, [dragging])
 
+  useEffect(() => () => window.clearTimeout(hoverTimer.current), [])
+
+  function hideHover(): void {
+    window.clearTimeout(hoverTimer.current)
+    hoverId.current = null
+    setHover(null)
+  }
+
+  function showHoverSoon(block: Block, el: HTMLElement): void {
+    if (hoverId.current === block.id) return
+    window.clearTimeout(hoverTimer.current)
+    hoverId.current = block.id
+    setHover(null)
+    hoverTimer.current = window.setTimeout(() => setHover({ block, rect: el.getBoundingClientRect() }), HOVER_DELAY)
+  }
+
+  function onPointerOver(e: PointerEvent<HTMLDivElement>): void {
+    if (drag) return
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-block-id]')
+    const block = el ? columns.byId.get(el.dataset['blockId'] ?? '') : undefined
+    if (el && block) showHoverSoon(block, el)
+    else hideHover()
+    const col = (e.target as HTMLElement).closest<HTMLElement>('[data-date]')
+    onHoverDay(col?.dataset['date'] ?? null)
+  }
+
   function onPointerDown(e: PointerEvent<HTMLDivElement>): void {
     if (e.button !== 0 || drag) return
+    hideHover()
     const target = e.target as HTMLElement
+    if (target.closest('[data-marker]')) return
     const col = target.closest<HTMLElement>('[data-date]')
     if (!col) return
     const rect = col.getBoundingClientRect()
-    const anchorMin = minutesAtOffset(e.clientY - rect.top, rect.height)
-    const base = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false, anchorMin }
+    const base = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false }
     const blockEl = target.closest<HTMLElement>('[data-block-id]')
     if (blockEl) {
       const block = columns.byId.get(blockEl.dataset['blockId'] ?? '')
       if (!block) return
-      const mode = target.closest('[data-resize]') ? 'resize' : 'move'
-      setDrag({ ...base, mode, anchorIndex: dates.indexOf(col.dataset['date'] ?? ''), block, times: { start: block.start, end: block.end } })
+      onPick(block)
+      if (target.closest('[data-tick]')) {
+        onToggleDone(block)
+        return
+      }
+      if (e.ctrlKey || e.metaKey || e.shiftKey) {
+        onToggleSelect(block)
+        return
+      }
+      const edge = target.closest<HTMLElement>('[data-resize]')?.dataset['resize']
+      const mode = edge === 'end' ? 'resize' : edge === 'start' ? 'resize-start' : e.altKey ? 'copy' : 'move'
+      const group = mode === 'move' && selection.has(block.id) && selection.size > 1 ? [block, ...blocks.filter((b) => b.id !== block.id && selection.has(b.id) && columns.byId.has(b.id))] : [block]
+      setDrag({
+        ...base,
+        mode,
+        anchorMin: minutesAtOffset(e.clientY - rect.top, rect.height, grid, 1),
+        anchorIndex: dates.indexOf(col.dataset['date'] ?? ''),
+        group,
+        items: group.map((b) => ({ block: b, times: { start: b.start, end: b.end } })),
+      })
     } else {
+      onPick(null)
       const date = col.dataset['date'] ?? ''
-      setDrag({ ...base, mode: 'create', anchorDate: date, span: createSpan(date, anchorMin, anchorMin) })
+      const anchorMin = minutesAtOffset(e.clientY - rect.top, rect.height, grid, e.shiftKey ? FINE_SNAP : SNAP)
+      setDrag({ ...base, mode: 'create', anchorMin, anchorDate: date, span: createSpan(date, anchorMin, anchorMin) })
     }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
@@ -152,13 +256,23 @@ export function WeekGrid(props: WeekGridProps) {
     if (!moved) return
     const where = locate(e.currentTarget, e.clientX)
     if (!where) return
-    const current = minutesAtOffset(e.clientY - where.top, where.height)
+    const step = e.shiftKey ? FINE_SNAP : SNAP
+    const current = minutesAtOffset(e.clientY - where.top, where.height, grid, step)
     if (drag.mode === 'create') {
-      setDrag({ ...drag, moved, span: createSpan(drag.anchorDate, drag.anchorMin, current) })
-    } else if (drag.mode === 'move') {
-      setDrag({ ...drag, moved, times: movedTimes(drag.block.start, drag.block.end, current - drag.anchorMin, where.index - drag.anchorIndex) })
+      const anchor = Math.round(drag.anchorMin / step) * step
+      setDrag({ ...drag, moved, span: createSpan(drag.anchorDate, anchor, current) })
+      return
+    }
+    const main = drag.group[0]
+    if (!main) return
+    const raw = minutesAtOffset(e.clientY - where.top, where.height, grid, 1)
+    if (drag.mode === 'move' || drag.mode === 'copy') {
+      const deltaMin = raw - drag.anchorMin
+      const days = where.index - drag.anchorIndex
+      setDrag({ ...drag, moved, items: drag.group.map((block) => ({ block, times: movedTimes(block.start, block.end, deltaMin, days, step) })) })
     } else {
-      setDrag({ ...drag, moved, times: resizedTimes(drag.block.start, drag.block.end, current) })
+      const times = drag.mode === 'resize' ? resizedTimes(main.start, main.end, current, step) : resizedStart(main.start, main.end, current, step)
+      setDrag({ ...drag, moved, items: [{ block: main, times }] })
     }
   }
 
@@ -167,9 +281,15 @@ export function WeekGrid(props: WeekGridProps) {
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
     const done = drag
     setDrag(null)
-    if (done.mode === 'create') onCreate(done.span)
-    else if (!done.moved) onOpen(done.block)
-    else if (done.times.start !== done.block.start || done.times.end !== done.block.end) onChange(done.block, done.times)
+    if (done.mode === 'create') return onCreate(done.span)
+    const main = done.items[0]
+    if (!main) return
+    if (!done.moved) return onOpen(main.block)
+    const changed = done.items.filter(({ block, times }) => times.start !== block.start || times.end !== block.end)
+    if (changed.length === 0) return
+    if (done.mode === 'copy') onCopy(main.block, main.times)
+    else if (changed.length > 1) onChangeMany(changed)
+    else if (changed[0]) onChange(changed[0].block, changed[0].times)
   }
 
   function onBlockKeyDown(e: KeyboardEvent<HTMLDivElement>, block: Block): void {
@@ -191,25 +311,47 @@ export function WeekGrid(props: WeekGridProps) {
     }
   }
 
-  function ghostOn(date: string): { startMin: number; endMin: number } | null {
-    if (drag?.mode === 'create') return drag.moved && drag.span.date === date ? drag.span : null
-    if (drag && drag.moved) return spanOnDay({ id: drag.block.id, ...drag.times }, date)
-    if (draft && draft.date === date) return draft
-    return null
+  function onColsContext(e: MouseEvent<HTMLDivElement>): void {
+    const target = e.target as HTMLElement
+    const blockEl = target.closest<HTMLElement>('[data-block-id]')
+    const block = blockEl ? columns.byId.get(blockEl.dataset['blockId'] ?? '') : undefined
+    if (block) return onContext(e, { kind: 'block', block })
+    const col = target.closest<HTMLElement>('[data-date]')
+    if (!col) return
+    const rect = col.getBoundingClientRect()
+    onContext(e, { kind: 'slot', date: col.dataset['date'] ?? '', startMin: minutesAtOffset(e.clientY - rect.top, rect.height, grid) })
+  }
+
+  function ghostsOn(date: string): Ghost[] {
+    const out: Ghost[] = []
+    if (drag?.mode === 'create') {
+      if (drag.moved && drag.span.date === date) out.push({ ...drag.span, label: ghostLabel(drag.span.startMin, drag.span.endMin) })
+    } else if (drag?.moved) {
+      drag.items.forEach(({ block, times }, i) => {
+        const span = spanOnDay({ id: block.id, ...times }, date)
+        if (span) out.push({ ...span, label: ghostLabel(span.startMin, span.endMin, i === 0 && drag.mode === 'copy' ? 'Copy · ' : '') })
+      })
+    } else if (draft && draft.date === date) {
+      out.push({ ...draft, label: shortRange(draft.startMin, draft.endMin) })
+    }
+    return out
   }
 
   const nowMin = minutesOf(nowMs)
-  const nowShown = nowMin >= GRID_START && nowMin <= GRID_END
+  const nowShown = nowMin >= grid.start && nowMin <= grid.end
   const single = dates.length === 1
+  const percent = (min: number): number => ((Math.min(Math.max(min, grid.start), grid.end) - grid.start) / range) * 100
+  const movingIds = drag && drag.mode !== 'create' && drag.moved && drag.mode !== 'copy' ? new Set(drag.items.map((i) => i.block.id)) : null
 
   return (
-    <div className="wk" data-single={single || undefined} style={{ '--days': dates.length } as CSSProperties}>
+    <div className="wk" data-single={single || undefined} data-density={density} style={{ '--days': dates.length, '--hours': range / 60 } as CSSProperties}>
       <div className="wk-head">
         <span className="wk-gutter-head" aria-hidden="true" />
         {dates.map((date) => {
           const here = milestones.filter((m) => m.date === date)
+          const total = dayTotal(blocks, date)
           return (
-            <div key={date} className="wk-day" data-today={date === today || undefined}>
+            <div key={date} className="wk-day" data-today={date === today || undefined} onContextMenu={(e) => onContext(e, { kind: 'day', date })}>
               {onOpenDay && !single ? (
                 <button type="button" className="wk-day-button" onClick={() => onOpenDay(date)} aria-label={`${weekdayName(date)} ${formatDayMonth(date)}, open day`}>
                   <span className="wk-day-name">{weekdayLabel(date)}</span>
@@ -221,12 +363,25 @@ export function WeekGrid(props: WeekGridProps) {
                   <span className="wk-day-num num">{dayNumber(date)}</span>
                 </p>
               )}
+              {total > 0 ? (
+                <p className="wk-day-total num" aria-label={`${durationSpoken(total)} planned`}>
+                  {durationLabel(total)}
+                </p>
+              ) : null}
               {here.length > 0 ? (
                 <ul className="wk-milestones">
                   {here.map((m) => (
                     <li key={m.id} className="wk-milestone" style={{ '--ms-colour': goalVar(m.goal ? colours.get(m.goal) : undefined) } as CSSProperties}>
                       {onOpenMilestone ? (
-                        <button type="button" className="wk-milestone-button" onClick={() => onOpenMilestone(m)}>
+                        <button
+                          type="button"
+                          className="wk-milestone-button"
+                          onClick={() => onOpenMilestone(m)}
+                          onContextMenu={(e) => {
+                            e.stopPropagation()
+                            onContext(e, { kind: 'milestone', milestone: m })
+                          }}
+                        >
                           {m.title}
                         </button>
                       ) : (
@@ -240,11 +395,11 @@ export function WeekGrid(props: WeekGridProps) {
           )
         })}
       </div>
-      <div className="wk-scroll" ref={scrollRef}>
+      <div className="wk-scroll" ref={scrollRef} onScroll={hideHover}>
         <div className="wk-body">
           <div className="wk-gutter" aria-hidden="true">
-            {HOURS.map((h, i) => (
-              <span key={h} className="wk-hour-label num" style={{ top: `${(i / HOURS.length) * 100}%` }}>
+            {hours.map((h, i) => (
+              <span key={h} className="wk-hour-label num" style={{ top: `${(i / hours.length) * 100}%` }}>
                 {formatTime(h * 60)}
               </span>
             ))}
@@ -254,18 +409,28 @@ export function WeekGrid(props: WeekGridProps) {
             data-dragging={dragging || undefined}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
+            onPointerOver={onPointerOver}
+            onPointerLeave={() => {
+              hideHover()
+              onHoverDay(null)
+            }}
             onPointerUp={onPointerUp}
             onPointerCancel={() => setDrag(null)}
+            onContextMenu={onColsContext}
           >
             {dates.map((date) => {
-              const ghost = ghostOn(date)
+              const ghosts = ghostsOn(date)
+              const outside = columns.outside.get(date)
               return (
                 <div key={date} className="wk-col" data-date={date} data-today={date === today || undefined} role="group" aria-label={`${weekdayName(date)} ${formatDayMonth(date)}`}>
-                  {HOURS.map((h, i) => (
-                    <span key={h} className="wk-line" style={{ top: `${(i / HOURS.length) * 100}%` }} aria-hidden="true" />
+                  {outside && outside.before.length > 0 ? (
+                    <MoreMarker edge="top" blocks={outside.before} word="earlier" onOpen={onOpen} />
+                  ) : null}
+                  {hours.map((h, i) => (
+                    <span key={h} className="wk-line" style={{ top: `${(i / hours.length) * 100}%` }} aria-hidden="true" />
                   ))}
                   {windowsOnDay(constraints, date).map((w, i) => {
-                    const box = windowBox(w)
+                    const box = windowBox(w, grid)
                     if (box.height <= 0) return null
                     return (
                       <div key={`${w.id}-${i}`} className="wk-window" style={{ top: `${box.top}%`, height: `${box.height}%` }}>
@@ -279,7 +444,8 @@ export function WeekGrid(props: WeekGridProps) {
                     const colour = block.goal ? colours.get(block.goal) : undefined
                     const status = statusLabel(block.status)
                     const away = awayLabel(block)
-                    const active = drag && drag.mode !== 'create' && drag.moved && drag.block.id === block.id
+                    const picked = selectedId === block.id || selection.has(block.id)
+                    const done = block.status === 'done' || block.status === 'auto-done'
                     return (
                       <div
                         key={block.id}
@@ -288,13 +454,19 @@ export function WeekGrid(props: WeekGridProps) {
                         className="wk-block"
                         data-block-id={block.id}
                         data-status={block.status}
-                        data-selected={selectedId === block.id || undefined}
-                        data-dragging={active || undefined}
-                        aria-pressed={selectedId === block.id}
-                        aria-label={`${block.title}, ${timeRange(block)}${block.taskId ? ', task' : ''}${away ? `, ${away}` : ''}${status ? `, ${status}` : ''}. Enter to edit, Alt and arrow keys to move, Shift Alt and up or down to resize.`}
+                        data-selected={picked || undefined}
+                        data-dragging={movingIds?.has(block.id) || undefined}
+                        aria-pressed={picked}
+                        aria-label={`${block.title}, ${timeRange(block)}${block.taskId ? ', task' : ''}${away ? `, ${away}` : ''}${status ? `, ${status}` : ''}. Enter to edit, X to mark ${done ? 'planned' : 'done'}, Alt and arrow keys to move, Shift Alt and up or down to resize.`}
                         style={{ top: `${p.top}%`, height: `${p.height}%`, '--col': p.col, '--cols': p.cols, '--block-colour': goalVar(colour) } as CSSProperties}
                         onKeyDown={(e) => onBlockKeyDown(e, block)}
+                        onFocus={(e) => {
+                          onPick(block)
+                          if (e.currentTarget.matches(':focus-visible')) showHoverSoon(block, e.currentTarget)
+                        }}
+                        onBlur={hideHover}
                       >
+                        {dateOf(block.start) === date ? <span className="wk-resize wk-resize-start" data-resize="start" aria-hidden="true" /> : null}
                         <span className="wk-block-title">
                           {block.title}
                           {block.taskId ? <span className="wk-block-tag">Task</span> : null}
@@ -304,46 +476,62 @@ export function WeekGrid(props: WeekGridProps) {
                           {shortRange(p.startMin, p.endMin)}
                           {status ? <span className="wk-block-status" data-status={block.status}>{`, ${status}`}</span> : null}
                         </span>
-                        <span className="wk-resize" data-resize aria-hidden="true" />
+                        <span className="wk-tick" data-tick data-done={done || undefined} aria-hidden="true">
+                          <svg viewBox="0 0 16 16" width="12" height="12" focusable="false">
+                            <polyline points="3.5,8.5 6.5,11.5 12.5,4.5" fill="none" stroke="currentColor" strokeWidth="2" />
+                          </svg>
+                        </span>
+                        <span className="wk-resize" data-resize="end" aria-hidden="true" />
                       </div>
                     )
                   })}
-                  {planGhosts && planGhosts.length > 0 ? <PlanGhosts date={date} blocks={planGhosts} colours={colours} /> : null}
-                  {ghost ? (
-                    <div
-                      className="wk-ghost"
-                      aria-hidden="true"
-                      style={{
-                        top: `${((Math.max(ghost.startMin, GRID_START) - GRID_START) / (GRID_END - GRID_START)) * 100}%`,
-                        height: `${((Math.min(ghost.endMin, GRID_END) - Math.max(ghost.startMin, GRID_START)) / (GRID_END - GRID_START)) * 100}%`,
-                      }}
-                    >
-                      <span className="wk-block-meta num">{shortRange(ghost.startMin, ghost.endMin)}</span>
+                  {planGhosts && planGhosts.length > 0 ? <PlanGhosts date={date} blocks={planGhosts} colours={colours} grid={grid} /> : null}
+                  {ghosts.map((ghost, i) => (
+                    <div key={i} className="wk-ghost" aria-hidden="true" style={{ top: `${percent(ghost.startMin)}%`, height: `${percent(ghost.endMin) - percent(ghost.startMin)}%` }}>
+                      <span className="wk-block-meta num">{ghost.label}</span>
                     </div>
-                  ) : null}
+                  ))}
                   {taskGhost && taskGhost.date === date ? (
                     <div
                       className="wk-ghost wk-task-ghost"
                       data-state={taskGhost.state}
                       aria-hidden="true"
-                      style={{
-                        top: `${((Math.max(taskGhost.startMin, GRID_START) - GRID_START) / (GRID_END - GRID_START)) * 100}%`,
-                        height: `${((Math.min(taskGhost.endMin, GRID_END) - Math.max(taskGhost.startMin, GRID_START)) / (GRID_END - GRID_START)) * 100}%`,
-                      }}
+                      style={{ top: `${percent(taskGhost.startMin)}%`, height: `${percent(taskGhost.endMin) - percent(taskGhost.startMin)}%` }}
                     >
                       <span className="wk-block-meta num">{shortRange(taskGhost.startMin, taskGhost.endMin)}</span>
                       {taskGhost.label ? <span className="wk-block-away">{taskGhost.label}</span> : null}
                     </div>
                   ) : null}
-                  {date === today && nowShown ? (
-                    <span className="wk-now" aria-hidden="true" style={{ top: `${((nowMin - GRID_START) / (GRID_END - GRID_START)) * 100}%` }} />
-                  ) : null}
+                  {date === today && nowShown ? <span className="wk-now" aria-hidden="true" style={{ top: `${percent(nowMin)}%` }} /> : null}
+                  {outside && outside.after.length > 0 ? <MoreMarker edge="bottom" blocks={outside.after} word="later" onOpen={onOpen} /> : null}
                 </div>
               )
             })}
           </div>
         </div>
       </div>
+      {hover && !drag ? (
+        <HoverCard
+          block={hover.block}
+          anchor={hover.rect}
+          goal={hover.block.goal ? goalNames.get(hover.block.goal) : undefined}
+          colour={goalVar(hover.block.goal ? colours.get(hover.block.goal) : undefined)}
+          notes={notesOf(hover.block)}
+        />
+      ) : null}
     </div>
+  )
+}
+
+/** "1 earlier" / "2 later": blocks outside the shown hours stay reachable. Opens the nearest one. */
+function MoreMarker({ edge, blocks, word, onOpen }: { edge: 'top' | 'bottom'; blocks: Block[]; word: string; onOpen: (block: Block) => void }) {
+  const target = edge === 'top' ? blocks[blocks.length - 1] : blocks[0]
+  if (!target) return null
+  return (
+    <span className="wk-more" data-edge={edge}>
+      <button type="button" className="wk-more-button" data-marker title={blocks.map((b) => `${b.title} ${formatTime(minutesOf(b.start))}`).join(', ')} onClick={() => onOpen(target)}>
+        {`${blocks.length} ${word}`}
+      </button>
+    </span>
   )
 }

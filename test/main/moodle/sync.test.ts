@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createDataStore, type FileDataStore } from '../../../src/main/data/FileDataStore'
 import { MoodleAuthError } from '../../../src/main/moodle/client'
-import { safeFolderName, semesterOf, syncMoodle } from '../../../src/main/moodle/sync'
+import { pickLanguage, safeFolderName, semesterOf, syncMoodle } from '../../../src/main/moodle/sync'
 
 const NOW = new Date('2026-11-26T10:00:00Z')
 const sec = (iso: string): number => Math.floor(new Date(iso).getTime() / 1000)
@@ -68,6 +68,14 @@ describe('semester naming', () => {
   it('makes ASCII-safe folder names', () => {
     expect(safeFolderName('Mathematik 1 / Übung', 'x')).toBe('Mathematik-1-Ubung')
     expect(safeFolderName('???', 'course-5')).toBe('course-5')
+    expect(safeFolderName('a'.repeat(100), 'x')).toHaveLength(80)
+  })
+  it('keeps the English part of Moodle multi-language names', () => {
+    const name = '{mlang de}Jahrgangsvertretungswahl{mlang}{mlang en}Students Representatives Election{mlang}'
+    expect(pickLanguage(name)).toBe('Students Representatives Election')
+    expect(pickLanguage('{mlang de}Nur Deutsch{mlang}')).toBe('Nur Deutsch')
+    expect(pickLanguage('MAD-BB-1')).toBe('MAD-BB-1')
+    expect(safeFolderName(name, 'x')).toBe('Students-Representatives-Election')
   })
 })
 
