@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { suggestNotes, type FilippoNote } from '../../shared/filippo'
+import { formatHistoryHash } from '../history'
 import { applyCompletion, wikiTrigger, type WikiTrigger } from './complete'
 
 export interface EditorProps {
@@ -9,10 +10,12 @@ export interface EditorProps {
   notes: readonly FilippoNote[]
   onChange: (text: string) => void
   onSaveNow: () => void
+  /** Data-folder path whose version history the History button opens; omitted for project folders. */
+  historyPath?: string
 }
 
 /** Plain textarea with `[[` autocomplete of note names. Ctrl+S saves now. */
-export function Editor({ label, text, readOnly, notes, onChange, onSaveNow }: EditorProps) {
+export function Editor({ label, text, readOnly, notes, onChange, onSaveNow, historyPath }: EditorProps) {
   const area = useRef<HTMLTextAreaElement>(null)
   const pendingCaret = useRef<number | null>(null)
   const [trigger, setTrigger] = useState<WikiTrigger | null>(null)
@@ -67,6 +70,11 @@ export function Editor({ label, text, readOnly, notes, onChange, onSaveNow }: Ed
 
   return (
     <div className="fil-editor">
+      {historyPath ? (
+        <a className="btn btn-quiet" href={`#${formatHistoryHash(historyPath)}`}>
+          History
+        </a>
+      ) : null}
       <textarea
         ref={area}
         className="fil-textarea"

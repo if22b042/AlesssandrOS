@@ -7,12 +7,12 @@ import { Button, EmptyState, ErrorState, Segmented, Skeleton } from '../ui'
 import { RulesEditor } from './RulesEditor'
 import {
   ACCOUNT_NAMES,
+  accountLine,
   dayHeading,
   groupByDay,
   IMPORTANCE_OPTIONS,
   lookAtThis,
   senderName,
-  statusLine,
   timeText,
   toRows,
   viennaToday,
@@ -101,11 +101,12 @@ export function Emilio() {
 
   function open(row: MailRow): void {
     const url = webmailUrl(row)
-    window.open(url, '_blank', 'noopener')
-    void navigator.clipboard?.writeText(url).then(
-      () => setNote('Webmail link copied. Paste it in your browser if it did not open.'),
-      () => undefined,
-    )
+    window.aos.invoke('shell:open-external', { url }).catch(() => {
+      void navigator.clipboard?.writeText(url).then(
+        () => setNote('The browser did not open. The webmail link is copied: paste it in your browser.'),
+        () => setNote('The browser did not open.'),
+      )
+    })
   }
 
   const today = viennaToday(new Date())
@@ -131,7 +132,11 @@ export function Emilio() {
           <li key={a.key} className="account">
             <span className="account-name">{ACCOUNT_NAMES[a.key]}</span>
             <span className="account-status">
-              {settings === null ? 'Checking' : a.set ? statusLine(status) : 'Not set up yet. Add it in Settings.'}
+              {settings === null || status === null
+                ? 'Checking'
+                : a.set
+                  ? accountLine(status.accounts[a.key], status.syncing)
+                  : 'Not set up yet. Add it in Settings.'}
             </span>
           </li>
         ))}

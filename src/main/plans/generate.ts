@@ -3,11 +3,11 @@ import {
   addDays,
   baselineWeeklyKm,
   daysBetween,
-  distanceFromTitle,
+  goalDistanceKm,
+  goalTargetSeconds,
   formatDuration,
   maxTotalMinutes,
   parseStudyDrafts,
-  parseTargetSeconds,
   parseTrainingWeeks,
   placeSessions,
   repairProgression,
@@ -112,9 +112,9 @@ export interface TrainingTarget {
 function resolveTarget(goal: Goal, req: Extract<PlanPreviewRequest, { kind: 'training' }>): TrainingTarget | string {
   const raceDate = req.raceDate ?? goal.targetDate
   if (!raceDate) return 'Set the race date first (on the goal or here).'
-  const distanceKm = req.distanceKm ?? distanceFromTitle(goal.title)
+  const distanceKm = req.distanceKm ?? goalDistanceKm(goal)
   if (distanceKm === undefined || distanceKm === null) return 'Enter the race distance in kilometres.'
-  const targetSeconds = req.targetSeconds ?? (goal.targetValue?.kind === 'time' ? parseTargetSeconds(goal.targetValue.value) : null)
+  const targetSeconds = req.targetSeconds ?? goalTargetSeconds(goal)
   return { goal, raceDate, distanceKm, targetSeconds }
 }
 

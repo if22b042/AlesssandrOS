@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { GameEntry } from '../../src/main/games/types'
 import type { WeatherHour } from '../../src/main/wiring/types'
 import type { MailDay } from '../../src/shared/types'
-import { parseRuleList, groupByDay, lookAtThis, senderName, statusLine, toRows, webmailUrl, SOGO_WEBMAIL_URL, shiftDate } from '../../src/renderer/emilio/model'
+import { accountLine, parseRuleList, groupByDay, lookAtThis, senderName, statusLine, toRows, webmailUrl, SOGO_WEBMAIL_URL, shiftDate } from '../../src/renderer/emilio/model'
 import { coverUrl, launchRequest, tileInitials, validateNewGame, visibleGames } from '../../src/renderer/giacomo/model'
 import { conditionText, nextHours, outlook, rainSuggestion } from '../../src/renderer/matteo/model'
 
@@ -76,5 +76,14 @@ describe('matteo model', () => {
     expect(outlook([d('2026-11-26'), d('2026-11-27'), d('2026-11-28'), d('2026-11-29'), d('2026-11-30')], '2026-11-26').map((x) => x.date)).toEqual(['2026-11-27', '2026-11-28', '2026-11-29'])
     expect(rainSuggestion([hour('2026-11-26T09:00:00Z', 20)])).toBeNull()
     expect(rainSuggestion([hour('2026-11-26T09:00:00Z', 20), hour('2026-11-26T11:00:00Z', 70)])).toContain('12:00')
+  })
+})
+
+describe('per-account mail line', () => {
+  it('shows each account on its own', () => {
+    expect(accountLine(undefined, false)).toBe('Not synced yet')
+    expect(accountLine({ lastSync: '2026-11-27T08:00:00Z', lastError: null, fetched: 3 }, false)).toMatch(/Last sync 09:00, 3 new mails/)
+    expect(accountLine({ lastSync: null, lastError: 'gmail: could not fetch mail (x)', fetched: 0 }, false)).toContain('did not work')
+    expect(accountLine(undefined, true)).toBe('Syncing now')
   })
 })

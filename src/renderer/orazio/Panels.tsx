@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type FormEvent } from 'react'
+import { encodeRaceTarget, formatDuration, parseRaceTarget, parseTargetSeconds, RACE_DISTANCES } from '../../shared/plans'
 import { countdown, nextDue } from '../../shared/time'
 import { GOAL_COLOURS, type Constraint, type EntityFile, type Goal, type RecurringTask } from '../../shared/types'
 import { describeCountdown } from '../lib/clock'
@@ -97,12 +98,20 @@ function GoalForm({ existing, today, onClose }: { existing: EntityFile<Goal> | n
   const [startDate, setStartDate] = useState(current?.startDate ?? today)
   const [targetDate, setTargetDate] = useState(current?.targetDate ?? '')
   const [colour, setColour] = useState<string>(current?.colour ?? 'goal-1')
+  const race = parseRaceTarget(current?.targetValue)
+  const [raceKm, setRaceKm] = useState(String(race?.distanceKm ?? 10))
+  const [raceTime, setRaceTime] = useState(race ? formatDuration(race.targetSeconds).replace(/^(\d+:\d{2})$/, '0:$1') : '')
+  const [videos, setVideos] = useState(String(current?.targetValue?.kind === 'videos-per-week' ? current.targetValue.value : 3))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function submit(e: FormEvent): Promise<void> {
     e.preventDefault()
     if (title.trim() === '') return setError('Give the goal a title.')
+    const raceSeconds = parseTargetSeconds(raceTime)
+    const videoCount = Number(videos)
+    if (goalType === 'athletic' && raceTime.trim() !== '' && (raceSeconds === null || !/^\d{1,2}:\d{2}:\d{2}$/.test(raceTime.trim()))) return setError('Write the target time as h:mm:ss, for example 1:45:00.')
+    if (goalType === 'learning' && !(Number.isInteger(videoCount) && videoCount >= 1 && videoCount <= 7)) return setError('Videos per week is a number from 1 to 7.')
     if (startDate === '') return setError('Pick a start date.')
     if (targetDate !== '' && targetDate < startDate) return setError('The target date is before the start.')
     setBusy(true)
@@ -117,6 +126,9 @@ function GoalForm({ existing, today, onClose }: { existing: EntityFile<Goal> | n
       } as Goal
       if (targetDate !== '') next.targetDate = targetDate
       else delete next.targetDate
+      if (goalType === 'athletic' && raceSeconds !== null) next.targetValue = encodeRaceTarget(Number(raceKm), raceSeconds)
+      else if (goalType === 'learning') next.targetValue = { kind: 'videos-per-week', value: videoCount }
+      else delete next.targetValue
       await writeEntity(next, existing?.body ?? '', existing?.path)
       onClose()
     } catch (err) {
@@ -147,6 +159,20 @@ function GoalForm({ existing, today, onClose }: { existing: EntityFile<Goal> | n
         options={(Object.keys(GOAL_TYPE_LABELS) as Goal['goalType'][]).map((value) => ({ value, label: GOAL_TYPE_LABELS[value] }))}
         onChange={setGoalType}
       />
+      {goalType === 'athletic' ? (
+        <>
+          <SelectField
+            label="Race distance"
+            value={raceKm}
+            options={RACE_DISTANCES.map((d) => ({ value: String(d.km), label: d.label }))}
+            onChange={setRaceKm}
+          />
+          <Field label="Target time" value={raceTime} onChange={(e) => setRaceTime(e.target.value)} placeholder="1:45:00" inputMode="numeric" hint="h:mm:ss. Optional." />
+        </>
+      ) : null}
+      {goalType === 'learning' ? (
+        <Field label="Videos per week" type="number" min={1} max={7} step={1} value={videos} onChange={(e) => setVideos(e.target.value)} hint="From 1 to 7." />
+      ) : null}
       <Field label="Start date" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
       <Field label="Target date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} hint="Optional." />
       <fieldset className="swatches">

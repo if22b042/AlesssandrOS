@@ -120,7 +120,7 @@ describe('mail', () => {
     await expect(h.call('mail:correct', { date: '2026-11-26', messageId: 'nope', importance: 'low' })).rejects.toThrow(/no such mail/)
     await expect(h.call('mail:correct', { date: 'x', messageId: 'm1', importance: 'low' })).rejects.toThrow(/invalid request/)
     await expect(h.call('mail:correct', { date: '2026-11-26', messageId: 'm1', importance: 'urgent' })).rejects.toThrow(/invalid request/)
-    expect(await h.call('mail:sync-now')).toMatchObject({ configured: false })
+    expect(await h.call('mail:sync-now')).toMatchObject({ configured: false, accounts: {} })
   })
 })
 
@@ -381,5 +381,24 @@ describe('history:status', () => {
     }
     registerHistoryStatus({ handle: h.handle, history: history as never })
     expect(await h.call('history:status')).toMatchObject({ lastCommit: entry })
+  })
+})
+
+describe('external (open in browser)', () => {
+  it('opens only allow-listed https hosts and registered project origins', async () => {
+    const { registerExternal, checkExternalUrl } = await import('../../../src/main/wiring/external')
+    const opened: string[] = []
+    const h = harness()
+    registerExternal({ handle: h.handle, openExternal: async (u) => void opened.push(u), projectUrls: async () => ['http://localhost:5173/app'] })
+    expect(h.channels()).toEqual(['shell:open-external'])
+    await h.call('shell:open-external', { url: 'https://mail.google.com/mail/u/0/#inbox' })
+    await h.call('shell:open-external', { url: 'http://localhost:5173/other' })
+    expect(opened).toHaveLength(2)
+    for (const url of ['http://mail.google.com/', 'https://evil.example/', 'file:///C:/x', 'javascript:alert(1)', 'http://localhost:9999/', 'https://mail.google.com.evil.com/', 'https://u:p@mail.google.com/', 'nonsense']) {
+      await expect(h.call('shell:open-external', { url })).rejects.toThrow(/not one this app opens/)
+    }
+    await expect(h.call('shell:open-external', {})).rejects.toThrow(/invalid request/)
+    expect(opened).toHaveLength(2)
+    expect(checkExternalUrl('https://youtu.be/abc', [])).toBe('https://youtu.be/abc')
   })
 })

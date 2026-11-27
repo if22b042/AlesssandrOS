@@ -14,8 +14,8 @@ export const startProject = (id: string): Promise<ActionResult> => runAction(() 
 export const stopProject = (id: string): Promise<ActionResult> => runAction(() => window.aos.invoke('projects:stop', { id }))
 
 /**
- * FR-FAB-03: start the project when it has a start command and is not up, then hand over the site address.
- * Main has no channel that opens a URL in the browser (`projects:open-site` is not part of the contract), so the
+ * FR-FAB-03: start the project when it has a start command and is not up, then open the site in the browser.
+ * Main only opens addresses on its allow-list (a registered project's own origin qualifies); if it refuses, the
  * address is copied to the clipboard and shown instead.
  */
 export async function openSite(view: ProjectView): Promise<ActionResult> {
@@ -25,12 +25,17 @@ export async function openSite(view: ProjectView): Promise<ActionResult> {
     const started = await startProject(project.id)
     if (!started.ok) return started
   }
-  let copied = false
   try {
-    await navigator.clipboard.writeText(project.url)
-    copied = true
+    await window.aos.invoke('shell:open-external', { url: project.url })
+    return { ok: true, message: `Opened ${project.url} in your browser.` }
   } catch {
-    // the address is shown either way
+    let copied = false
+    try {
+      await navigator.clipboard.writeText(project.url)
+      copied = true
+    } catch {
+      // the address is shown either way
+    }
+    return { ok: true, message: `Ready at ${project.url}. ${copied ? 'The address is copied: paste it into your browser.' : 'Copy the address into your browser.'}` }
   }
-  return { ok: true, message: `Ready at ${project.url}. ${copied ? 'The address is copied: paste it into your browser.' : 'Copy the address into your browser.'}` }
 }

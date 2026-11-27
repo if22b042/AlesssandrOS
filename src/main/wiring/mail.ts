@@ -17,7 +17,7 @@ import {
 } from '../mail'
 import type { SecretStore } from '../secrets'
 import { createJob, statusOf, type Job } from './scheduler'
-import type { MailStatus, MailSyncSummary } from './types'
+import type { MailAccountStatus, MailStatus, MailSyncSummary } from './types'
 import { parsePayload, readFileOrNull, writeFileAtomic, type Handle } from './util'
 
 export const MAIL_INTERVAL_MS = 30 * 60 * 1000
@@ -84,6 +84,8 @@ export function registerMail(deps: MailDeps): { job: Job<MailSyncSummary> } {
     write: (s: MailState): Promise<void> => writeFileAtomic(statePath, JSON.stringify(s)),
   }
 
+  const perAccount: MailStatus['accounts'] = {}
+
   const job = createJob<MailSyncSummary>({
     intervalMs: MAIL_INTERVAL_MS,
     now,
@@ -104,13 +106,21 @@ export function registerMail(deps: MailDeps): { job: Job<MailSyncSummary> } {
         device: deps.device,
         onCommands: (commands) => queueCommands(store, commands, now(), deps.device),
       })
+      const stamp = now().toISOString()
+      for (const account of accounts) {
+        const r1 = r.accounts[account.id]
+        if (r1) perAccount[account.id] = { lastSync: r1.error === undefined ? stamp : (perAccount[account.id]?.lastSync ?? null), lastError: r1.error ?? null, fetched: r1.fetched }
+      }
+      for (const id of ['gmail', 'sogo'] as const) if (!accounts.some((a) => a.id === id)) delete perAccount[id]
       const result: MailSyncSummary = { fetched: r.fetched, stored: r.stored, suggestions: r.suggestions, commands: r.commands.length, errors: r.errors }
       return { result, ...(r.errors[0] !== undefined ? { error: r.errors[0] } : {}) }
     },
   })
 
   async function status(): Promise<MailStatus> {
-    return statusOf(job, mailAccounts(await deps.settings()).length > 0)
+    const accounts: Record<string, MailAccountStatus> = {}
+    for (const a of mailAccounts(await deps.settings())) accounts[a.id] = perAccount[a.id] ?? { lastSync: null, lastError: null, fetched: 0 }
+    return { ...statusOf(job, Object.keys(accounts).length > 0), accounts }
   }
 
   handle(CHANNELS.mail.status, () => status())

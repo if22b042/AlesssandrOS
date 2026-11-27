@@ -220,7 +220,7 @@ function Workspace({ root, roots, path }: WorkspaceProps) {
           ) : (
             <div className="fil-pane" data-mode={editable ? mode : 'write'}>
               <h2 className="fil-path">{path}</h2>
-              {showEditor || !editable ? <Editor label={`Text of ${path}`} text={note.text} readOnly={note.readOnly} notes={index.notes} onChange={setText} onSaveNow={() => void flush()} /> : null}
+              {showEditor || !editable ? <Editor label={`Text of ${path}`} text={note.text} readOnly={note.readOnly} notes={index.notes} onChange={setText} onSaveNow={() => void flush()} {...(root.kind === 'data' ? { historyPath: path } : {})} /> : null}
               {editable && showPreview ? <Preview text={note.text} notes={index.notes} path={path} onOpen={open} onCreate={(n) => void createNote(n)} /> : null}
             </div>
           )}

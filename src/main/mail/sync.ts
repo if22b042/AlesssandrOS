@@ -43,6 +43,8 @@ export interface SyncMailResult {
   /** FR-AL-44: `[AOS]` mail-to-self commands for the command bar pipeline; never executed here. */
   commands: string[]
   errors: string[]
+  /** Outcome per configured account of this run: how many mails were fetched, and why it failed if it did. */
+  accounts: Partial<Record<MailAccountId, { fetched: number; error?: string }>>
 }
 
 const AOS_TAG = /\[AOS\]/i
@@ -68,7 +70,7 @@ const iso = (d: Date): string => d.toISOString()
 export async function syncMail(options: SyncMailOptions): Promise<SyncMailResult> {
   const { secrets, ai, store, state } = options
   const device = options.device ?? 'main-pc'
-  const result: SyncMailResult = { fetched: 0, stored: 0, suggestions: 0, commands: [], errors: [] }
+  const result: SyncMailResult = { fetched: 0, stored: 0, suggestions: 0, commands: [], errors: [], accounts: {} }
   const current = await state.read()
   const lastUid: MailState['lastUid'] = { ...current.lastUid }
   const known = await knownMailKeys(store)
@@ -77,7 +79,9 @@ export async function syncMail(options: SyncMailOptions): Promise<SyncMailResult
   for (const account of options.accounts) {
     const password = secrets.get(mailPasswordKey(account.id))
     if (password === null || password === '') {
-      result.errors.push(`${account.id}: no password stored yet`)
+      const message = `${account.id}: no password stored yet`
+      result.errors.push(message)
+      result.accounts[account.id] = { fetched: 0, error: message }
       continue
     }
     try {
@@ -88,6 +92,7 @@ export async function syncMail(options: SyncMailOptions): Promise<SyncMailResult
         ...(options.maxMessages !== undefined ? { maxMessages: options.maxMessages } : {}),
       })
       result.fetched += mails.length
+      result.accounts[account.id] = { fetched: mails.length }
       const items: MailItem[] = []
       const accountCommands: string[] = []
       let maxUid = sinceUid
@@ -132,7 +137,9 @@ export async function syncMail(options: SyncMailOptions): Promise<SyncMailResult
         await state.write({ lastUid: { ...lastUid } })
       }
     } catch (error) {
-      result.errors.push(calmError(account, error, password))
+      const message = calmError(account, error, password)
+      result.errors.push(message)
+      result.accounts[account.id] = { fetched: result.accounts[account.id]?.fetched ?? 0, error: message }
     }
   }
   return result

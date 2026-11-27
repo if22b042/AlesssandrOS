@@ -1,6 +1,6 @@
 /** Predicted race time (FR-ORA-35): Riegel from the best efforts of the last 8 weeks. No model involved. */
 import { bestEfforts } from '../carmine'
-import type { Workout } from '../types'
+import type { Goal, Workout } from '../types'
 import { addDays, viennaDate } from './clock'
 import type { PredictionPoint, RacePrediction } from './types'
 
@@ -130,6 +130,44 @@ export function distanceFromTitle(title: string): number | null {
     if (n >= 1 && n <= 100) return n
   }
   return null
+}
+
+/** Race distances offered on the goal form (km). */
+export const RACE_DISTANCES: readonly { label: string; km: number }[] = [
+  { label: '1 km', km: 1 },
+  { label: '5 km', km: 5 },
+  { label: '10 km', km: 10 },
+  { label: 'Half marathon', km: 21.0975 },
+  { label: 'Marathon', km: 42.195 },
+]
+
+/** `targetValue` of an athletic goal: kind 'race', value "<km>|<h:mm:ss>". */
+export function encodeRaceTarget(distanceKm: number, targetSeconds: number): { kind: 'race'; value: string } {
+  const s = Math.round(targetSeconds)
+  const clock = `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+  return { kind: 'race', value: `${distanceKm}|${clock}` }
+}
+
+/** Reads a 'race' targetValue; null when it is another kind or malformed. */
+export function parseRaceTarget(targetValue: Goal['targetValue']): { distanceKm: number; targetSeconds: number } | null {
+  if (targetValue?.kind !== 'race' || typeof targetValue.value !== 'string') return null
+  const [dist, time, ...rest] = targetValue.value.split('|')
+  if (rest.length > 0 || dist === undefined || time === undefined) return null
+  const distanceKm = Number(dist)
+  const targetSeconds = parseTargetSeconds(time)
+  return Number.isFinite(distanceKm) && distanceKm > 0 && targetSeconds !== null ? { distanceKm, targetSeconds } : null
+}
+
+/** Target time of a goal: from a 'race' target, else a plain 'time' target. */
+export function goalTargetSeconds(goal: Pick<Goal, 'targetValue'>): number | null {
+  const race = parseRaceTarget(goal.targetValue)
+  if (race) return race.targetSeconds
+  return goal.targetValue?.kind === 'time' ? parseTargetSeconds(goal.targetValue.value) : null
+}
+
+/** Race distance of a goal: from a 'race' target, else from the title. */
+export function goalDistanceKm(goal: Pick<Goal, 'title' | 'targetValue'>): number | null {
+  return parseRaceTarget(goal.targetValue)?.distanceKm ?? distanceFromTitle(goal.title)
 }
 
 /** "1:45:12" / "52:03" for a number of seconds. */

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import type { Settings as SettingsEntity } from '../../shared/types'
 import { Button, ErrorState, Field, Skeleton, Switch } from '../ui'
+import { DataSafety } from '../history'
 import { Accounts } from './Accounts'
 import './settings.css'
 
@@ -152,6 +153,8 @@ export function Settings() {
           </div>
 
           <Accounts settings={settings} onSettings={setSettings} />
+
+          <DataSafety settings={settings} onSettings={setSettings} />
 
           {saveError !== null ? (
             <p className="settings-error" role="alert">

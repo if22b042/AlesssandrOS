@@ -1,5 +1,5 @@
 /** Predicted race time (FR-ORA-35) for an athletic goal from the logged runs; no model, no network. */
-import { addDays, buildPrediction, distanceFromTitle, parseTargetSeconds, viennaDate, weekStarts, weekStartOf, type RacePrediction } from '../../shared/plans'
+import { addDays, buildPrediction, goalDistanceKm, goalTargetSeconds, viennaDate, weekStarts, weekStartOf, type RacePrediction } from '../../shared/plans'
 import type { PlansEnv } from './env'
 
 export async function predictRace(env: PlansEnv, goalId: string, distanceKm?: number, targetSeconds?: number): Promise<RacePrediction> {
@@ -10,8 +10,8 @@ export async function predictRace(env: PlansEnv, goalId: string, distanceKm?: nu
   return buildPrediction({
     goalId,
     workouts,
-    distanceKm: distanceKm ?? (goal ? distanceFromTitle(goal.title) : null),
-    targetSeconds: targetSeconds ?? (goal?.targetValue?.kind === 'time' ? parseTargetSeconds(goal.targetValue.value) : null),
+    distanceKm: distanceKm ?? (goal ? goalDistanceKm(goal) : null),
+    targetSeconds: targetSeconds ?? (goal ? goalTargetSeconds(goal) : null),
     weeks: weekStarts(addDays(thisWeek, -77), thisWeek),
     today,
   })

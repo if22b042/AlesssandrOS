@@ -28,11 +28,14 @@ export const SEARCH_ROUTE = 'search'
 /** Filippo, the file explorer (`#filippo/<root>/<path>`), reached from Fabio; not in the dock. */
 export const FILIPPO_ROUTE = 'filippo'
 
+/** History, restore and sync conflicts (`#history`, `#history/file/<path>`); reached from Settings and Filippo, not in the dock. */
+export const HISTORY_ROUTE = 'history'
+
 /** Full-screen off-plan reminder (`#nudge`), shown by main; not in the dock. */
 export const NUDGE_ROUTE = 'nudge'
 
 export function isKnownRoute(id: string): boolean {
-  return id === SETTINGS_ROUTE || id === NUDGE_ROUTE || id === SEARCH_ROUTE || id === FILIPPO_ROUTE || DESTINATIONS.some((d) => d.id === id)
+  return id === SETTINGS_ROUTE || id === NUDGE_ROUTE || id === SEARCH_ROUTE || id === FILIPPO_ROUTE || id === HISTORY_ROUTE || DESTINATIONS.some((d) => d.id === id)
 }
 
 /** `#orazio` -> `orazio`; anything unknown or empty falls back to `home`. */

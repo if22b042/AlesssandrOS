@@ -9,6 +9,7 @@ import type { Decision } from '../../main/claudio/types'
 import type { ExecuteRequest, ExecuteResponse, InterpretResponse, PendingCommand, UndoResponse } from '../../main/command/contract'
 import type { DataChange, ListFilter, NewEntityFile } from '../../main/data/DataStore'
 import type { ManualGame } from '../../main/games/types'
+import type { ConflictKeep, RestorePreview, SyncConflict } from '../history/types'
 import type { BackupInfo, FileDiff, HistoryEntry, IntegrityReport } from '../../main/history/HistoryService'
 import type {
   ActionResult,
@@ -80,12 +81,17 @@ export const CHANNELS = {
     diff: 'history:diff',
     restoreFile: 'history:restore-file',
     restoreAt: 'history:restore-at',
+    restorePreview: 'history:restore-preview',
     deletedFiles: 'history:deleted-files',
     backupNow: 'history:backup-now',
     listBackups: 'history:list-backups',
     restoreBackup: 'history:restore-backup',
     integrityCheck: 'history:integrity-check',
     status: 'history:status',
+  },
+  conflicts: {
+    list: 'conflicts:list',
+    resolve: 'conflicts:resolve',
   },
   ai: {
     run: 'ai:run',
@@ -116,6 +122,9 @@ export const CHANNELS = {
     syncNow: 'mail:sync-now',
     status: 'mail:status',
     correct: 'mail:correct',
+  },
+  external: {
+    open: 'shell:open-external',
   },
   games: {
     list: 'games:list',
@@ -242,12 +251,16 @@ export interface IpcContract {
   'history:diff': { request: { path: string; a: string; b: string }; response: FileDiff }
   'history:restore-file': { request: { path: string; version: string }; response: string }
   'history:restore-at': { request: { scopePath: string; isoTime: string }; response: string }
+  'history:restore-preview': { request: { scopePath: string; isoTime: string }; response: RestorePreview }
   'history:deleted-files': { request: { scopePath: string }; response: { path: string; deletedIn: string; time: string }[] }
   'history:backup-now': { request: undefined; response: BackupInfo }
   'history:list-backups': { request: undefined; response: BackupInfo[] }
   'history:restore-backup': { request: { id: string }; response: string }
   'history:integrity-check': { request: undefined; response: IntegrityReport }
   'history:status': { request: undefined; response: HistoryStatus }
+
+  'conflicts:list': { request: undefined; response: SyncConflict[] }
+  'conflicts:resolve': { request: { conflictPath: string; keep: ConflictKeep }; response: void }
 
   'ai:run': { request: AiRequest; response: AiResult }
   'ai:status': { request: undefined; response: AiStatus }
@@ -273,6 +286,7 @@ export interface IpcContract {
   'mail:status': { request: undefined; response: MailStatus }
   'mail:correct': { request: { date: string; messageId: string; importance: Importance }; response: void }
 
+  'shell:open-external': { request: { url: string }; response: void }
   'games:list': { request: undefined; response: GamesListResponse }
   'games:launch': { request: GamesLaunchRequest; response: void }
   'games:add-manual': { request: { name: string; exePath: string; cover?: string }; response: ManualGame }

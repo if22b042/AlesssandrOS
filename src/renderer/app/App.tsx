@@ -6,10 +6,11 @@ import { Emilio } from '../emilio'
 import { Giacomo } from '../giacomo'
 import { Fabio } from '../fabio'
 import { Filippo } from '../filippo'
+import { History } from '../history'
 import { Home } from '../home/Home'
 import { Matteo } from '../matteo'
 import { Orazio } from '../orazio'
-import { destinationForShortcut, DESTINATIONS, NUDGE_ROUTE, SEARCH_ROUTE, SETTINGS_ROUTE, FILIPPO_ROUTE } from '../lib/routes'
+import { destinationForShortcut, DESTINATIONS, NUDGE_ROUTE, SEARCH_ROUTE, SETTINGS_ROUTE, FILIPPO_ROUTE, HISTORY_ROUTE } from '../lib/routes'
 import { Rituals, useMorningAutoOpen } from '../rituals'
 import { Umberto } from '../umberto'
 import { Nudge, Tito } from '../tito'
@@ -42,7 +43,7 @@ export function App() {
   }, [])
 
   const destination = DESTINATIONS.find((d) => d.id === route)
-  const title = route === SETTINGS_ROUTE ? 'Settings' : route === SEARCH_ROUTE ? 'Search' : route === FILIPPO_ROUTE ? 'Filippo' : (destination?.name ?? 'Home')
+  const title = route === SETTINGS_ROUTE ? 'Settings' : route === SEARCH_ROUTE ? 'Search' : route === FILIPPO_ROUTE ? 'Filippo' : route === HISTORY_ROUTE ? 'History' : (destination?.name ?? 'Home')
 
   if (route === NUDGE_ROUTE) return <Nudge />
 
@@ -82,6 +83,8 @@ export function App() {
           <Fabio />
         ) : route === FILIPPO_ROUTE ? (
           <Filippo />
+        ) : route === HISTORY_ROUTE ? (
+          <History />
         ) : route === 'giacomo' ? (
           <Giacomo />
         ) : route === 'emilio' ? (

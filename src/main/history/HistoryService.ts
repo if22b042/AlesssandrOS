@@ -1,3 +1,5 @@
+import type { RestorePreview } from '../../shared/history/types'
+
 /** Owner: B2. Every restore is itself a commit and returns the new commit id (FR-SYN-14). */
 
 export interface HistoryEntry {
@@ -5,6 +7,8 @@ export interface HistoryEntry {
   /** ISO 8601 with offset. */
   time: string
   reason: string
+  /** Device that made the version, when recorded. */
+  device?: string
 }
 
 export interface FileDiff {
@@ -37,6 +41,8 @@ export interface DeletedFile {
 }
 
 export interface HistoryService {
+  /** What `restoreAt` would change, without writing anything. Rejects when no version exists at or before `isoTime`. */
+  restorePreview(scopePath: string, isoTime: string): Promise<RestorePreview>
   /** Commits all pending changes in the data folder; resolves to the commit id, or null if nothing changed. */
   commitPending(reason: string): Promise<string | null>
   fileHistory(path: string): Promise<HistoryEntry[]>

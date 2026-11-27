@@ -8,6 +8,7 @@ import { nextBlock, todaysBlocks, toLineBlocks } from '../lib/today'
 import { useEntities, type LoadState } from '../lib/useEntities'
 import { useNow } from '../lib/useNow'
 import { Button, EmptyState, ErrorState, Skeleton } from '../ui'
+import { Glance } from './Glance'
 import './home.css'
 
 const DAY_MS = 86_400_000
@@ -24,6 +25,7 @@ export function Home() {
   const today = useMemo(() => todaysBlocks(all, minute), [all, minute])
   // Noon of tomorrow's Vienna date keeps this DST-safe.
   const tomorrow = useMemo(() => todaysBlocks(all, Date.parse(`${clock.date}T12:00:00Z`) + DAY_MS), [all, clock.date])
+  const goalList = useMemo(() => goals.items.map((g) => g.frontmatter), [goals.items])
   const goalColours = useMemo(
     () => new Map(goals.items.map((g) => [g.frontmatter.id, g.frontmatter.colour] as const)),
     [goals.items],
@@ -49,6 +51,7 @@ export function Home() {
         colours={goalColours}
         nowMs={minute}
       />
+      <Glance today={clock.date} goals={goalList} blocks={all} />
       <TasksSection nowMs={minute} />
     </div>
   )

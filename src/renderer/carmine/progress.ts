@@ -2,6 +2,7 @@
 import type { BestEffort, EffortTarget } from '../../shared/carmine'
 import type { Goal } from '../../shared/types'
 import { parseDuration } from './model'
+import { parseRaceTarget } from '../../shared/plans/predict'
 
 export const EFFORT_ROWS: readonly { distanceKm: EffortTarget; label: string }[] = [
   { distanceKm: 1, label: '1 km' },
@@ -35,9 +36,11 @@ export function goalTarget(
 ): GoalTarget | null {
   for (const goal of goals) {
     if (goal.goalType !== 'athletic' || goal.targetValue === undefined) continue
+    // The race kind ('<km>|<h:mm:ss>') wins; a plain time string with the distance in the title still works.
+    const race = parseRaceTarget(goal.targetValue)
     const value = goal.targetValue.value
-    const targetSec = typeof value === 'string' ? parseDuration(value) : null
-    const distanceKm = goalDistanceKm(goal.title)
+    const targetSec = race?.targetSeconds ?? (typeof value === 'string' ? parseDuration(value) : null)
+    const distanceKm = (race?.distanceKm as EffortTarget | undefined) ?? goalDistanceKm(goal.title)
     if (targetSec === null || distanceKm === null) continue
     return { title: goal.title, distanceKm, targetSec, bestSec: efforts[distanceKm]?.durationSec ?? null }
   }

@@ -1,6 +1,7 @@
 import * as fs from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
+import type { RestorePreview } from '../../shared/history/types'
 import type { DataStore } from '../data/DataStore'
 import { BACKUP_NAME, MANIFEST, backupId, copyTree, listFiles, readManifest, rotateTarget, scanTarget, toInfo, type BackupManifest } from './backups'
 import { createGitRunner } from './git'
@@ -158,13 +159,14 @@ export async function createHistoryService(options: HistoryOptions): Promise<Git
     fileHistory: (path) =>
       queued(async () => {
         const rel = normalizeRel(path)
-        const out = await git.out(['log', '--follow', '--format=%H%x1f%cI%x1f%s', '--', rel])
+        const out = await git.out(['log', '--follow', '--format=%x1e%H%x1f%cI%x1f%s%x1f%(trailers:key=Device,valueonly,unfold)', '--', rel])
         return out
-          .split('\n')
-          .filter((l) => l !== '')
+          .split('\x1e')
+          .filter((l) => l.trim() !== '')
           .map((l): HistoryEntry => {
-            const [commit = '', time = '', reason = ''] = l.split('\x1f')
-            return { commit, time, reason }
+            const [commit = '', time = '', reason = '', device = ''] = l.split('\x1f')
+            const who = device.trim()
+            return { commit: commit.trim(), time, reason, ...(who ? { device: who } : {}) }
           })
       }),
 
@@ -186,6 +188,30 @@ export async function createHistoryService(options: HistoryOptions): Promise<Git
         if (existed) await git.run(['checkout', commit, '--', rel])
         else await moveToTrash(rel)
         return restoreCommit(`Restore: ${rel} to ${commit.slice(0, 8)}${existed ? '' : ' (did not exist)'}`)
+      }),
+
+    restorePreview: (scopePath, isoTime) =>
+      queued(async (): Promise<RestorePreview> => {
+        const scope = normalizeRel(scopePath, { allowRoot: true })
+        const ms = typeof isoTime === 'string' ? Date.parse(isoTime) : NaN
+        if (Number.isNaN(ms)) throw new Error(`Invalid time "${String(isoTime)}"`)
+        const before = new Date(Math.floor(ms / 1000) * 1000).toISOString().slice(0, 19) + 'Z'
+        const target = (await git.out(['rev-list', '-1', `--before=${before}`, 'HEAD'])).trim()
+        if (!target) throw new Error(`No version exists at or before ${isoTime}`)
+        const scoped = scope === '.' ? [] : ['--', scope]
+        // Read-only: compares the working folder (pending edits included) with that version; nothing is staged or written.
+        const delta = parseNameStatus(await git.out(['diff', '--name-status', '-z', '--no-renames', target, ...scoped])).filter((c) => !hidden(c.path))
+        const comeBack = delta.filter((c) => c.status === 'D').map((c) => c.path)
+        const change = delta.filter((c) => c.status !== 'D' && c.status !== 'A').map((c) => c.path)
+        const toTrash = new Set(delta.filter((c) => c.status === 'A').map((c) => c.path))
+        const untracked = (await git.out(['ls-files', '--others', '--exclude-standard', '-z', ...scoped])).split('\0').filter((p) => p !== '' && !hidden(p))
+        for (const p of untracked) {
+          const inTarget = (await git.run(['cat-file', '-e', `${target}:${p}`], { allowFail: true })).code === 0
+          if (!inTarget) toTrash.add(p)
+        }
+        const versionTime = (await git.out(['log', '-1', '--format=%cI', target])).trim()
+        const sort = (l: Iterable<string>): string[] => [...l].sort((a, b) => a.localeCompare(b))
+        return { commit: target, versionTime, comeBack: sort(comeBack), toTrash: sort(toTrash), change: sort(change) }
       }),
 
     restoreAt: (scopePath, isoTime) =>

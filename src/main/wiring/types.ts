@@ -50,7 +50,13 @@ export interface MailSyncSummary {
   commands: number
   errors: string[]
 }
-export type MailStatus = SyncStatus<MailSyncSummary>
+/** One mailbox's own line: when it last synced, what it fetched, and the last error. */
+export interface MailAccountStatus {
+  lastSync: string | null
+  lastError: string | null
+  fetched: number
+}
+export type MailStatus = SyncStatus<MailSyncSummary> & { accounts: { gmail?: MailAccountStatus; sogo?: MailAccountStatus } }
 
 export interface GamesListResponse {
   games: GameEntry[]

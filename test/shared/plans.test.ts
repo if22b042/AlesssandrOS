@@ -383,3 +383,19 @@ describe('quiz parsing', () => {
     expect(cards[3]).toMatchObject({ answer: 'y', choices: ['x', 'y', 'z'] })
   })
 })
+
+import { encodeRaceTarget, goalDistanceKm, goalTargetSeconds, parseRaceTarget } from '../../src/shared/plans'
+
+describe('race goal target', () => {
+  it('round-trips distance and time and feeds the plan helpers', () => {
+    const t = encodeRaceTarget(21.0975, 6300)
+    expect(t).toEqual({ kind: 'race', value: '21.0975|1:45:00' })
+    expect(parseRaceTarget(t)).toEqual({ distanceKm: 21.0975, targetSeconds: 6300 })
+    expect(goalTargetSeconds({ targetValue: t })).toBe(6300)
+    expect(goalDistanceKm({ title: 'Something', targetValue: t })).toBe(21.0975)
+    expect(goalDistanceKm({ title: 'Vienna 10k' })).toBe(10)
+    expect(goalTargetSeconds({ targetValue: { kind: 'time', value: '45:00' } })).toBe(2700)
+    expect(parseRaceTarget({ kind: 'race', value: 'x|y' })).toBeNull()
+    expect(parseRaceTarget({ kind: 'videos-per-week', value: 3 })).toBeNull()
+  })
+})

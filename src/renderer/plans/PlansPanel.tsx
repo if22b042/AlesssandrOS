@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
-import { distanceFromTitle, formatDuration, parseTargetSeconds, type PlanPreviewRequest } from '../../shared/plans'
+import { formatDuration, goalDistanceKm, goalTargetSeconds, parseTargetSeconds, type PlanPreviewRequest } from '../../shared/plans'
 import type { Goal, Milestone } from '../../shared/types'
 import { useEntities } from '../lib/useEntities'
 import { Button, Field, Segmented, Skeleton } from '../ui'
@@ -77,8 +77,8 @@ export function PlansPanel() {
 
   const goalKey = goal?.id ?? ''
   const mine = typed.goalId === goalKey ? typed : { goalId: goalKey }
-  const known = goal ? distanceFromTitle(goal.title) : null
-  const knownSeconds = goal?.targetValue?.kind === 'time' ? parseTargetSeconds(goal.targetValue.value) : null
+  const known = goal ? goalDistanceKm(goal) : null
+  const knownSeconds = goal ? goalTargetSeconds(goal) : null
   const raceDate = mine.raceDate ?? goal?.targetDate ?? ''
   const distance = mine.distance ?? (known === null ? '' : String(Math.round(known * 100) / 100))
   const target = mine.target ?? (knownSeconds === null ? '' : formatDuration(knownSeconds))

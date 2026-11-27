@@ -54,3 +54,19 @@
 .dayline-segment:disabled, .dayline-segment[aria-disabled="true"] { cursor: not-allowed; }
 .dayline-segment:active { box-shadow: inset 0 3px 0 var(--segment-colour, var(--goal-none)), inset 0 0 0 1px var(--color-rule-2); }
 .dayline-segment[aria-disabled="true"] { color: var(--color-muted); cursor: not-allowed; }
+
+/* Glance: the quiet row below the day line (mail, weather, goals, race prediction, videos). */
+.glance { gap: var(--space-lg); color: var(--color-muted); }
+.glance-row { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-xl); }
+.glance-line { margin: 0; font-size: var(--text-sm); }
+.glance-quiet { margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
+.glance-link { padding: 0; border: 0; background: none; font: inherit; color: var(--color-ink); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.glance-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.glance-goals { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-md); grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.glance-goal { display: grid; gap: var(--space-xs); align-content: start; }
+.glance-goal-title { margin: 0; font-size: var(--text-sm); color: var(--color-ink); }
+.glance-prediction { display: grid; gap: var(--space-xs); }
+.glance-figure { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-xs) var(--space-md); font-family: var(--font-display); font-stretch: var(--display-stretch); font-weight: var(--display-weight); font-size: var(--text-3xl); letter-spacing: var(--tracking-display); line-height: 1.1; color: var(--color-ink); font-variant-numeric: tabular-nums; }
+.glance-unit, .glance-target { font-family: var(--font-body); font-stretch: normal; font-weight: 400; font-size: var(--text-sm); letter-spacing: 0; color: var(--color-muted); }
+.glance-videos { display: grid; gap: var(--space-sm); }
+.glance-videos h2 { text-wrap: balance; font-size: var(--text-md); color: var(--color-ink); }

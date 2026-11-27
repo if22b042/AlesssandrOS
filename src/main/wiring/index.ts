@@ -3,10 +3,13 @@ import { createSecretStore, type SecretStore } from '../secrets'
 import type { AiLayer } from '../ai/AiLayer'
 import type { DataStore } from '../data/DataStore'
 import type { HistoryService } from '../history/HistoryService'
+import { listRegisteredProjects } from '../filippo'
 import type { TitoRecorder } from '../../tito/TitoRecorder'
 import { registerCalendar } from './calendar'
 import { registerChats } from './chats'
 import { registerClaudio } from './claudio'
+import { registerConflicts } from './conflicts'
+import { registerExternal } from './external'
 import { registerGames } from './games'
 import { registerHistoryStatus } from './history'
 import { registerMail } from './mail'
@@ -60,9 +63,11 @@ export function registerWiring(deps: WiringDeps): WiringHandle {
   registerCalendar({ handle, store, ...(now ? { now } : {}) })
   const sogo = registerSogo({ handle, store, secrets, settings, ...(now ? { now } : {}) })
   const mail = registerMail({ handle, store, secrets, ai: deps.ai, settings, userDataDir, device, ...(now ? { now } : {}) })
+  registerExternal({ handle, openExternal: deps.openExternal, projectUrls: async () => (await listRegisteredProjects(dataRoot)).flatMap((p) => (p.url ? [p.url] : [])) })
   registerGames({ handle, dataRoot, openExternal: deps.openExternal })
   const chats = registerChats({ handle, dataRoot, claudeProjectsRoot: deps.claudeProjectsRoot, ...(now ? { now } : {}) })
   registerProjects({ handle, dataRoot, userDataDir, sessions: chats.sessions })
+  registerConflicts({ handle, dataRoot, ...(now ? { now } : {}) })
   registerHistoryStatus({ handle, ...(deps.history ? { history: deps.history } : {}), ...(now ? { now } : {}) })
   const weather = registerWeather({ handle, store, userDataDir, settings, device, ...(now ? { now } : {}) })
   if (deps.tito) registerTito({ handle, dataRoot, tito: deps.tito })

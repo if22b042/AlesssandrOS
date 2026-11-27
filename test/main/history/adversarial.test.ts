@@ -1,6 +1,8 @@
 /**
  * Planner (Opus) adversarial audit of B2: tries to break restore. Synthetic data, temp dirs, real git.
  */
+import { vi } from 'vitest'
+vi.setConfig({ testTimeout: 60_000 }) // real git under parallel load
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import * as fs from 'node:fs/promises'

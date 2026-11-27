@@ -90,6 +90,14 @@ export function statusLine(status: Pick<SyncStatus<unknown>, 'configured' | 'syn
   return status.lastError === null ? when : `${when}. Could not reach the mailbox this time; it will try again.`
 }
 
+/** One mailbox's own line: its last sync and what it fetched, or a calm note when the last try failed. */
+export function accountLine(acc: { lastSync: string | null; lastError: string | null; fetched: number } | undefined, syncing: boolean): string {
+  if (syncing) return 'Syncing now'
+  if (acc === undefined) return 'Not synced yet'
+  const when = acc.lastSync === null ? 'Not synced yet' : `Last sync ${timeText(acc.lastSync)}, ${acc.fetched === 1 ? '1 new mail' : `${acc.fetched} new mails`}`
+  return acc.lastError === null ? when : `${when}. The last try did not work: ${acc.lastError.replace(/^\w+: /, '')}`
+}
+
 /** One entry per line; blanks and duplicates (case-insensitive) dropped. */
 export function parseRuleList(text: string): string[] {
   const seen = new Set<string>()
