@@ -95,7 +95,10 @@ export function CheatSheet({ open, onClose }: { open: boolean; onClose: () => vo
   return (
     <Modal open={open} onClose={onClose} labelledBy="keys-title">
       <div className="oz-keys">
-        <h2 id="keys-title">Calendar shortcuts</h2>
+        {/* Focus the heading (not Close at the bottom) so the list opens scrolled to its top. */}
+        <h2 id="keys-title" tabIndex={-1} autoFocus>
+          Calendar shortcuts
+        </h2>
         {SHORTCUT_GROUPS.map((group) => (
           <section key={group.title} aria-label={group.title}>
             <h3>{group.title}</h3>
@@ -112,7 +115,7 @@ export function CheatSheet({ open, onClose }: { open: boolean; onClose: () => vo
           </section>
         ))}
         <div className="scope-actions">
-          <Button variant="secondary" onClick={onClose} autoFocus>
+          <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
         </div>

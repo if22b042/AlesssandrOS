@@ -230,7 +230,8 @@ body[data-task-dragging] { cursor: grabbing; user-select: none; }
 .wk-card-note { font-size: var(--text-xs); }
 .wk-card-dot { display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: var(--space-xs); background: var(--block-colour, var(--goal-none)); }
 
-.oz-selbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); padding: var(--space-2xs) var(--space-sm); background: var(--color-paper-2); box-shadow: inset 3px 0 0 var(--color-accent); }
+/* Floats above the toast so selecting never shifts the grid under the pointer. */
+.oz-selbar { position: fixed; left: 50%; bottom: calc(var(--space-lg) + 3.5rem); transform: translateX(-50%); z-index: var(--z-toast); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); max-width: calc(100vw - 2 * var(--space-md)); padding: var(--space-2xs) var(--space-sm); background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule-2); box-shadow: inset 3px 0 0 var(--color-accent), var(--shadow-card); }
 .oz-selbar-count { font-weight: 600; margin-right: var(--space-sm); }
 
 .oz-quick { display: grid; gap: var(--space-2xs); flex: 1; min-width: 16rem; max-width: 40rem; }
