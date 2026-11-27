@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { firstWeeklyDate } from '../../shared/time'
 import type { Block, Goal, RecurrenceRule } from '../../shared/types'
 import { Button, Field } from '../ui'
 import { addDays, dateOf, daysBetween, formatTime, isoAt, minutesOf, parseTime } from './dates'
@@ -77,13 +78,21 @@ export function BlockEditor({ seed, goals, busy, error, onSave, onCancel, onDele
     setWeekdays((list) => (list.includes(day) ? list.filter((d) => d !== day) : [...list, day].sort((a, b) => a - b)))
   }
 
+  const isSeries = target?.seriesId !== undefined
+  // A new weekly series starts on its first chosen weekday; otherwise its first week shows nothing.
+  const firstDate = repeat === 'weekly' && !isSeries && date !== '' ? firstWeeklyDate(date, weekdays) : date
+  const firstDateHint =
+    firstDate !== date
+      ? `Not one of the chosen days: the first time is ${new Date(`${firstDate}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}.`
+      : undefined
+
   function submit(e: FormEvent): void {
     e.preventDefault()
     if (title.trim() === '') return setProblem('Give the block a title.')
     if (date === '' || Number.isNaN(startMin) || Number.isNaN(endMin)) return setProblem('Set a date, a start and an end.')
     const dayShift = Math.max(0, daysBetween(startDate, dateOf(Math.max(Date.parse(fields.end) - 1000, Date.parse(fields.start)))))
-    const endDate = addDays(date, dayShift)
-    const startIso = isoAt(date, startMin)
+    const endDate = addDays(firstDate, dayShift)
+    const startIso = isoAt(firstDate, startMin)
     const endIso = isoAt(endDate, endMin)
     if (Date.parse(endIso) <= Date.parse(startIso)) return setProblem('The end must be after the start.')
     const every = Math.max(1, Math.floor(Number(interval)) || 1)
@@ -114,7 +123,6 @@ export function BlockEditor({ seed, goals, busy, error, onSave, onCancel, onDele
   }
 
   const shown = problem ?? error
-  const isSeries = target?.seriesId !== undefined
 
   return (
     <form className="editor" onSubmit={submit} aria-labelledby="editor-title">
@@ -129,7 +137,7 @@ export function BlockEditor({ seed, goals, busy, error, onSave, onCancel, onDele
           onChange={setGoal}
         />
       </div>
-      <Field label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+      <Field label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required {...(firstDateHint ? { hint: firstDateHint } : {})} />
       <div className="editor-row">
         <Field label="Start" type="time" step={900} value={start} onChange={(e) => setStart(e.target.value)} required />
         <Field label="End" type="time" step={900} value={end} onChange={(e) => setEnd(e.target.value)} required />

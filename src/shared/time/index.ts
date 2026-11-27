@@ -214,6 +214,20 @@ export function isoWeek(date: string): { year: number; week: number } {
   return { year: isoYear, week }
 }
 
+/**
+ * First date on or after `date` (YYYY-MM-DD) whose ISO weekday (1 = Monday) is in `weekdays`.
+ * A weekly series must start on one of its weekdays, or its first week shows nothing.
+ * Returns `date` unchanged when `weekdays` is empty or already contains its weekday.
+ */
+export function firstWeeklyDate(date: string, weekdays: readonly number[]): string {
+  const start = dateParts(date)
+  for (let i = 0; i < 7; i++) {
+    const day = utcDate(Date.UTC(start.year, start.month - 1, start.day + i))
+    if (weekdays.includes(weekday(day))) return `${pad(day.year, 4)}-${pad(day.month, 2)}-${pad(day.day, 2)}`
+  }
+  return date
+}
+
 /** True if [start, end) overlaps any of the constraints (FR-ORA-16). */
 export function overlapsConstraint(start: string, end: string, constraints: Constraint[]): boolean {
   const from = parseMs(start)
