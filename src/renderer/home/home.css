@@ -22,7 +22,7 @@
 .dayline-label-time { font-size: var(--text-xs); color: var(--color-muted); }
 .dayline-done { color: var(--color-success); }
 @container (min-width: 6rem) { .dayline-label { display: block; } }
-.dayline-needle { position: absolute; top: 0; bottom: var(--space-lg); width: 2px; margin-left: -1px; background: var(--color-accent); pointer-events: none; }
+.dayline-needle { position: absolute; top: 0; bottom: var(--space-lg); width: 2px; margin-left: -1px; background: var(--color-accent); box-shadow: var(--glow-accent); border-radius: 2px; pointer-events: none; }
 .dayline-axis { position: relative; height: var(--space-md); font-size: var(--text-xs); color: var(--color-muted); }
 .dayline-tick { position: absolute; top: 0; transform: translateX(-50%); }
 .dayline-tick[data-edge="start"] { transform: none; }

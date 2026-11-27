@@ -1,7 +1,9 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body { overflow-x: clip; }
 html { scrollbar-color: var(--color-muted) var(--color-paper); scroll-padding-top: var(--space-3xl); }
-body { margin: 0; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); line-height: 1.55; -webkit-font-smoothing: antialiased; caret-color: var(--color-accent); }
+body { margin: 0; min-height: 100vh; color: var(--color-ink); background-color: var(--color-paper); background-image: radial-gradient(60rem 40rem at 12% -10%, color-mix(in oklab, var(--aurora-a) 38%, transparent), transparent 60%), radial-gradient(50rem 36rem at 96% 8%, color-mix(in oklab, var(--aurora-b) 30%, transparent), transparent 62%), radial-gradient(44rem 34rem at 60% 110%, color-mix(in oklab, var(--aurora-c) 18%, transparent), transparent 65%), linear-gradient(oklch(100% 0 0 / 0.035) 1px, transparent 1px), linear-gradient(90deg, oklch(100% 0 0 / 0.035) 1px, transparent 1px); background-size: auto, auto, auto, 48px 48px, 48px 48px; background-attachment: fixed; font-family: var(--font-body); font-size: var(--text-md); line-height: 1.55; -webkit-font-smoothing: antialiased; caret-color: var(--color-accent); }
+.glass { background: var(--color-paper-2); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge), var(--shadow-card); border-radius: var(--radius-card); }
+@media (prefers-reduced-motion: no-preference) { @keyframes aurora-drift { 0% { background-position: 0 0, 0 0, 0 0, 0 0, 0 0; } 100% { background-position: 40px -30px, -30px 20px, 20px 10px, 0 0, 0 0; } } body { animation: aurora-drift 28s ease-in-out infinite alternate; } }
 ::selection { background: color-mix(in oklab, var(--color-accent) 22%, transparent); color: var(--color-ink); }
 :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.16em; }

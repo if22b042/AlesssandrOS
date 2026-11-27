@@ -1,7 +1,7 @@
 # AlessandrOS design system
 
-Locked system for every screen. Built with the Hallmark skill (app-screen scope) and the frontend-chain rules.
-Tokens: `src/renderer/styles/tokens.css` (theme Midnight) · base rules: `src/renderer/styles/base.css` ·
+Locked system for every screen. Theme **Aurora** (replaces Midnight, user request 2026-11-27: Apple-like, over the top, blur and glow).
+Tokens: `src/renderer/styles/tokens.css` · base rules and net/aurora background: `src/renderer/styles/base.css` · glass: `.glass` class ·
 font: Mona Sans variable (bundled from `@fontsource-variable/mona-sans`, no network).
 
 ## Setup answers (self-answered in an autonomous run, 2026-11-26; the user may change any of them)
@@ -12,10 +12,11 @@ font: Mona Sans variable (bundled from `@fontsource-variable/mona-sans`, no netw
   huge expanded light numerals (the clock, the day, the countdown), dark square surfaces, one cold azure signal.
 
 ## Theme: Midnight (dealt 2/3, seed personal-full-screen-desktop-app-f61f·c3f07601·2026-11-26·r0)
-Midnight-blue ground to every edge, cool white ink, Mona Sans: **expanded 125% at weight 300** for heads and the big
-figures, normal width 400/500 for reading and controls. Surfaces are square (radius 0) steps of lightness
-paper → paper-2 → paper-3; a lifted surface takes `--shadow-card`. 1px `--color-rule` only between rows.
-No glass, no blur, no glow, no gradients, no rounded corners, no light sections.
+Deep ink-violet ground with aurora gradient light and a faint net grid behind everything (drifts slowly, off under
+reduced motion). Cool white ink, Mona Sans: **expanded 115% at weight 300** for heads and big figures, normal
+width 400/500 for controls. Surfaces are frosted glass (`--color-paper-2` + `--glass-blur` + `--glass-edge`), radius
+22px. The azure accent glows (`--glow-accent`) on the "now" needle and focus. 1px `--color-rule` between rows.
+Still no light sections.
 
 ## The signature
 **The night clock and the day line.** On Home the current time is set in the expanded 300 cut at up to twice
