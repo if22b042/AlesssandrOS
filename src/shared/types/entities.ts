@@ -232,6 +232,10 @@ export const suggestionSchema = z.object({
 })
 export type Suggestion = z.infer<typeof suggestionSchema>
 
+/** Body parts on the watch's gym screen, in display order; unknown exercises go under `Other` (P9). */
+export const WATCH_BODY_PARTS = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Other'] as const
+export type WatchBodyPart = (typeof WATCH_BODY_PARTS)[number]
+
 export const settingsSchema = z.object({
   ...baseShape,
   type: z.literal('settings'),
@@ -273,6 +277,14 @@ export const settingsSchema = z.object({
       notifyAfterMin: z.number().min(1).max(240),
       fullscreenAfterMin: z.number().min(1).max(240),
       allowed: z.record(z.string(), z.array(z.string())),
+    })
+    .optional(),
+  /** Garmin watch (P9): ntfy focus pushes (empty URL = off) and the user's exercise -> body-part list. The access key lives in the secret store. */
+  watch: z
+    .object({
+      ntfyUrl: z.string().max(300),
+      ntfyTopic: z.string().max(100),
+      bodyParts: z.record(z.string().trim().min(1).max(80), z.enum(WATCH_BODY_PARTS)),
     })
     .optional(),
 })

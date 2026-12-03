@@ -10,6 +10,7 @@ import type { ExecuteRequest, ExecuteResponse, InterpretResponse, PendingCommand
 import type { DataChange, ListFilter, NewEntityFile } from '../../main/data/DataStore'
 import type { ManualGame } from '../../main/games/types'
 import type { PhoneStatus } from '../../main/sync/types'
+import type { WatchStatus } from '../../main/watch/types'
 import type { ConflictKeep, RestorePreview, SyncConflict } from '../history/types'
 import type { BackupInfo, FileDiff, HistoryEntry, IntegrityReport } from '../../main/history/HistoryService'
 import type {
@@ -245,6 +246,10 @@ export const CHANNELS = {
     newCode: 'phone:new-code',
     revoke: 'phone:revoke',
   },
+  watch: {
+    status: 'watch:status',
+    newKey: 'watch:new-key',
+  },
 } as const
 
 export interface IpcContract {
@@ -416,6 +421,10 @@ export interface IpcContract {
   'phone:set-enabled': { request: { enabled: boolean }; response: PhoneStatus }
   'phone:new-code': { request: undefined; response: PhoneStatus }
   'phone:revoke': { request: { id: string }; response: PhoneStatus }
+
+  /** Garmin watch API (P9). The key is returned only by `watch:new-key`, once; there is no read channel (BR-05). */
+  'watch:status': { request: undefined; response: WatchStatus }
+  'watch:new-key': { request: undefined; response: { key: string; status: WatchStatus } }
 }
 
 export type IpcChannel = keyof IpcContract
