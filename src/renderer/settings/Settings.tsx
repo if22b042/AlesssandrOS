@@ -4,6 +4,7 @@ import { Button, ErrorState, Field, Skeleton, Switch } from '../ui'
 import { DataSafety } from '../history'
 import { Accounts } from './Accounts'
 import { Phone } from './Phone'
+import { Watch } from './Watch'
 import './settings.css'
 
 type Patch = Partial<Omit<SettingsEntity, 'id' | 'type' | 'created' | 'updated' | 'device'>>
@@ -156,6 +157,8 @@ export function Settings() {
           <Accounts settings={settings} onSettings={setSettings} />
 
           <Phone />
+
+          <Watch settings={settings} onSettings={setSettings} />
 
           <DataSafety settings={settings} onSettings={setSettings} />
 

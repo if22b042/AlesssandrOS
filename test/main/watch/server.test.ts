@@ -71,6 +71,7 @@ describe('watch server', () => {
   it('refuses bodies over 64 KB', async () => {
     const big = JSON.stringify({ pad: 'x'.repeat(70 * 1024) })
     expect((await fetch(url(`/watch/workout?k=${KEY}`), { method: 'POST', body: big })).status).toBe(413)
+    expect((await fetch(url('/watch/workout?k=bad'), { method: 'POST', body: big })).status).toBe(403)
   })
 
   it('binds 127.0.0.1 only', () => {

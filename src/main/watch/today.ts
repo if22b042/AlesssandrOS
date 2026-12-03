@@ -33,12 +33,12 @@ export function buildToday(all: Block[], milestones: Record<string, unknown>[], 
   const nowMs = now.getTime()
   const today = viennaDay(now)
   const tomorrow = addDays(today, 1)
-  const usable = concreteBlocks(all, today, tomorrow)
+  const usable = concreteBlocks(all, addDays(today, -1), tomorrow)
     .filter((b) => b.status !== 'cancelled' && b.allDay !== true)
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
 
   const blocks = usable
-    .filter((b) => viennaDay(b.start) === today && Date.parse(b.end) > nowMs)
+    .filter((b) => viennaDay(b.start) <= today && Date.parse(b.end) > nowMs)
     .slice(0, MAX_BLOCKS)
     .map((b) => ({ t: shorten(b.title, 14), r: shorten(b.location ?? '', 8), s: epoch(b.start), e: epoch(b.end), k: b.kind }))
 

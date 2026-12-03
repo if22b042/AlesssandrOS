@@ -86,6 +86,24 @@ npm run dist
 This creates `dist\AlessandrOS-Setup-0.1.0.exe`. Run it (Windows SmartScreen warns because the app is not signed:
 "More info" → "Run anyway"). Your real data then lives in `A:\Documents\AlessandrOS-data`. Details: `docs/INSTALL.md`.
 
+## Watch API (Phase 9, 2026-12-03, branch `claude/p9-watch-api-4745fd`, not merged)
+
+The app now answers the Garmin watch (Carmine) on `http://127.0.0.1:47840`, this PC only: today's blocks, tomorrow's
+first block and the next 3 Moodle deadlines (`/watch/today`), the gym list by body part (`/watch/gym`), and workout
+uploads from the watch (`POST /watch/workout`, stored as normal private workouts, never twice). At the start and end of
+each **study** block it sends a "Focus" push to your ntfy server. Plan and decisions:
+`docs/superpowers/plans/2026-12-03-watch-api.md`. Not tried yet with the real watch or a real ntfy server.
+
+To set it up:
+1. Settings → Watch → **Make key**, copy it into the watch's settings (it is shown only once; "New key" replaces it).
+2. Expose it to the watch through Tailscale:
+   ```powershell
+   tailscale serve --bg --set-path /aos http://127.0.0.1:47840
+   ```
+   The app answers both with and without the `/aos` prefix, so it works however Tailscale forwards the path.
+3. Settings → Watch → Focus pushes: your ntfy address (e.g. `http://127.0.0.1:8090`) and topic. Empty = off.
+4. Settings → Watch → Body parts: pick a body part for each exercise (anything not set goes under "Other").
+
 ## Still to come
 
 - First real-account runs together with you (Moodle, Gmail, FHTW mail and calendar, CIS file) and fixes from what we see.

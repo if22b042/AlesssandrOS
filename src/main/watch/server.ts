@@ -150,7 +150,9 @@ export class WatchServer {
     } catch (e) {
       if (e instanceof TooLarge) {
         res.setHeader('Connection', 'close')
-        this.send(res, 413, { error: 'too large' })
+        const given = new URL(req.url ?? '/', 'http://watch.invalid').searchParams.get('k') ?? ''
+        if (keyMatches(given, this.options.key())) this.send(res, 413, { error: 'too large' })
+        else this.send(res, 403, { error: 'forbidden' })
         req.resume()
         return
       }

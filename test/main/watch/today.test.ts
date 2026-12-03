@@ -51,6 +51,12 @@ describe('buildToday', () => {
     expect(doc.blocks.map((b) => b.t)).toEqual(['B0', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7'])
   })
 
+  it('includes a block that began yesterday and is still running', () => {
+    const late = block(1, 'Night study', '2026-12-02T23:00+01:00', '2026-12-03T00:30+01:00', { kind: 'study' })
+    const doc = buildToday([late], [], new Date('2026-12-02T23:15:00Z')) // 00:15 Vienna
+    expect(doc.blocks.map((b) => b.t)).toEqual(['Night study'])
+  })
+
   it('expands recurring blocks', () => {
     const series = block(1, 'Weekly lecture', '2026-11-26T13:00+01:00', '2026-11-26T14:30+01:00', {
       recurrence: { freq: 'weekly', interval: 1, byWeekday: [4], exceptions: [] },
