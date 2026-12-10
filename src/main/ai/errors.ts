@@ -5,6 +5,8 @@ export class ProviderUnavailableError extends Error {
   constructor(
     message: string,
     readonly provider: Provider,
+    /** 'limit': the provider's usage limit is reached (the layer may then use the fallback). */
+    readonly reason?: 'limit',
   ) {
     super(message)
     this.name = 'ProviderUnavailableError'

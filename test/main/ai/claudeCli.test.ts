@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { GatedRequest } from '../../../src/main/ai/AiLayer'
-import { ProviderError } from '../../../src/main/ai/errors'
+import { ProviderError, ProviderUnavailableError } from '../../../src/main/ai/errors'
 import { createAiLayer } from '../../../src/main/ai/layer'
 import { createClaudeCliProvider } from '../../../src/main/ai/providers/claudeCli'
 import type { ExecFileCallback, ExecFileFn } from '../../../src/main/ai/providers/types'
@@ -219,5 +219,17 @@ describe('claude CLI provider: staged attachments', () => {
     })
     await p.send(gated({ attachments: pdfs(['a.pdf']) }))
     expect(codes).toEqual(['cleanup-failed'])
+  })
+})
+
+describe('claude CLI provider: limit', () => {
+  it("limit result sets reason 'limit'", async () => {
+    const execFile = ((_f: string, _a: readonly string[], _o: unknown, cb: ExecFileCallback) => {
+      queueMicrotask(() => cb(null, JSON.stringify({ is_error: true, result: 'Claude usage limit reached' }), ''))
+      return { stdin: { write() {}, on() {}, end() {} } }
+    }) as ExecFileFn
+    const err = await createClaudeCliProvider({ execFile }).send(gated()).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ProviderUnavailableError)
+    expect((err as ProviderUnavailableError).reason).toBe('limit')
   })
 })

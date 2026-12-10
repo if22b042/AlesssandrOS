@@ -119,7 +119,7 @@ export function createClaudeCliProvider(opts: ClaudeCliOptions): ClaudeProvider 
                 return
               }
               if (parsed.is_error === true || err) {
-                if (/limit/i.test(parsed.result)) reject(new ProviderUnavailableError('Claude usage limit reached, will retry later', 'claude'))
+                if (/limit/i.test(parsed.result)) reject(new ProviderUnavailableError('Claude usage limit reached, will retry later', 'claude', 'limit'))
                 else if (/log\s?in|not logged|authenticat|api key/i.test(parsed.result)) reject(new ProviderUnavailableError('Claude CLI is not signed in', 'claude'))
                 else reject(new ProviderError('cli-failed', 'Claude CLI reported an error'))
                 return
