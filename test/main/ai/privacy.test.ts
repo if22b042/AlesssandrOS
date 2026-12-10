@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AiInputPart } from '../../../src/main/ai/AiLayer'
 import { createAiLayer } from '../../../src/main/ai/layer'
-import { isPrivateSource, leaksPrivateText } from '../../../src/main/ai/privacyGate'
+import { createPrivacyGate, isPrivateSource, leaksPrivateText } from '../../../src/main/ai/privacyGate'
 import { NEUTRAL, PRIVATE_TEXT, makeFakes, sharesRun, tmpLog } from './helpers'
 
 const PUBLIC_TEXT = 'Explain the difference between BFS and DFS for the algorithms course.'
@@ -71,6 +71,19 @@ describe('privacy gate (BR-02)', () => {
     expect(sent).not.toContain('Zanzibar')
     expect(sent).toContain(NEUTRAL)
     expect(f.localPrompts).toHaveLength(1)
+  })
+
+  it('gate flags reducedByLocal only when a private part was reduced', async () => {
+    let calls = 0
+    const gate = createPrivacyGate({ complete: async () => ((calls++), { text: NEUTRAL }) })
+    const study: AiInputPart = { source: 'uni-study', text: PRIVATE_TEXT }
+    const onlyStudy = await gate.prepare({ task: 'umberto-ask', input: [study] }, 'claude')
+    expect(onlyStudy.input).toContain(PRIVATE_TEXT)
+    expect(onlyStudy.reducedByLocal).toBe(false)
+    expect(calls).toBe(0)
+    const mixed = await gate.prepare({ task: 'umberto-ask', input: [study, { source: 'thought', text: PRIVATE_TEXT }] }, 'claude')
+    expect(mixed.reducedByLocal).toBe(true)
+    expect(calls).toBe(1)
   })
 
   it('treats a part with a missing source as private', async () => {
