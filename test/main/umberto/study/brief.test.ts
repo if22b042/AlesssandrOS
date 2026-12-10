@@ -1,0 +1,179 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AiRequest } from '../../../../src/main/ai/AiLayer'
+import { applyTopicMap, createBriefUpdater, readBrief, serializeBrief, updateBrief, type Brief, type Topic } from '../../../../src/main/umberto/study/brief'
+import type { StudyEnv } from '../../../../src/main/umberto/study/digest'
+import { serializeDigest } from '../../../../src/main/umberto/study/digest-format'
+import { briefPathFor, digestPathFor } from '../../../../src/main/umberto/study/paths'
+
+let root: string
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'brief-'))
+})
+afterEach(() => rm(root, { recursive: true, force: true }))
+
+const COURSE = 'WS2026/maths'
+const t = (id: string, title = id, pages: Topic['pages'] = []): Topic => ({ id, title, summary: `about ${title}`, pages })
+const briefAbs = (): string => join(root, 'uni', ...briefPathFor(COURSE).split('/'))
+
+async function writeDigest(pdf: string, topics: string[][]): Promise<void> {
+  const abs = join(root, 'uni', ...digestPathFor(pdf).split('/'))
+  await mkdir(join(abs, '..'), { recursive: true })
+  const items = topics.map((tp, i) => ({ page: i + 1, text: 'SECRET PAGE TEXT', formulas: ['x'], figures: [], topics: tp }))
+  await writeFile(abs, serializeDigest({ source: pdf, hash: 'h', pages: items.length, mode: 'visual', made: 'm', items }))
+}
+
+function env(answer: string | null, over: Partial<StudyEnv> = {}): { e: StudyEnv; calls: AiRequest[] } {
+  const calls: AiRequest[] = []
+  const e: StudyEnv = {
+    dataRoot: root,
+    ai: {
+      async run(req) {
+        calls.push(req)
+        return answer === null ? { ok: false, provider: 'claude', error: 'x', durationMs: 1 } : { ok: true, provider: 'claude', output: answer, durationMs: 1 }
+      },
+    },
+    now: () => new Date('2026-12-10T10:00:00Z'),
+    pdfText: async () => ({ count: 1, texts: new Map() }),
+    exams: async () => [],
+    splitPdf: async (abs) => ({ absPath: abs, cleanup: async () => {} }),
+    fallbackActive: () => false,
+    ...over,
+  }
+  return { e, calls }
+}
+
+describe('applyTopicMap', () => {
+  const old = [t('t_aaaaaaaa'), t('t_bbbbbbbb'), t('t_cccccccc')]
+  const mk = (x: Partial<Parameters<typeof applyTopicMap>[1][number]> & { title: string }) => ({ summary: 's', pages: [], ...x })
+
+  it('keeps ids and updates content', () => {
+    const out = applyTopicMap(old, [mk({ id: 't_bbbbbbbb', title: 'B2' })])
+    expect(out).toHaveLength(1)
+    expect(out[0]).toMatchObject({ id: 't_bbbbbbbb', title: 'B2' })
+  })
+  it('gives new topics a fresh t_ id of 8 lowercase alphanumerics', () => {
+    const out = applyTopicMap(old, [mk({ title: 'new' }), mk({ title: 'new2' })])
+    expect(out[0]?.id).toMatch(/^t_[a-z0-9]{8}$/)
+    expect(out[1]?.id).toMatch(/^t_[a-z0-9]{8}$/)
+    expect(out[0]?.id).not.toBe(out[1]?.id)
+  })
+  it('a split topic: first part keeps the old id, the rest are new', () => {
+    const out = applyTopicMap(old, [mk({ id: 't_aaaaaaaa', title: 'A1' }), mk({ id: 't_aaaaaaaa', title: 'A2' })])
+    expect(out[0]?.id).toBe('t_aaaaaaaa')
+    expect(out[1]?.id).toMatch(/^t_[a-z0-9]{8}$/)
+    expect(out[1]?.id).not.toBe('t_aaaaaaaa')
+  })
+  it('a merged topic takes the first from id', () => {
+    const out = applyTopicMap(old, [mk({ from: ['t_bbbbbbbb', 't_cccccccc'], title: 'BC' })])
+    expect(out[0]?.id).toBe('t_bbbbbbbb')
+  })
+  it('an unknown id counts as new', () => {
+    expect(applyTopicMap(old, [mk({ id: 't_zzzzzzzz', title: 'x' })])[0]?.id).not.toBe('t_zzzzzzzz')
+  })
+})
+
+describe('updateBrief', () => {
+  it('sends topics (not page text) in one umberto-brief call and stores brief.md', async () => {
+    await writeDigest('WS2026/maths/l1.pdf', [['limits', 'epsilon-delta'], ['continuity']])
+    await writeDigest('WS2026/maths/l2.pdf', [['derivatives']])
+    await writeDigest('WS2026/other/x.pdf', [['unrelated']])
+    const { e, calls } = env(
+      JSON.stringify([
+        { title: 'Limits', summary: 'sum', pages: [{ file: 'WS2026/maths/l1.pdf', pages: [1, 2] }] },
+        { title: 'Derivatives', summary: 'd', pages: [{ file: 'WS2026/maths/l2.pdf', pages: [1] }] },
+      ]),
+      { exams: async () => [{ course: 'maths', date: '2027-02-01' }, { course: 'WS2026/maths', date: '2027-01-15' }, { course: 'maths', date: '2026-01-01' }] },
+    )
+    const brief = await updateBrief(e, COURSE)
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.task).toBe('umberto-brief')
+    const sent = calls[0]?.input.map((p) => p.text).join('\n') ?? ''
+    expect(sent).toContain('limits')
+    expect(sent).toContain('derivatives')
+    expect(sent).toContain('l1.pdf')
+    expect(sent).not.toContain('SECRET PAGE TEXT')
+    expect(sent).not.toContain('unrelated')
+    expect(brief.topics.map((x) => x.title)).toEqual(['Limits', 'Derivatives'])
+    expect(brief.exam).toBe('2027-01-15')
+    expect(brief.made).toBe('2026-12-10T10:00:00.000Z')
+    const raw = await readFile(briefAbs(), 'utf8')
+    expect(raw.startsWith('---\n')).toBe(true)
+    expect(await readBrief(root, COURSE)).toEqual(brief)
+  })
+
+  it('keeps ids on the second run and leaves weak, mistakes, connections and examInfo unchanged', async () => {
+    await writeDigest('WS2026/maths/l1.pdf', [['limits']])
+    const b1 = await updateBrief(env(JSON.stringify([{ title: 'Limits', summary: 's', pages: [] }])).e, COURSE)
+    const stored: Brief = { ...b1, weak: ['limits'], mistakes: 'sign errors', connections: 'c', examInfo: 'open book' }
+    await writeFile(briefAbs(), serializeBrief(stored))
+    const second = env(JSON.stringify([{ id: b1.topics[0]?.id, title: 'Limits (rev)', summary: 's2', pages: [] }, { title: 'Extra', summary: 'e', pages: [] }]))
+    const b2 = await updateBrief(second.e, COURSE)
+    expect(second.calls[0]?.input.map((p) => p.text).join('\n')).toContain(b1.topics[0]?.id)
+    expect(b2.topics[0]?.id).toBe(b1.topics[0]?.id)
+    expect(b2.topics).toHaveLength(2)
+    expect(b2.weak).toEqual(['limits'])
+    expect(b2.mistakes).toBe('sign errors')
+    expect(b2.connections).toBe('c')
+    expect(b2.examInfo).toBe('open book')
+  })
+
+  it('parses a fenced answer with prose and drops invalid items', async () => {
+    await writeDigest('WS2026/maths/l1.pdf', [['limits']])
+    const { e } = env('Here you go:\n```json\n[{"title":"Ok","summary":"s","pages":[]},{"nope":1},{"title":"","summary":"x","pages":[]}]\n```')
+    const b = await updateBrief(e, COURSE)
+    expect(b.topics.map((x) => x.title)).toEqual(['Ok'])
+  })
+
+  it('keeps the old brief when the AI fails or answers nothing usable', async () => {
+    await writeDigest('WS2026/maths/l1.pdf', [['limits']])
+    const b1 = await updateBrief(env(JSON.stringify([{ title: 'Limits', summary: 's', pages: [] }])).e, COURSE)
+    expect(await updateBrief(env(null).e, COURSE)).toEqual(b1)
+    expect(await updateBrief(env('sorry, no').e, COURSE)).toEqual(b1)
+    expect(await readBrief(root, COURSE)).toEqual(b1)
+  })
+
+  it('readBrief is null for a missing or invalid file', async () => {
+    expect(await readBrief(root, COURSE)).toBeNull()
+    await mkdir(join(briefAbs(), '..'), { recursive: true })
+    await writeFile(briefAbs(), '---\ncourse: x\n---\nno json here')
+    expect(await readBrief(root, COURSE)).toBeNull()
+  })
+})
+
+describe('createBriefUpdater', () => {
+  it('runs updateBrief once per course after 2 quiet minutes', async () => {
+    vi.useFakeTimers()
+    try {
+      await writeDigest('WS2026/maths/l1.pdf', [['limits']])
+      const { e, calls } = env(JSON.stringify([{ title: 'Limits', summary: 's', pages: [] }]))
+      const u = createBriefUpdater(e)
+      u.digestDone('WS2026/maths/l1.pdf')
+      await vi.advanceTimersByTimeAsync(90_000)
+      u.digestDone('WS2026/maths/l2.pdf')
+      await vi.advanceTimersByTimeAsync(90_000)
+      expect(calls).toHaveLength(0)
+      await vi.advanceTimersByTimeAsync(31_000)
+      // updateBrief reads real files, so give it real time to reach the AI call.
+      await vi.waitFor(() => expect(calls).toHaveLength(1))
+      await vi.advanceTimersByTimeAsync(300_000)
+      expect(calls).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a failing update does not throw', async () => {
+    vi.useFakeTimers()
+    try {
+      const { e } = env('x', { ai: { run: async () => Promise.reject(new Error('boom')) } })
+      await writeDigest('WS2026/maths/l1.pdf', [['limits']])
+      createBriefUpdater(e, { delayMs: 10 }).digestDone('WS2026/maths/l1.pdf')
+      await vi.advanceTimersByTimeAsync(50)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

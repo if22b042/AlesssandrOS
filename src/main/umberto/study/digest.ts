@@ -200,7 +200,7 @@ async function semesterPdfs(env: StudyEnv): Promise<string[]> {
   return out
 }
 
-export function createDigestQueue(env: StudyEnv): DigestQueue {
+export function createDigestQueue(env: StudyEnv, opts: { onDone?: (pdfPath: string) => void } = {}): DigestQueue {
   const canSplit = env.canSplit ?? ((pages: number) => pages <= CHUNK_PAGES)
   /** Most recent `prioritise` first. Entries leave when the file was handled or is not eligible. */
   const prioritised: string[] = []
@@ -288,6 +288,11 @@ export function createDigestQueue(env: StudyEnv): DigestQueue {
       const next = todo[0] as string
       try {
         await makeDigest(env, next)
+        try {
+          opts.onDone?.(next)
+        } catch {
+          /* a failing listener never stops the queue */
+        }
       } catch {
         /* calm: this file is tried again at the next scan; the others go on */
       }

@@ -1,0 +1,274 @@
+/** Subject brief: the topic list of a course with stable ids, built by Claude from all lecture digests' topics (Umberto step 1). */
+import { randomInt } from 'node:crypto'
+import { readdir } from 'node:fs/promises'
+import { z } from 'zod'
+import { parseFile, serializeFile } from '../../data/frontmatter'
+import { readFileOrNull, writeFileAtomic } from '../../wiring/util'
+import { parseCourseId, resolveInUni } from '../paths'
+import type { StudyEnv } from './digest'
+import { parseDigest } from './digest-format'
+import { briefPathFor, studyDirFor } from './paths'
+import { BRIEF_INSTRUCTION } from './prompts'
+
+export interface Topic {
+  id: string
+  title: string
+  summary: string
+  /** `file` is the lecture PDF path relative to `uni/`. */
+  pages: { file: string; pages: number[] }[]
+}
+
+export interface Brief {
+  course: string
+  made: string
+  exam?: string
+  /** Filled in step 2. */
+  examInfo: string
+  topics: Topic[]
+  connections: string
+  weak: string[]
+  mistakes: string
+}
+
+export interface TopicAnswer {
+  id?: string
+  from?: string[]
+  title: string
+  summary: string
+  pages: Topic['pages']
+}
+
+const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789'
+const newId = (): string => 't_' + Array.from({ length: 8 }, () => ID_CHARS[randomInt(ID_CHARS.length)]).join('')
+
+/**
+ * Maps the new topic list onto the old one so ids stay stable: an answer item keeps its own old `id`, else takes the
+ * first unused old id of `from`, else (new topic, or the second part of a split) gets a fresh id.
+ */
+export function applyTopicMap(old: Topic[], answer: TopicAnswer[]): Topic[] {
+  const known = new Set(old.map((t) => t.id))
+  const used = new Set<string>()
+  const claim = (id: string | undefined): string | undefined => {
+    if (id === undefined || !known.has(id) || used.has(id)) return undefined
+    used.add(id)
+    return id
+  }
+  return answer.map((a) => {
+    let id = claim(a.id)
+    for (const f of a.from ?? []) {
+      if (id !== undefined) break
+      id = claim(f)
+    }
+    if (id === undefined) {
+      do id = newId()
+      while (known.has(id) || used.has(id))
+      used.add(id)
+    }
+    return { id, title: a.title, summary: a.summary, pages: a.pages }
+  })
+}
+
+const topicSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  summary: z.string(),
+  pages: z.array(z.object({ file: z.string(), pages: z.array(z.number().int().positive()) })),
+})
+const dataSchema = z.object({
+  examInfo: z.string(),
+  topics: z.array(topicSchema),
+  connections: z.string(),
+  weak: z.array(z.string()),
+  mistakes: z.string(),
+})
+const metaSchema = z.object({ course: z.string(), made: z.string(), exam: z.string().optional() })
+
+const FENCE = '\n```json\n'
+
+/** Markdown with frontmatter (course, made, exam), a readable topic list, and the full structure as a fenced json block. */
+export function serializeBrief(b: Brief): string {
+  const { course, made, exam, ...data } = b
+  const readable = [`# Brief: ${course}`, '', ...b.topics.map((t) => `- **${t.title}** (${t.id}): ${t.summary.replace(/\s*\n\s*/g, ' ')}`)]
+  const body = `${readable.join('\n')}\n${FENCE}${JSON.stringify(data, null, 2)}\n\`\`\`\n`
+  return serializeFile({ course, made, exam }, body)
+}
+
+/** Parses a brief file; null when the frontmatter or the json block is missing or invalid. */
+export function parseBrief(md: string): Brief | null {
+  try {
+    const file = parseFile(md)
+    const meta = metaSchema.parse(file.data)
+    const start = file.body.lastIndexOf(FENCE)
+    const end = file.body.lastIndexOf('\n```')
+    if (start < 0 || end <= start) return null
+    const data = dataSchema.parse(JSON.parse(file.body.slice(start + FENCE.length, end)))
+    return { ...meta, ...data }
+  } catch {
+    return null
+  }
+}
+
+export async function readBrief(dataRoot: string, courseId: string): Promise<Brief | null> {
+  const raw = await readFileOrNull(resolveInUni(dataRoot, briefPathFor(courseId)))
+  return raw === null ? null : parseBrief(raw)
+}
+
+const answerSchema = z.object({
+  id: z.string().optional(),
+  from: z.array(z.string()).optional(),
+  title: z.string().trim().min(1),
+  summary: z.string().default(''),
+  pages: z.array(z.object({ file: z.string(), pages: z.array(z.number().int().positive()) })).default([]),
+})
+
+/** The first JSON array in the text (fenced or not) that parses. */
+function firstJsonArray(text: string): unknown[] | null {
+  for (let i = text.indexOf('['); i >= 0; i = text.indexOf('[', i + 1)) {
+    let depth = 0
+    let inString = false
+    for (let j = i; j < text.length; j++) {
+      const c = text[j]
+      if (inString) {
+        if (c === '\\') j++
+        else if (c === '"') inString = false
+      } else if (c === '"') inString = true
+      else if (c === '[') depth++
+      else if (c === ']' && --depth === 0) {
+        try {
+          const v: unknown = JSON.parse(text.slice(i, j + 1))
+          if (Array.isArray(v)) return v
+        } catch {
+          /* not JSON: try the next '[' */
+        }
+        break
+      }
+    }
+  }
+  return null
+}
+
+/** Valid items of the answer; pages are limited to the known lecture files. */
+function parseAnswer(text: string, files: Set<string>): TopicAnswer[] {
+  const out: TopicAnswer[] = []
+  for (const item of firstJsonArray(text) ?? []) {
+    const r = answerSchema.safeParse(item)
+    if (!r.success) continue
+    out.push({ ...r.data, pages: r.data.pages.filter((p) => files.has(p.file) && p.pages.length > 0) })
+  }
+  return out
+}
+
+/** Nearest exam today or later for the course (`course` of an exam is a course id or its folder name). */
+async function nearestExam(env: StudyEnv, courseId: string): Promise<string | undefined> {
+  const name = courseId.split('/')[1] ?? ''
+  const today = env.now().toISOString().slice(0, 10)
+  let exams: { course: string; date: string }[]
+  try {
+    exams = await env.exams()
+  } catch {
+    return undefined
+  }
+  let best: string | undefined
+  for (const { course, date } of exams) {
+    if (date < today) continue
+    if (course.toLowerCase() !== courseId.toLowerCase() && course.toLowerCase() !== name.toLowerCase()) continue
+    if (best === undefined || date < best) best = date
+  }
+  return best
+}
+
+interface Lecture {
+  file: string
+  lines: string[]
+}
+
+/** The topics of every digest of the course, one line per page that has topics. Page text is never read out. */
+async function lectures(env: StudyEnv, courseId: string): Promise<Lecture[]> {
+  const dir = resolveInUni(env.dataRoot, [studyDirFor(courseId), 'digests'].join('/'))
+  let names: string[]
+  try {
+    names = (await readdir(dir)).filter((n) => n.toLowerCase().endsWith('.md')).sort()
+  } catch {
+    return []
+  }
+  const out: Lecture[] = []
+  for (const name of names) {
+    const md = await readFileOrNull(resolveInUni(env.dataRoot, [studyDirFor(courseId), 'digests', name].join('/')))
+    const digest = md === null ? null : parseDigest(md)
+    if (!digest) continue
+    const lines = digest.items.filter((p) => p.topics.length > 0).map((p) => `p.${p.page}: ${p.topics.join(', ')}`)
+    out.push({ file: digest.source, lines })
+  }
+  return out
+}
+
+const emptyBrief = (course: string, made: string): Brief => ({ course, made, examInfo: '', topics: [], connections: '', weak: [], mistakes: '' })
+
+/**
+ * Rebuilds the topic list from all lecture digests of the course (one `umberto-brief` call) and stores `brief.md`.
+ * If the AI fails or answers nothing usable the old brief stays as it is and is returned.
+ */
+export async function updateBrief(env: StudyEnv, courseId: string): Promise<Brief> {
+  parseCourseId(courseId)
+  const old = await readBrief(env.dataRoot, courseId)
+  const made = env.now().toISOString()
+  const base = old ?? emptyBrief(courseId, made)
+  const lecs = await lectures(env, courseId)
+  if (lecs.length === 0) return base
+  const exam = await nearestExam(env, courseId)
+
+  const lectureText = lecs.map((l) => [`Lecture file: ${l.file}`, ...l.lines].join('\n')).join('\n\n')
+  const oldText = base.topics.length === 0 ? '(none yet)' : base.topics.map((t) => `${t.id} | ${t.title} | ${t.summary.replace(/\s*\n\s*/g, ' ')}`).join('\n')
+  const res = await env.ai.run({
+    task: 'umberto-brief',
+    input: [
+      { source: 'instruction', text: BRIEF_INSTRUCTION },
+      { source: 'uni-study', text: `Lectures and their topics per page:\n\n${lectureText}\n\nOld topic list (id | title | summary):\n${oldText}` },
+    ],
+  })
+  if (!res.ok) return base
+  const answer = parseAnswer(res.output ?? '', new Set(lecs.map((l) => l.file)))
+  if (answer.length === 0) return base
+
+  const next: Brief = { ...base, made, topics: applyTopicMap(base.topics, answer) }
+  if (exam === undefined) delete next.exam
+  else next.exam = exam
+  await writeFileAtomic(resolveInUni(env.dataRoot, briefPathFor(courseId)), serializeBrief(next))
+  return next
+}
+
+export interface BriefUpdaterOptions {
+  delayMs?: number
+  setTimer?: (fn: () => void, ms: number) => unknown
+  clearTimer?: (handle: unknown) => void
+}
+
+/** Updates a course's brief once its digests have been quiet for `delayMs` (default 2 minutes). Failures are swallowed. */
+export function createBriefUpdater(env: StudyEnv, opts: BriefUpdaterOptions = {}): { digestDone(pdfPath: string): void } {
+  const delay = opts.delayMs ?? 120_000
+  const setTimer = opts.setTimer ?? ((fn, ms) => setTimeout(fn, ms))
+  const clearTimer = opts.clearTimer ?? ((h) => clearTimeout(h as NodeJS.Timeout))
+  const timers = new Map<string, unknown>()
+  /** Runs per course never overlap. */
+  const running = new Map<string, Promise<unknown>>()
+
+  return {
+    digestDone(pdfPath) {
+      const course = pdfPath.replaceAll('\\', '/').split('/').slice(0, 2).join('/')
+      const pending = timers.get(course)
+      if (pending !== undefined) clearTimer(pending)
+      timers.set(
+        course,
+        setTimer(() => {
+          timers.delete(course)
+          const prev = running.get(course) ?? Promise.resolve()
+          const run = prev.then(() => updateBrief(env, course)).catch(() => undefined)
+          running.set(course, run)
+          void run.finally(() => {
+            if (running.get(course) === run) running.delete(course)
+          })
+        }, delay),
+      )
+    },
+  }
+}
