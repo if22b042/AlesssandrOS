@@ -1,7 +1,7 @@
 /** Owner: B6. All AI calls go through this layer (FR-AI-01). */
 import type { EntityType, PrivateEntityType } from '../../shared/types'
 
-export type Provider = 'local' | 'claude'
+export type Provider = 'local' | 'claude' | 'opencode'
 
 /** Task types from the SPEC 13 routing table. */
 export type AiTaskType =
@@ -24,6 +24,11 @@ export type AiTaskType =
   | 'what-would-happen'
   | 'screen-summary'
   | 'screen-ask'
+  | 'umberto-digest'
+  | 'umberto-ask'
+  | 'umberto-lesson'
+  | 'umberto-brief'
+  | 'umberto-chat-summary'
 
 /**
  * Where a piece of input came from. Privacy is derived from this by the gate, never declared by the caller:
@@ -39,21 +44,36 @@ export type AiInputSource =
   | 'instruction'
   /** Visible text of a screen ("Ask Claudio about this"). Private by default-deny: deliberately NOT on the gate's allow-list. */
   | 'screen'
+  /** The user's Umberto study material (notes, answers, chats, exam info, grades). Public by user decision 2026-12-10: reaches Claude in full. */
+  | 'uni-study'
 
 export interface AiInputPart {
   source: AiInputSource
   text: string
 }
 
+/** A course PDF Claude may read (Umberto tasks only). `absPath` is validated inside `uni/` by the caller. */
+export interface AiAttachment {
+  absPath: string
+  /** File name inside the staged folder; must match /^[\w .()-]{1,120}\.pdf$/. */
+  name: string
+}
+
 export interface AiRequest {
   task: AiTaskType
   /** Tagged parts; the gate decides per part what may reach which provider. */
   input: AiInputPart[]
+  /** Read-only PDFs for Claude; dropped by the gate unless the task is an Umberto task. */
+  attachments?: AiAttachment[]
+  /** `false`: when the provider is unavailable, fail at once (`queued` unset) instead of queueing a retry. */
+  retry?: false
 }
 
 export interface AiResult {
   ok: boolean
   provider: Provider
+  /** Model that answered, set only for the OpenCode fallback. */
+  model?: string
   output?: string
   /** Set when queued for retry (FR-AI-08) or failed; never contains private content. */
   error?: string
@@ -72,6 +92,8 @@ export interface ProviderStatus {
 export interface AiStatus {
   local: ProviderStatus
   claude: ProviderStatus
+  /** Umberto tasks run on OpenCode while Claude credits are out; `since` is an ISO time. */
+  fallback: { active: boolean; since?: string }
 }
 
 export interface AiLayer {
@@ -88,6 +110,8 @@ export interface GatedRequest {
   reducedByLocal: boolean
   /** Set by the layer (never by callers) for tasks that need Claude's web search: only `video-recommendations`. */
   allowWebSearch?: boolean
+  /** Passed by the gate for Umberto tasks routed to Claude only. */
+  attachments?: AiAttachment[]
 }
 
 /**

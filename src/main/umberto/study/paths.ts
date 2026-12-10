@@ -1,0 +1,45 @@
+import { extname } from 'node:path'
+import { parseCourseId, UmbertoError } from '../paths'
+
+export type ChatSurface = 'reader' | 'practice' | 'teach'
+const SURFACES = new Set<string>(['reader', 'practice', 'teach'])
+
+/** Study folder of a course, relative to `uni/`: `study/<semester>/<course>`. */
+export function studyDirFor(courseId: string): string {
+  const { semester, name } = parseCourseId(courseId)
+  return ['study', semester, name].join('/')
+}
+
+/** Splits a PDF path (`<semester>/<course>/<file>.pdf`, relative to `uni/`) into its course and stem. */
+function pdfParts(pdfPath: string): { courseId: string; stem: string } {
+  const parts = pdfPath.replaceAll('\\', '/').split('/')
+  const file = parts.pop() ?? ''
+  const stem = file.slice(0, file.length - extname(file).length) || file
+  const courseId = parts.join('/')
+  parseCourseId(courseId)
+  if (stem === '' || stem === '.' || stem === '..') throw new UmbertoError('Invalid course')
+  return { courseId, stem }
+}
+
+/** `study/<semester>/<course>/digests/<pdf-stem>.md` */
+export function digestPathFor(pdfPath: string): string {
+  const { courseId, stem } = pdfParts(pdfPath)
+  return [studyDirFor(courseId), 'digests', `${stem}.md`].join('/')
+}
+
+/** `study/<semester>/<course>/lessons/<pdf-stem>.md` */
+export function lessonPathFor(pdfPath: string): string {
+  const { courseId, stem } = pdfParts(pdfPath)
+  return [studyDirFor(courseId), 'lessons', `${stem}.md`].join('/')
+}
+
+/** `study/<semester>/<course>/chats/<surface>.json` */
+export function chatPathFor(courseId: string, surface: ChatSurface): string {
+  if (!SURFACES.has(surface)) throw new UmbertoError('Invalid chat surface')
+  return [studyDirFor(courseId), 'chats', `${surface}.json`].join('/')
+}
+
+/** `study/<semester>/<course>/brief.md` */
+export function briefPathFor(courseId: string): string {
+  return [studyDirFor(courseId), 'brief.md'].join('/')
+}

@@ -22,6 +22,8 @@ export interface ClaudeProvider {
 
 export interface ExecFileOptions {
   cwd?: string
+  /** Full child environment (callers merge with process.env). */
+  env?: NodeJS.ProcessEnv
   timeout: number
   maxBuffer: number
   windowsHide: boolean

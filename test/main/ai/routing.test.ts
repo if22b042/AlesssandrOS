@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AI_TASKS, ROUTING, isAiTask } from '../../../src/main/ai/routing'
+import { AI_TASKS, ROUTING, UMBERTO_TASKS, isAiTask } from '../../../src/main/ai/routing'
 
 /** SPEC 13 table, written out independently of the implementation. */
 const EXPECTED: Record<string, 'local' | 'claude'> = {
@@ -22,6 +22,11 @@ const EXPECTED: Record<string, 'local' | 'claude'> = {
   'what-would-happen': 'claude',
   'screen-summary': 'local',
   'screen-ask': 'claude',
+  'umberto-digest': 'claude',
+  'umberto-ask': 'claude',
+  'umberto-lesson': 'claude',
+  'umberto-brief': 'claude',
+  'umberto-chat-summary': 'claude',
 }
 
 describe('routing table', () => {
@@ -29,6 +34,15 @@ describe('routing table', () => {
     expect(new Set(AI_TASKS).size).toBe(AI_TASKS.length)
     expect([...AI_TASKS].sort()).toEqual(Object.keys(EXPECTED).sort())
     expect(ROUTING).toEqual(EXPECTED)
+  })
+
+  it('umberto tasks route to claude', () => {
+    for (const t of ['umberto-digest', 'umberto-ask', 'umberto-lesson', 'umberto-brief', 'umberto-chat-summary'] as const) {
+      expect(ROUTING[t]).toBe('claude')
+      expect(UMBERTO_TASKS.has(t)).toBe(true)
+    }
+    expect(UMBERTO_TASKS.has('quiz-generation')).toBe(true)
+    expect(UMBERTO_TASKS.has('chat-title')).toBe(false)
   })
 
   it('command parsing defaults to local', () => {

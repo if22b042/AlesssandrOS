@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AiInputPart } from '../../../src/main/ai/AiLayer'
 import { createAiLayer } from '../../../src/main/ai/layer'
-import { isPrivateSource, leaksPrivateText } from '../../../src/main/ai/privacyGate'
+import { createPrivacyGate, isPrivateSource, leaksPrivateText } from '../../../src/main/ai/privacyGate'
 import { NEUTRAL, PRIVATE_TEXT, makeFakes, sharesRun, tmpLog } from './helpers'
 
 const PUBLIC_TEXT = 'Explain the difference between BFS and DFS for the algorithms course.'
@@ -45,6 +45,45 @@ describe('privacy gate (BR-02)', () => {
     for (const secret of ['fenwick.test@example.invalid', '1234567', 'private.example.invalid', 'Quasimodo']) {
       expect(sent).not.toContain(secret)
     }
+  })
+
+  it('uni-study parts reach Claude verbatim', async () => {
+    const { f, layer } = await layerWith()
+    const res = await layer.run({ task: 'umberto-ask', input: [{ source: 'uni-study', text: PRIVATE_TEXT }] })
+    expect(res.ok).toBe(true)
+    expect(f.claudeCalls[0]!.stdin).toContain(PRIVATE_TEXT)
+    expect(f.localPrompts).toHaveLength(0)
+    expect(isPrivateSource('uni-study', 'umberto-ask')).toBe(false)
+  })
+
+  it('thought parts are still reduced next to uni-study', async () => {
+    const { f, layer } = await layerWith()
+    const thought = 'Zanzibar marmalade quokka velocity pendulum harbour lantern '.repeat(2)
+    await layer.run({
+      task: 'umberto-ask',
+      input: [
+        { source: 'uni-study', text: PRIVATE_TEXT },
+        { source: 'thought', text: thought },
+      ],
+    })
+    const sent = f.claudeCalls[0]!.stdin
+    expect(sent).toContain(PRIVATE_TEXT)
+    expect(sent).not.toContain('Zanzibar')
+    expect(sent).toContain(NEUTRAL)
+    expect(f.localPrompts).toHaveLength(1)
+  })
+
+  it('gate flags reducedByLocal only when a private part was reduced', async () => {
+    let calls = 0
+    const gate = createPrivacyGate({ complete: async () => ((calls++), { text: NEUTRAL }) })
+    const study: AiInputPart = { source: 'uni-study', text: PRIVATE_TEXT }
+    const onlyStudy = await gate.prepare({ task: 'umberto-ask', input: [study] }, 'claude')
+    expect(onlyStudy.input).toContain(PRIVATE_TEXT)
+    expect(onlyStudy.reducedByLocal).toBe(false)
+    expect(calls).toBe(0)
+    const mixed = await gate.prepare({ task: 'umberto-ask', input: [study, { source: 'thought', text: PRIVATE_TEXT }] }, 'claude')
+    expect(mixed.reducedByLocal).toBe(true)
+    expect(calls).toBe(1)
   })
 
   it('treats a part with a missing source as private', async () => {
@@ -263,5 +302,14 @@ describe('provider availability', () => {
     await vi.advanceTimersByTimeAsync(2000)
     expect((await p).ok).toBe(true)
     expect(f.claudeCalls).toHaveLength(1)
+  })
+
+  it('attachments are dropped for non-Umberto tasks', async () => {
+    const gate = createPrivacyGate({ complete: async () => ({ text: NEUTRAL }) })
+    const attachments = [{ absPath: 'C:/x/a.pdf', name: 'a.pdf' }]
+    const input = [{ source: 'uni-study' as const, text: 'q' }]
+    expect((await gate.prepare({ task: 'plan-generation', input, attachments }, 'claude')).attachments).toBeUndefined()
+    expect((await gate.prepare({ task: 'umberto-ask', input, attachments }, 'claude')).attachments).toEqual(attachments)
+    expect((await gate.prepare({ task: 'umberto-ask', input, attachments }, 'local')).attachments).toBeUndefined()
   })
 })

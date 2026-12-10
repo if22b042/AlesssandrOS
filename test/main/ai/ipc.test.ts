@@ -5,7 +5,7 @@ import { MAX_INPUT_BYTES, createAiHandlers, parseAiRequest } from '../../../src/
 const layer = (): AiLayer => ({
   run: vi.fn(async () => ({ ok: true, provider: 'local' as const, output: 'x', durationMs: 1 })),
   schedule: vi.fn(),
-  status: vi.fn(() => ({ local: { queued: 0 }, claude: { queued: 0 } })),
+  status: vi.fn(() => ({ local: { queued: 0 }, claude: { queued: 0 }, fallback: { active: false } })),
 })
 
 describe('ai IPC validation', () => {
@@ -54,6 +54,6 @@ describe('ai IPC validation', () => {
     await expect(h.run({ task: 'nope', input: [] })).rejects.toThrow()
     expect(l.run).not.toHaveBeenCalled()
     await expect(h.run({ task: 'chat-title', input: [] })).resolves.toMatchObject({ ok: true })
-    expect(h.status()).toEqual({ local: { queued: 0 }, claude: { queued: 0 } })
+    expect(h.status()).toEqual({ local: { queued: 0 }, claude: { queued: 0 }, fallback: { active: false } })
   })
 })

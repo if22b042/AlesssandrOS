@@ -243,6 +243,16 @@ only. Commits are made as the user, with no Claude attribution.
 - **Mocks**: the timer is advisory and can be paused; a mock is saved as it goes. Questions are generated with
   reference answers and points; grading uses them, so grades stay stable.
 
+## Spike result (2026-12-10, synthetic 3-page PDF in `test/fixtures/study/`)
+
+- Claude Code's Read on a whole PDF returns each page's text **and** page image: formula, bar heights (B tallest, 9)
+  and table were all readable. No extra tools needed.
+- Read with a `pages` range needs `pdftoppm` (poppler), which is not installed. So Umberto never uses page ranges:
+  it splits each lecture into chunk PDFs of at most 10 pages (pdf-lib, in main) and stages those whole.
+- Not yet verified end to end: headless `claude -p` on this PC. `claude` is not on PATH, and the copy bundled with the
+  desktop app answers "Not logged in". The user installs and signs in to the Claude Code CLI once (BR-12), or sets
+  `AOS_CLAUDE_PATH`; the final manual check covers the headless run.
+
 ## Left to the builder
 
 File layout under the data folder, digest format details, brief size limits, exact slider control, starter-set size,

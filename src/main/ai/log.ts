@@ -13,6 +13,8 @@ export interface AiLogEntry {
   durationMs: number
   ok: boolean
   error?: string
+  /** Fallback model name (metadata only). */
+  model?: string
   tokensIn?: number
   tokensOut?: number
 }
@@ -35,6 +37,7 @@ export function createAiLog(path: string): AiLog {
         durationMs: e.durationMs,
         ok: e.ok,
         error: e.error,
+        model: e.model,
         tokensIn: e.tokensIn,
         tokensOut: e.tokensOut,
       })

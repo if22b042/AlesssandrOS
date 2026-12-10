@@ -246,6 +246,8 @@ export const settingsSchema = z.object({
   timeZone: z.string().min(1),
   localModel: z.string().min(1),
   titoExclude: z.array(z.string()),
+  /** OpenCode models tried in order when Claude credits run out (Umberto); default in code (DEFAULT_FALLBACK_MODELS). */
+  umbertoFallbackModels: z.array(z.string().min(1)).optional(),
   /** Backup destinations (FR-SYN-10); empty = default next to the data folder. */
   backupTargets: z.array(z.string()).optional(),
   /** Accounts: user names only; passwords/tokens live in the encrypted secret store (BR-05). */

@@ -66,7 +66,7 @@ export function parseCourseId(id: unknown): { semester: string; name: string; co
   const parts = id.split('/')
   const [semester, name] = parts
   if (parts.length !== 2 || !semester || !name || !isFolderName(semester) || !isFolderName(name)) throw new UmbertoError('Invalid course')
-  if (semester === 'notes' || semester === 'quiz') throw new UmbertoError('Invalid course')
+  if (semester === 'notes' || semester === 'quiz' || semester === 'study') throw new UmbertoError('Invalid course')
   return { semester, name, collection: semester === 'collections' }
 }
 

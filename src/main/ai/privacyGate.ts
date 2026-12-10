@@ -4,13 +4,14 @@
  * is checked for leaks; on failure the request is rejected, never sent raw.
  */
 import { ENTITY_SCHEMAS, PRIVATE_ENTITY_TYPES } from '../../shared/types'
-import type { AiInputPart, AiRequest, GatedRequest, PrivacyGate, Provider } from './AiLayer'
+import type { AiInputPart, AiRequest, AiTaskType, GatedRequest, PrivacyGate, Provider } from './AiLayer'
 import { PrivacyError } from './errors'
 import { neutralSummaryPrompt } from './prompts'
+import { UMBERTO_TASKS } from './routing'
 
 const PRIVATE_TYPES: ReadonlySet<string> = new Set(PRIVATE_ENTITY_TYPES)
 
-/** Explicit public allow-list: non-private entity types plus these four tags. Everything else is private. */
+/** Explicit public allow-list: non-private entity types plus these tags ('uni-study' is task-aware, see isPrivateSource). Everything else is private. */
 const PUBLIC_SOURCES: ReadonlySet<string> = new Set([
   'public-web',
   'course-material',
@@ -19,7 +20,9 @@ const PUBLIC_SOURCES: ReadonlySet<string> = new Set([
   ...Object.keys(ENTITY_SCHEMAS).filter((t) => !PRIVATE_TYPES.has(t)),
 ])
 
-export function isPrivateSource(source: unknown): boolean {
+/** 'uni-study' is public only for Umberto tasks (user decision 2026-12-10); for any other task it is private. */
+export function isPrivateSource(source: unknown, task?: AiTaskType): boolean {
+  if (source === 'uni-study') return task === undefined || !UMBERTO_TASKS.has(task)
   return typeof source !== 'string' || PRIVATE_TYPES.has(source) || !PUBLIC_SOURCES.has(source)
 }
 
@@ -81,8 +84,8 @@ export interface Summariser {
   complete(prompt: string): Promise<{ text: string }>
 }
 
-function label(part: AiInputPart): string {
-  return isPrivateSource(part.source) ? 'private-data-summary' : part.source
+function label(part: AiInputPart, task: AiTaskType): string {
+  return isPrivateSource(part.source, task) ? 'private-data-summary' : part.source
 }
 
 function join(blocks: { label: string; text: string }[]): string {
@@ -115,14 +118,15 @@ export function createPrivacyGate(local: Summariser): PrivacyGate {
       const blocks: { label: string; text: string }[] = []
       let reduced = false
       for (const part of typed) {
-        if (!isPrivateSource(part.source)) {
-          blocks.push({ label: label(part), text: part.text })
+        if (!isPrivateSource(part.source, request.task)) {
+          blocks.push({ label: label(part, request.task), text: part.text })
         } else if (part.text.trim()) {
-          blocks.push({ label: label(part), text: await neutralSummary(part.text) })
+          blocks.push({ label: label(part, request.task), text: await neutralSummary(part.text) })
           reduced = true
         }
       }
-      return { provider, input: join(blocks), reducedByLocal: reduced }
+      const attachments = UMBERTO_TASKS.has(request.task) && request.attachments?.length ? request.attachments : undefined
+      return { provider, input: join(blocks), reducedByLocal: reduced, ...(attachments ? { attachments } : {}) }
     },
   }
 }

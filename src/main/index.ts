@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { app, Notification, safeStorage, shell as electronShell, utilityProcess } from 'electron'
 import type { Settings } from '../shared/types'
 import { createAiLayer, registerAi } from './ai'
+import { DEFAULT_FALLBACK_MODELS } from './ai/providers/opencode'
 import { createDataStore } from './data'
 import { registerData, registerDataEvents } from './data/ipc'
 import { createHistoryService, type GitHistoryService } from './history'
@@ -11,7 +12,7 @@ import { handle } from './ipc'
 import { registerRituals } from './rituals'
 import { migrateSettings, registerWiring, type WiringHandle } from './wiring'
 import { startCommand, type CommandHandle } from './command'
-import { registerUmberto } from './umberto'
+import { createBriefUpdater, createDigestQueue, createStudyEnv, registerStudy, registerUmberto } from './umberto'
 import { registerPlans } from './plans'
 import { listRegisteredProjects, registerFilippo } from './filippo'
 import { registerShell, startShell, type ShellHandle } from './shell'
@@ -34,6 +35,7 @@ let command: CommandHandle | undefined
 let titoInsights: TitoInsightsHandle | undefined
 let phone: PhoneSyncHandle | undefined
 let watch: WatchHandle | undefined
+let briefUpdater: { dispose(): void } | undefined
 
 function dataRoot(): string {
   const fromEnv = process.env['AOS_DATA_DIR']
@@ -67,7 +69,11 @@ async function start(): Promise<void> {
       tito?.setExclude(s.titoExclude)
     })
   })
-  const ai = createAiLayer({ settings: () => settings, logPath: join(app.getPath('userData'), 'ai-log.jsonl') })
+  const ai = createAiLayer({
+    settings: () => settings,
+    logPath: join(app.getPath('userData'), 'ai-log.jsonl'),
+    fallbackModels: () => settings.umbertoFallbackModels ?? [...DEFAULT_FALLBACK_MODELS],
+  })
   registerAi(ai)
   registerRituals({ handle, store, dataRoot: root, device, ai })
 
@@ -90,6 +96,10 @@ async function start(): Promise<void> {
     ...(tito ? { tito } : {}),
   })
   registerDataEvents(store, () => shell?.window)
+  const studyEnv = createStudyEnv({ dataRoot: root, store, ai, fallbackActive: () => ai.status().fallback.active })
+  const briefs = createBriefUpdater(studyEnv)
+  briefUpdater = briefs
+  const digestQueue = createDigestQueue(studyEnv, { onDone: (pdf) => briefs.digestDone(pdf) })
   wiring = registerWiring({
     handle,
     store,
@@ -102,8 +112,10 @@ async function start(): Promise<void> {
     ...(history ? { history } : {}),
     safeStorage,
     openExternal: (url) => electronShell.openExternal(url),
+    afterSync: () => digestQueue.scan(),
   })
   registerUmberto({ handle, dataRoot: root, openPath: (p) => electronShell.openPath(p) })
+  registerStudy({ handle, env: studyEnv, queue: digestQueue, aiStatus: () => ai.status() })
   registerPlans({ handle, store, dataRoot: root, device, ai, openExternal: (url) => electronShell.openExternal(url) })
   registerFilippo({ handle, dataRoot: root, projects: () => listRegisteredProjects(root), openPath: (p) => electronShell.openPath(p) })
   titoInsights = registerTitoInsights({
@@ -166,6 +178,7 @@ void app.whenReady().then(start)
 let flushed = false
 app.on('before-quit', (event) => {
   wiring?.stop()
+  briefUpdater?.dispose()
   titoInsights?.stop()
   void phone?.stop()
   void watch?.stop()

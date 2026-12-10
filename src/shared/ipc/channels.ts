@@ -48,7 +48,7 @@ import type {
   SuggestResult,
   WeeklyData,
 } from '../../main/rituals/types'
-import type { CoursesResponse, PdfNote, PdfPosition, UniFile } from '../../main/umberto/types'
+import type { ChatTurn, CoursesResponse, Depth, PdfNote, PdfPosition, UniFile } from '../../main/umberto/types'
 import type { FilippoEntry, FilippoHit, FilippoLinks, FilippoRoot } from '../filippo'
 import type { TitoSample, TitoState } from '../../tito/TitoRecorder'
 import type { CategoriesResponse, NudgeAction, NudgeView, RecategoriseRequest, TitoCurrent, TitoSummary } from '../tito'
@@ -179,6 +179,10 @@ export const CHANNELS = {
     notes: 'umberto:notes',
     noteSave: 'umberto:note-save',
     noteDelete: 'umberto:note-delete',
+    ask: 'umberto:ask',
+    lesson: 'umberto:lesson',
+    chat: 'umberto:chat',
+    studyStatus: 'umberto:study-status',
   },
   rituals: {
     dayReview: 'rituals:day-review',
@@ -350,6 +354,14 @@ export interface IpcContract {
   /** Upsert by `id` (omitted = new note); returns all notes of the PDF. */
   'umberto:note-save': { request: { path: string; note: Omit<PdfNote, 'id'> & { id?: string } }; response: PdfNote[] }
   'umberto:note-delete': { request: { path: string; id: string }; response: PdfNote[] }
+  /** Ask Umberto about a page; `digest` tells how well the lecture was digested when answering. */
+  'umberto:ask': {
+    request: { path: string; page: number; selection?: string; question: string; depth: Depth }
+    response: { answer: string; provider: string; model?: string; depth: Depth; digest: 'current' | 'missing' | 'stale' | 'text-only' }
+  }
+  'umberto:lesson': { request: { path: string; regenerate?: boolean }; response: { markdown: string; made: string; provider: string } }
+  'umberto:chat': { request: { course: string }; response: ChatTurn[] }
+  'umberto:study-status': { request: undefined; response: { fallback: boolean; digesting: string[] } }
 
   'rituals:day-review': { request: { date: string; refresh?: boolean }; response: DayReview }
   'rituals:suggest': { request: { date: string }; response: SuggestResult }

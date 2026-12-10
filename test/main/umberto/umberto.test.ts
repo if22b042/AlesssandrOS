@@ -214,6 +214,12 @@ describe('course listing', () => {
     expect(res.semesters[0]?.courses).toEqual([{ id: 'WS2026/algorithms', semester: 'WS2026', name: 'algorithms', files: 1, fresh: 1 }])
     expect(res.collections.map((c) => c.name)).toEqual(['prep'])
   })
+  it('does not list the study folder as a semester', async () => {
+    await seedCourse()
+    await mkdir(join(root, 'uni', 'study', 'WS2026', 'algorithms'), { recursive: true })
+    const res = await listCourses(root, { positions: {}, seen: {} }, NOW)
+    expect(res.semesters.map((s) => s.semester)).toEqual(['WS2026'])
+  })
   it('lists files with manifest flags, notes and badges', async () => {
     await seedCourse()
     await mkdir(join(root, 'uni', 'notes', 'WS2026', 'algorithms'), { recursive: true })

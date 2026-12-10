@@ -358,6 +358,38 @@ describe('ignored files', () => {
     expect(tracked).toEqual(expect.arrayContaining(['uni/notes.md', 'uni/sub/deep.md', 'tito/readme.md', 'goals/ok.md', '.gitignore', '.stignore']))
     expect(tracked.filter((p) => /\.pdf$|\.jsonl$|tmp-/.test(p))).toEqual([])
   })
+
+  it('versions every uni/study file (md and chat json) but not other uni json or PDFs', async () => {
+    const h = await open()
+    await w('uni/study/WS26/c1/digests/l1.md', 'd')
+    await w('uni/study/WS26/c1/brief.md', 'b')
+    await w('uni/study/WS26/c1/lessons/l1.md', 'l')
+    await w('uni/study/WS26/c1/chats/reader.json', '{}')
+    await w('uni/study/WS26/c1/chats/reader.corrupt-1.json', '{}')
+    await w('uni/other.json', '{}')
+    await w('uni/study/WS26/c1/lecture.pdf', 'p')
+    await h.commitPending('')
+    const tracked = git('ls-files').split('\n')
+    expect(tracked).toEqual(
+      expect.arrayContaining([
+        'uni/study/WS26/c1/digests/l1.md',
+        'uni/study/WS26/c1/brief.md',
+        'uni/study/WS26/c1/lessons/l1.md',
+        'uni/study/WS26/c1/chats/reader.json',
+        'uni/study/WS26/c1/chats/reader.corrupt-1.json',
+      ]),
+    )
+    expect(tracked).not.toContain('uni/other.json')
+    expect(tracked).not.toContain('uni/study/WS26/c1/lecture.pdf')
+  })
+
+  it('adds the study json rule to a .gitignore made before it existed', async () => {
+    await w('.gitignore', '*.pdf\ntito/**/*.jsonl\nuni/**\n!uni/**/\n!uni/**/*.md\n*.tmp-*\n.*.tmp-*\n')
+    const h = await open()
+    await w('uni/study/WS26/c1/chats/reader.json', '{}')
+    await h.commitPending('')
+    expect(git('ls-files').split('\n')).toContain('uni/study/WS26/c1/chats/reader.json')
+  })
 })
 
 describe('integrity', () => {
