@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -165,15 +165,75 @@ describe('createBriefUpdater', () => {
     }
   })
 
-  it('a failing update does not throw', async () => {
-    vi.useFakeTimers()
+  it('a rejecting update is swallowed and the old brief stays', async () => {
+    await writeDigest('WS2026/maths/l1.pdf', [['limits']])
+    const b1 = await updateBrief(env(JSON.stringify([{ title: 'Limits', summary: 's', pages: [] }])).e, COURSE)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
-      const { e } = env('x', { ai: { run: async () => Promise.reject(new Error('boom')) } })
-      await writeDigest('WS2026/maths/l1.pdf', [['limits']])
-      createBriefUpdater(e, { delayMs: 10 }).digestDone('WS2026/maths/l1.pdf')
-      await vi.advanceTimersByTimeAsync(50)
+      const run = vi.fn(async () => Promise.reject(new Error('boom')))
+      const { e } = env('x', { ai: { run } })
+      const unhandled = vi.fn()
+      process.on('unhandledRejection', unhandled)
+      try {
+        createBriefUpdater(e, { delayMs: 10 }).digestDone('WS2026/maths/l1.pdf')
+        await vi.advanceTimersByTimeAsync(50)
+        await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1))
+        await vi.advanceTimersByTimeAsync(50)
+        await new Promise<void>((r) => setImmediate(r))
+        expect(unhandled).not.toHaveBeenCalled()
+      } finally {
+        process.off('unhandledRejection', unhandled)
+      }
     } finally {
       vi.useRealTimers()
     }
+    expect(await readBrief(root, COURSE)).toEqual(b1)
+  })
+
+  it('dispose cancels pending updates', async () => {
+    vi.useFakeTimers()
+    try {
+      await writeDigest('WS2026/maths/l1.pdf', [['limits']])
+      const { e, calls } = env(JSON.stringify([{ title: 'Limits', summary: 's', pages: [] }]))
+      const u = createBriefUpdater(e, { delayMs: 10 })
+      u.digestDone('WS2026/maths/l1.pdf')
+      u.dispose()
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(calls).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('connections and corrupt files', () => {
+  const topic = { title: 'Limits', summary: 's', pages: [] }
+
+  it('stores connections from an object answer and keeps them when a bare array answers', async () => {
+    await writeDigest('WS2026/maths/l1.pdf', [['limits']])
+    const b1 = await updateBrief(env(JSON.stringify({ topics: [topic], connections: 'L2 builds on L1.' })).e, COURSE)
+    expect(b1.connections).toBe('L2 builds on L1.')
+    expect(b1.topics).toHaveLength(1)
+    const b2 = await updateBrief(env(JSON.stringify([{ ...topic, id: b1.topics[0]?.id, title: 'Limits 2' }])).e, COURSE)
+    expect(b2.topics[0]?.title).toBe('Limits 2')
+    expect(b2.connections).toBe('L2 builds on L1.')
+    expect((await readBrief(root, COURSE))?.connections).toBe('L2 builds on L1.')
+  })
+
+  it('a corrupt brief.md is renamed aside, not overwritten', async () => {
+    await writeDigest('WS2026/maths/l1.pdf', [['limits']])
+    await mkdir(join(briefAbs(), '..'), { recursive: true })
+    await writeFile(briefAbs(), '---\ncourse: x\n---\nweak: precious')
+    const b = await updateBrief(env(JSON.stringify([topic])).e, COURSE)
+    expect(b.topics).toHaveLength(1)
+    const dir = join(briefAbs(), '..')
+    const kept = (await readdir(dir)).filter((n) => n.startsWith('brief.corrupt-'))
+    expect(kept).toEqual(['brief.corrupt-20261210-100000.md'])
+    expect(await readFile(join(dir, kept[0] as string), 'utf8')).toContain('precious')
+    expect(await readBrief(root, COURSE)).toEqual(b)
+    // second corruption in the same second gets a suffix
+    await writeFile(briefAbs(), 'garbage')
+    await updateBrief(env(JSON.stringify([topic])).e, COURSE)
+    expect((await readdir(dir)).filter((n) => n.startsWith('brief.corrupt-')).sort()).toEqual(['brief.corrupt-20261210-100000-2.md', 'brief.corrupt-20261210-100000.md'])
   })
 })

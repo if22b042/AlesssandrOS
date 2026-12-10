@@ -1,6 +1,7 @@
 /** Subject brief: the topic list of a course with stable ids, built by Claude from all lecture digests' topics (Umberto step 1). */
 import { randomInt } from 'node:crypto'
-import { readdir } from 'node:fs/promises'
+import { access, readdir, rename } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
 import { z } from 'zod'
 import { parseFile, serializeFile } from '../../data/frontmatter'
 import { readFileOrNull, writeFileAtomic } from '../../wiring/util'
@@ -121,9 +122,10 @@ const answerSchema = z.object({
   pages: z.array(z.object({ file: z.string(), pages: z.array(z.number().int().positive()) })).default([]),
 })
 
-/** The first JSON array in the text (fenced or not) that parses. */
-function firstJsonArray(text: string): unknown[] | null {
-  for (let i = text.indexOf('['); i >= 0; i = text.indexOf('[', i + 1)) {
+/** The first JSON value in the text (fenced or not) that starts with `open` and parses; undefined if none. */
+function firstJson(text: string, open: '[' | '{'): unknown {
+  const close = open === '[' ? ']' : '}'
+  for (let i = text.indexOf(open); i >= 0; i = text.indexOf(open, i + 1)) {
     let depth = 0
     let inString = false
     for (let j = i; j < text.length; j++) {
@@ -132,30 +134,39 @@ function firstJsonArray(text: string): unknown[] | null {
         if (c === '\\') j++
         else if (c === '"') inString = false
       } else if (c === '"') inString = true
-      else if (c === '[') depth++
-      else if (c === ']' && --depth === 0) {
+      else if (c === open) depth++
+      else if (c === close && --depth === 0) {
         try {
-          const v: unknown = JSON.parse(text.slice(i, j + 1))
-          if (Array.isArray(v)) return v
+          return JSON.parse(text.slice(i, j + 1)) as unknown
         } catch {
-          /* not JSON: try the next '[' */
+          /* not JSON: try the next opener */
         }
         break
       }
     }
   }
-  return null
+  return undefined
 }
 
-/** Valid items of the answer; pages are limited to the known lecture files. */
-function parseAnswer(text: string, files: Set<string>): TopicAnswer[] {
-  const out: TopicAnswer[] = []
-  for (const item of firstJsonArray(text) ?? []) {
+/** Answer: `{ topics, connections }` or a bare topics array. Valid items only; pages are limited to the known lecture files. */
+function parseAnswer(text: string, files: Set<string>): { topics: TopicAnswer[]; connections?: string } {
+  let items: unknown[] = []
+  let connections: string | undefined
+  const obj = firstJson(text, '{') as { topics?: unknown; connections?: unknown } | null | undefined
+  if (obj && typeof obj === 'object' && Array.isArray(obj.topics)) {
+    items = obj.topics
+    if (typeof obj.connections === 'string' && obj.connections.trim() !== '') connections = obj.connections.trim()
+  } else {
+    const arr = firstJson(text, '[')
+    if (Array.isArray(arr)) items = arr
+  }
+  const topics: TopicAnswer[] = []
+  for (const item of items) {
     const r = answerSchema.safeParse(item)
     if (!r.success) continue
-    out.push({ ...r.data, pages: r.data.pages.filter((p) => files.has(p.file) && p.pages.length > 0) })
+    topics.push({ ...r.data, pages: r.data.pages.filter((p) => files.has(p.file) && p.pages.length > 0) })
   }
-  return out
+  return { topics, connections }
 }
 
 /** Nearest exam today or later for the course (`course` of an exam is a course id or its folder name). */
@@ -202,6 +213,22 @@ async function lectures(env: StudyEnv, courseId: string): Promise<Lecture[]> {
   return out
 }
 
+const stamp = (d: Date): string => d.toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')
+
+/** `brief.corrupt-<YYYYMMDD-HHmmss>.md` next to the file, with `-2`, `-3`, ... if that name is taken. */
+async function corruptPath(abs: string, now: Date): Promise<string> {
+  const base = basename(abs).replace(/\.md$/, '')
+  let name = `${base}.corrupt-${stamp(now)}.md`
+  for (let n = 2; ; n++) {
+    try {
+      await access(join(dirname(abs), name))
+      name = `${base}.corrupt-${stamp(now)}-${n}.md`
+    } catch {
+      return join(dirname(abs), name)
+    }
+  }
+}
+
 const emptyBrief = (course: string, made: string): Brief => ({ course, made, examInfo: '', topics: [], connections: '', weak: [], mistakes: '' })
 
 /**
@@ -228,12 +255,16 @@ export async function updateBrief(env: StudyEnv, courseId: string): Promise<Brie
   })
   if (!res.ok) return base
   const answer = parseAnswer(res.output ?? '', new Set(lecs.map((l) => l.file)))
-  if (answer.length === 0) return base
+  if (answer.topics.length === 0) return base
 
-  const next: Brief = { ...base, made, topics: applyTopicMap(base.topics, answer) }
+  const next: Brief = { ...base, made, topics: applyTopicMap(base.topics, answer.topics), connections: answer.connections ?? base.connections }
   if (exam === undefined) delete next.exam
   else next.exam = exam
-  await writeFileAtomic(resolveInUni(env.dataRoot, briefPathFor(courseId)), serializeBrief(next))
+  const abs = resolveInUni(env.dataRoot, briefPathFor(courseId))
+  const existing = await readFileOrNull(abs)
+  // A file that exists but does not parse may hold weak/mistakes/examInfo: keep it aside, never overwrite it.
+  if (existing !== null && parseBrief(existing) === null) await rename(abs, await corruptPath(abs, env.now()))
+  await writeFileAtomic(abs, serializeBrief(next))
   return next
 }
 
@@ -244,7 +275,7 @@ export interface BriefUpdaterOptions {
 }
 
 /** Updates a course's brief once its digests have been quiet for `delayMs` (default 2 minutes). Failures are swallowed. */
-export function createBriefUpdater(env: StudyEnv, opts: BriefUpdaterOptions = {}): { digestDone(pdfPath: string): void } {
+export function createBriefUpdater(env: StudyEnv, opts: BriefUpdaterOptions = {}): { digestDone(pdfPath: string): void; dispose(): void } {
   const delay = opts.delayMs ?? 120_000
   const setTimer = opts.setTimer ?? ((fn, ms) => setTimeout(fn, ms))
   const clearTimer = opts.clearTimer ?? ((h) => clearTimeout(h as NodeJS.Timeout))
@@ -253,6 +284,10 @@ export function createBriefUpdater(env: StudyEnv, opts: BriefUpdaterOptions = {}
   const running = new Map<string, Promise<unknown>>()
 
   return {
+    dispose() {
+      for (const h of timers.values()) clearTimer(h)
+      timers.clear()
+    },
     digestDone(pdfPath) {
       const course = pdfPath.replaceAll('\\', '/').split('/').slice(0, 2).join('/')
       const pending = timers.get(course)
