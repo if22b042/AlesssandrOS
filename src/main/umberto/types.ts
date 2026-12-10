@@ -50,3 +50,16 @@ export interface PdfPosition {
   page: number
   zoom?: number
 }
+
+/** Study chat (Umberto step 1); the shapes live here so the shared IPC types stay free of Node imports. */
+export type Depth = 'quick' | 'normal' | 'deep'
+
+export interface ChatTurn {
+  at: string
+  role: 'user' | 'assistant'
+  text: string
+  page?: number
+  file?: string
+  depth?: Depth
+  provider?: string
+}

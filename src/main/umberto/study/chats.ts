@@ -3,18 +3,9 @@ import { basename, dirname, join } from 'node:path'
 import { z } from 'zod'
 import { readFileOrNull, writeFileAtomic } from '../../wiring/util'
 import { resolveInUni } from '../paths'
+import type { ChatTurn, Depth } from '../types'
 
-export type Depth = 'quick' | 'normal' | 'deep'
-
-export interface ChatTurn {
-  at: string
-  role: 'user' | 'assistant'
-  text: string
-  page?: number
-  file?: string
-  depth?: Depth
-  provider?: string
-}
+export type { ChatTurn, Depth }
 
 /** `summarisedUntil` is the number of turns (from the start of `turns`) already covered by `summary`. */
 export interface ChatLog {
