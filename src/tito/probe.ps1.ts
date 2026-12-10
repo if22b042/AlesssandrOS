@@ -24,10 +24,12 @@ while ($true) {
     try { $procName = (Get-Process -Id $procId -ErrorAction Stop).ProcessName } catch { $procName = '' }
   }
   $lii = [TitoProbe+LASTINPUTINFO]::new()
-  $lii.cbSize = [System.Runtime.InteropServices.Marshal]::SizeOf([TitoProbe+LASTINPUTINFO])
-  [void][TitoProbe]::GetLastInputInfo([ref]$lii)
-  $idleMs = [Environment]::TickCount - [int64]$lii.dwTime
-  if ($idleMs -lt 0) { $idleMs += 4294967296 }
+  $lii.cbSize = 8
+  $idleMs = 0
+  if ([TitoProbe]::GetLastInputInfo([ref]$lii)) {
+    $tick = [int64][Environment]::TickCount -band 4294967295
+    $idleMs = ($tick - [int64]$lii.dwTime + 4294967296) % 4294967296
+  }
   $result = [ordered]@{ process = $procName; title = $title; idleMs = $idleMs }
   $result | ConvertTo-Json -Compress
   Start-Sleep -Seconds 5
