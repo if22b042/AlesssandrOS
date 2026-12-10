@@ -43,6 +43,8 @@ export interface WiringDeps {
   safeStorage: SafeStorageLike
   openExternal: (url: string) => Promise<void>
   now?: () => Date
+  /** Called after each finished Moodle sync (Umberto scans for new lectures to digest). */
+  afterSync?: () => void | Promise<void>
 }
 
 export interface WiringHandle {
@@ -58,7 +60,7 @@ export function registerWiring(deps: WiringDeps): WiringHandle {
   const now = deps.now
 
   const secrets = createSecretStore({ filePath: join(userDataDir, 'secrets.json'), crypto: safeStorageCrypto(deps.safeStorage) })
-  const moodle = registerMoodle({ handle, store, secrets, dataRoot, settings, ...(now ? { now } : {}) })
+  const moodle = registerMoodle({ handle, store, secrets, dataRoot, settings, ...(now ? { now } : {}), ...(deps.afterSync ? { afterSync: deps.afterSync } : {}) })
   registerSecrets({ handle, secrets, transient: { 'moodle.password': (pw) => moodle.signInWithConfiguredUser(pw) } })
   registerCalendar({ handle, store, ...(now ? { now } : {}) })
   const sogo = registerSogo({ handle, store, secrets, settings, ...(now ? { now } : {}) })
