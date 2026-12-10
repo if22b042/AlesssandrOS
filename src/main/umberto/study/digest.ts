@@ -273,7 +273,10 @@ export function createDigestQueue(env: StudyEnv): DigestQueue {
       for (let p = incoming.shift(); p !== undefined; p = incoming.shift()) {
         const before = todo.length
         await add(p)
-        if (todo.length === before && !todo.includes(p)) prioritised.splice(prioritised.indexOf(p), 1)
+        if (todo.length === before && !todo.includes(p)) {
+          const j = prioritised.indexOf(p)
+          if (j >= 0) prioritised.splice(j, 1)
+        }
         changed ||= todo.length !== before
       }
       if (changed) await loadExams()
@@ -297,6 +300,8 @@ export function createDigestQueue(env: StudyEnv): DigestQueue {
   const kick = (): Promise<void> => {
     worker ??= run().finally(() => {
       worker = null
+      // A request that arrived between `run()` returning and this point would otherwise be lost.
+      if (full || incoming.length > 0) void kick().catch(() => {})
     })
     return worker
   }

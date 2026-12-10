@@ -58,6 +58,25 @@ describe('moodle', () => {
     expect(afterSync).toHaveBeenCalledTimes(1)
   })
 
+  it('a rejecting afterSync causes no unhandled rejection and does not fail the sync', async () => {
+    const unhandled: unknown[] = []
+    const onUnhandled = (r: unknown): void => void unhandled.push(r)
+    process.on('unhandledRejection', onUnhandled)
+    try {
+      const h = harness()
+      const afterSync = vi.fn(() => Promise.reject(new Error('scan failed')))
+      const w = registerMoodle({ handle: h.handle, store: env.store, secrets: env.secrets, dataRoot: env.dir, settings: () => migrateSettings(env.store), fetch: moodleFetch, afterSync })
+      env.secrets.set('moodle.token', 'tok123')
+      await w.job.runNow()
+      await new Promise((r) => setTimeout(r, 20))
+      expect(afterSync).toHaveBeenCalledTimes(1)
+      expect(w.job.state().lastError).toBeNull()
+      expect(unhandled).toEqual([])
+    } finally {
+      process.off('unhandledRejection', onUnhandled)
+    }
+  })
+
   it('a wrong password fails calmly and stores nothing', async () => {
     const h = harness()
     registerMoodle({ handle: h.handle, store: env.store, secrets: env.secrets, dataRoot: env.dir, settings: () => migrateSettings(env.store), fetch: moodleFetch })

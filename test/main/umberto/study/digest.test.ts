@@ -220,6 +220,26 @@ describe('digest queue', () => {
     expect(q.pending()).toEqual([])
   })
 
+  it('prioritising an ineligible path twice does not drop another prioritised file', async () => {
+    for (const f of ['WS2026/x/a.pdf', 'WS2026/x/z.pdf', 'WS2026/y/c.pdf']) await addFile(f)
+    const seen: string[] = []
+    const e = env({
+      pages: 1,
+      exams: async () => [{ course: 'y', date: '2027-01-10' }],
+      splitPdf: async (abs) => {
+        seen.push(abs.replaceAll('\\', '/').split('/').at(-1) ?? '')
+        return { absPath: abs, cleanup: async () => {} }
+      },
+    })
+    const q = createDigestQueue(e)
+    q.prioritise('WS2026/x/a.pdf')
+    q.prioritise('WS2026/x/z.pdf')
+    q.prioritise('WS2026/x/nope.pdf')
+    q.prioritise('WS2026/x/nope.pdf')
+    await q.scan()
+    expect(seen).toEqual(['z.pdf', 'a.pdf', 'c.pdf'])
+  })
+
   it('scan redoes text-only digests only when Claude is back and the PDF can be split', async () => {
     await addFile('WS2026/a/short.pdf')
     await addFile('WS2026/a/long.pdf')

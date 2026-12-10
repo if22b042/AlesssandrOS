@@ -47,7 +47,7 @@ export function registerMoodle(deps: MoodleDeps): MoodleWiring {
       if (!secrets.has('moodle.token')) return { skipped: true }
       const result = await syncMoodle({ client: await client(), dataRoot: deps.dataRoot, store, now })
       try {
-        deps.afterSync?.()
+        void Promise.resolve(deps.afterSync?.()).catch(() => undefined)
       } catch {
         /* a failing hook must not turn a finished sync into an error */
       }
