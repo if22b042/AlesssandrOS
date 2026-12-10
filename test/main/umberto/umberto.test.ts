@@ -181,6 +181,8 @@ describe('adding files', () => {
     expect(checkUpload('a.pdf', b64(pdfBytes)).name).toBe('a.pdf')
     expect(checkUpload('pic.PNG', b64(Buffer.from([1, 2, 3]))).name).toBe('pic.PNG')
     expect(() => checkUpload('run.exe', b64(Buffer.from('x')))).toThrow('Only PDF')
+    expect(checkUpload('course.zip', b64(Buffer.from('PK\x03\x04rest'))).name).toBe('course.zip')
+    expect(() => checkUpload('course.zip', b64(Buffer.from('not zip')))).toThrow('not a zip')
     expect(() => checkUpload('fake.pdf', b64(Buffer.from('hello')))).toThrow('not a PDF')
     expect(() => checkUpload('empty.txt', '')).toThrow('empty')
     const tooBig = 'A'.repeat(Math.ceil(((MAX_FILE_BYTES + 10) * 4) / 3))

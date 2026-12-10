@@ -219,7 +219,7 @@ function AddFiles({ target, onDone }: { target: string | null; onDone: () => voi
       {target === null ? (
         <Field label="New collection" value={name} error={nameError} onChange={(e) => setName(e.target.value)} hint="Files are saved in uni/collections." />
       ) : null}
-      <input ref={input} className="visually-hidden" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.md" tabIndex={-1} onChange={(e) => void pick(e)} aria-hidden="true" />
+      <input ref={input} className="visually-hidden" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.md,.zip" tabIndex={-1} onChange={(e) => void pick(e)} aria-hidden="true" />
       <Button variant={target === null ? 'secondary' : 'primary'} busy={busy} disabled={blocked} onClick={() => input.current?.click()}>
         Add files
       </Button>

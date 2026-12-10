@@ -37,13 +37,17 @@ export interface UmbertoDeps {
 export function checkUpload(name: unknown, base64: string): { name: string; bytes: Buffer } {
   const safe = safeUploadName(name)
   const kind = kindOf(safe)
-  if (kind === 'other') throw new UmbertoError('Only PDF, image and text files can be added')
+  const isZip = extname(safe).toLowerCase() === '.zip'
+  if (kind === 'other' && !isZip) throw new UmbertoError('Only PDF, image, text and zip files can be added')
   const approx = Math.floor((base64.length * 3) / 4)
   if (approx > MAX_FILE_BYTES + 3) throw new UmbertoError('File is larger than 100 MB')
   const bytes = Buffer.from(base64, 'base64')
   if (bytes.length > MAX_FILE_BYTES) throw new UmbertoError('File is larger than 100 MB')
   if (bytes.length === 0) throw new UmbertoError('File is empty')
   if (kind === 'pdf' && bytes.subarray(0, 1024).indexOf('%PDF') === -1) throw new UmbertoError('This file is not a PDF')
+  if (isZip && bytes.subarray(0, 4).toString('latin1') !== 'PK\x03\x04' && bytes.subarray(0, 4).toString('latin1') !== 'PK\x05\x06') {
+    throw new UmbertoError('This file is not a zip archive')
+  }
   return { name: safe, bytes }
 }
 
