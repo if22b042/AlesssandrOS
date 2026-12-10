@@ -7,6 +7,7 @@ import { lastSyncText } from './model'
 import { isQuizHash, Quiz, QUIZ_HASH } from './quiz'
 import { Reader } from './Reader'
 import { SignIn } from './SignIn'
+import { SubjectsHome } from './SubjectPage'
 import './umberto.css'
 
 function subscribeHash(callback: () => void): () => void {
@@ -16,7 +17,8 @@ function subscribeHash(callback: () => void): () => void {
 
 export function Umberto() {
   const hash = useSyncExternalStore(subscribeHash, () => window.location.hash)
-  const [open, setOpen] = useState<UniFile | null>(null)
+  const [open, setOpen] = useState<{ file: UniFile; page?: number } | null>(null)
+  const [library, setLibrary] = useState(false)
   const courses = useCourses()
   const moodle = useMoodle()
   const [syncBusy, setSyncBusy] = useState(false)
@@ -55,8 +57,9 @@ export function Umberto() {
     return (
       <div className="screen-body umberto">
         <Reader
-          key={open.path}
-          file={open}
+          key={open.file.path}
+          file={open.file}
+          startPage={open.page}
           onClose={() => {
             setOpen(null)
             courses.reload()
@@ -102,7 +105,16 @@ export function Umberto() {
         </p>
       ) : null}
 
-      <Library courses={courses.load} onReloadCourses={courses.reload} refreshKey={refreshKey} onOpen={setOpen} onSync={() => void syncNow()} syncing={syncing} />
+      {library ? (
+        <>
+          <Button variant="quiet" onClick={() => setLibrary(false)}>
+            Back to subjects
+          </Button>
+          <Library courses={courses.load} onReloadCourses={courses.reload} refreshKey={refreshKey} onOpen={(file) => setOpen({ file })} onSync={() => void syncNow()} syncing={syncing} />
+        </>
+      ) : (
+        <SubjectsHome refreshKey={refreshKey} onOpenFile={(file, page) => setOpen({ file, page })} onShowLibrary={() => setLibrary(true)} />
+      )}
     </section>
   )
 }

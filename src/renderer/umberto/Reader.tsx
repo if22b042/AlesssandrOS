@@ -11,10 +11,12 @@ type Outline = Awaited<ReturnType<PDFDocumentProxy['getOutline']>>
 
 export interface ReaderProps {
   file: UniFile
+  /** Opens at this page instead of the remembered one. */
+  startPage?: number
   onClose: () => void
 }
 
-export function Reader({ file, onClose }: ReaderProps) {
+export function Reader({ file, startPage, onClose }: ReaderProps) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -39,6 +41,7 @@ export function Reader({ file, onClose }: ReaderProps) {
   const texts = useRef<string[] | null>(null)
   const positionReady = useRef(false)
   const activeQuery = useRef('')
+  const firstPage = useRef(startPage)
 
   const count = doc?.numPages ?? 0
 
@@ -68,7 +71,7 @@ export function Reader({ file, onClose }: ReaderProps) {
           return
         }
         opened = loaded
-        const start = clampPage(pos.page, loaded.numPages)
+        const start = clampPage(firstPage.current ?? pos.page, loaded.numPages)
         setPage(start)
         setPageInput(String(start))
         if (pos.zoom !== undefined) setZoom(pos.zoom)
@@ -111,6 +114,13 @@ export function Reader({ file, onClose }: ReaderProps) {
     const t = window.setTimeout(() => void window.aos.invoke('umberto:position', { path: file.path, page, zoom }).catch(() => undefined), 400)
     return () => window.clearTimeout(t)
   }, [doc, page, zoom, file.path])
+
+  // A page that stays shown for 3 s counts as seen (evidence for the subject page).
+  useEffect(() => {
+    if (!positionReady.current || doc === null) return
+    const t = window.setTimeout(() => void window.aos.invoke('umberto:page-seen', { path: file.path, page }).catch(() => undefined), 3000)
+    return () => window.clearTimeout(t)
+  }, [doc, page, file.path])
 
   // Draw the page and its text layer.
   useEffect(() => {

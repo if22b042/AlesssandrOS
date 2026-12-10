@@ -1,0 +1,374 @@
+import { useEffect, useId, useState } from 'react'
+import type { ExamView, SubjectSummary, SubjectView, TopicView, UniFile } from '../../main/umberto/types'
+import { viennaDate } from '../../shared/plans/clock'
+import { Button, EmptyState, ErrorState, Skeleton } from '../ui'
+import { Markdown } from './ClaudeColumn'
+import { ExamInfoBox } from './ExamInfoBox'
+import { FileList } from './FileList'
+import { errorMessage, useFiles, useSubject, useSubjects } from './hooks'
+import { digestWord, examCountdown, nextExam, recalledSubject, rememberSubject, shortDate, stateChip, examLabel } from './subjectModel'
+import './subject.css'
+
+export interface SubjectPageProps {
+  course: string
+  onOpenFile: (file: UniFile, page?: number) => void
+  onShowLibrary: () => void
+  /** Called after something changed that the switcher shows (an exam date). */
+  onChanged?: () => void
+  refreshKey?: number
+}
+
+const today = (): string => viennaDate(Date.now())
+const baseName = (path: string): string => path.split('/').pop() ?? path
+
+/** Current-semester subjects with a switcher; the last chosen one is remembered. */
+export function SubjectsHome({ onOpenFile, onShowLibrary, refreshKey }: Omit<SubjectPageProps, 'course' | 'onChanged'>) {
+  const { load, reload } = useSubjects()
+  const [chosen, setChosen] = useState<string | null>(() => recalledSubject(localStorage))
+
+  if (load.state === 'loading') {
+    return (
+      <div className="umb-skeleton" aria-busy="true" aria-label="Loading subjects">
+        <Skeleton width="24rem" height="3.5rem" />
+        <Skeleton width="100%" height="6rem" />
+        <Skeleton width="100%" height="6rem" />
+      </div>
+    )
+  }
+  if (load.state === 'error') return <ErrorState title="Subjects did not load." detail={load.error} onRetry={reload} />
+
+  const subjects: SubjectSummary[] = load.data
+  const current = subjects.find((s) => s.course === chosen) ?? subjects[0] ?? null
+  const now = today()
+
+  return (
+    <div className="sj">
+      {current === null ? (
+        <EmptyState title="No subjects in this semester yet. Sync with Moodle, or look through the library." actionLabel="Open the library" onAction={onShowLibrary} />
+      ) : (
+        <nav className="sj-switch" aria-label="Subjects">
+          {subjects.map((s) => {
+            const next = nextExam(s.exams)
+            return (
+              <button
+                key={s.course}
+                type="button"
+                className="sj-tab"
+                aria-current={s.course === current.course ? 'true' : undefined}
+                onClick={() => {
+                  setChosen(s.course)
+                  rememberSubject(localStorage, s.course)
+                }}
+              >
+                <span className="sj-tab-name">{s.name}</span>
+                {next ? <span className="sj-tab-meta">{examLabel(next.date, now)}</span> : null}
+              </button>
+            )
+          })}
+        </nav>
+      )}
+      {current !== null ? <SubjectPage key={current.course} course={current.course} onOpenFile={onOpenFile} onShowLibrary={onShowLibrary} onChanged={reload} refreshKey={refreshKey} /> : null}
+      <p className="sj-older">
+        <Button variant="quiet" onClick={onShowLibrary}>
+          Older semesters and collections
+        </Button>
+      </p>
+    </div>
+  )
+}
+
+export function SubjectPage({ course, onOpenFile, onChanged, refreshKey = 0 }: SubjectPageProps) {
+  const [nonce, setNonce] = useState(0)
+  const { load, reload } = useSubject(course, nonce + refreshKey)
+  const files = useFiles(course, nonce + refreshKey)
+
+  if (load.state === 'loading') {
+    return (
+      <div className="umb-skeleton" aria-busy="true" aria-label="Loading subject">
+        <Skeleton width="16rem" height="2.5rem" />
+        <Skeleton width="100%" height="4rem" />
+        <Skeleton width="100%" height="4rem" />
+      </div>
+    )
+  }
+  if (load.state === 'error') return <ErrorState title="This subject did not load." detail={load.error} onRetry={reload} />
+
+  const subject = load.data
+  const known = files.load.state === 'ready' ? files.load.data : []
+  const open = (path: string, page?: number): void => {
+    const file = known.find((f) => f.path === path)
+    if (file) onOpenFile(file, page)
+  }
+  const changed = (): void => setNonce((n) => n + 1)
+
+  return (
+    <article className="sj-page" aria-label={subject.name}>
+      <Header subject={subject} onAdded={() => { changed(); onChanged?.() }} />
+      <Topics subject={subject} canOpen={(p) => known.some((f) => f.path === p)} onOpen={open} />
+      <Lectures subject={subject} canOpen={(p) => known.some((f) => f.path === p)} onOpen={open} />
+      <section className="sj-section" aria-labelledby="sj-exam-h">
+        <h2 id="sj-exam-h">Exam info</h2>
+        <ExamInfoBox course={course} onChanged={changed} />
+      </section>
+      <Sheet subject={subject} onUpdated={changed} />
+      <FileList course={{ id: course, name: subject.name }} refreshKey={nonce + refreshKey} onOpen={(f) => onOpenFile(f)} onChanged={changed} compact />
+    </article>
+  )
+}
+
+function Header({ subject, onAdded }: { subject: SubjectView; onAdded: () => void }) {
+  const now = today()
+  const upcoming = subject.exams.filter((e) => e.daysLeft >= 0).sort((a, b) => a.date.localeCompare(b.date))
+  const next = nextExam(subject.exams)
+  const [date, setDate] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function add(): Promise<void> {
+    setBusy(true)
+    setError(null)
+    try {
+      await window.aos.invoke('umberto:exam-add', { course: subject.course, date })
+      setDate('')
+      onAdded()
+    } catch (e) {
+      setError(errorMessage(e) || 'The exam date was not saved. Try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <header className="sj-head">
+      <h1 className="sj-title">{subject.name}</h1>
+      {next ? (
+        <p className="sj-next">
+          <span className="sj-next-count">{examCountdown(next.date, now)}</span>
+          <span className="umb-note">until {next.title} on {shortDate(next.date)}</span>
+        </p>
+      ) : (
+        <form
+          className="sj-add-exam"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (date !== '') void add()
+          }}
+        >
+          <label className="field-label" htmlFor="sj-exam-date">
+            Exam date
+          </label>
+          <div className="umb-row">
+            <input id="sj-exam-date" className="field-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <Button type="submit" variant="secondary" busy={busy} disabled={date === ''}>
+              Add exam date
+            </Button>
+          </div>
+          {error !== null ? (
+            <p className="field-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </form>
+      )}
+      {upcoming.length > 1 ? (
+        <ul className="sj-exams umb-note">
+          {upcoming.map((e: ExamView) => (
+            <li key={e.milestoneId}>
+              {e.title}: {examLabel(e.date, now)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </header>
+  )
+}
+
+function Topics({ subject, canOpen, onOpen }: { subject: SubjectView; canOpen: (path: string) => boolean; onOpen: (path: string, page?: number) => void }) {
+  const [openId, setOpenId] = useState<string | null>(null)
+  const brief = subject.brief
+  return (
+    <section className="sj-section" aria-labelledby="sj-topics-h">
+      <h2 id="sj-topics-h">Topics</h2>
+      {brief === null ? (
+        <p className="umb-note" role="status">
+          {subject.reading > 0 ? `Umberto is still reading the lectures (${subject.reading} left).` : 'Topics appear once Umberto has read the lectures.'}
+        </p>
+      ) : (
+        <>
+          {brief.connections.trim() !== '' ? <p className="sj-connections">{brief.connections}</p> : null}
+          <ul className="sj-topics">
+            {brief.topics.map((t) => (
+              <TopicRow
+                key={t.id}
+                topic={t}
+                course={subject.course}
+                open={openId === t.id}
+                onToggle={() => setOpenId(openId === t.id ? null : t.id)}
+                canOpen={canOpen}
+                onOpen={onOpen}
+              />
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  )
+}
+
+function TopicRow({ topic, course, open, onToggle, canOpen, onOpen }: { topic: TopicView; course: string; open: boolean; onToggle: () => void; canOpen: (path: string) => boolean; onOpen: (path: string, page?: number) => void }) {
+  const chip = stateChip(topic.state, topic.refresh)
+  const panel = useId()
+  return (
+    <li className="sj-topic" data-open={open || undefined}>
+      <h3 className="sj-topic-h">
+        <button type="button" className="sj-topic-btn" aria-expanded={open} aria-controls={panel} onClick={onToggle}>
+          <span className="sj-topic-main">
+            <span className="sj-topic-title">{topic.title}</span>
+            <span className="sj-topic-sum">{topic.summary}</span>
+          </span>
+          <span className="sj-chips">
+            <span className="sj-chip" data-tone={chip.tone}>
+              {chip.label}
+            </span>
+            {chip.refresh !== null ? <span className="sj-refresh">{chip.refresh}</span> : null}
+          </span>
+          <span className="sj-caret" aria-hidden="true" />
+        </button>
+      </h3>
+      {open ? <TopicDetail id={panel} topic={topic} course={course} canOpen={canOpen} onOpen={onOpen} /> : null}
+    </li>
+  )
+}
+
+function TopicDetail({ id, topic, course, canOpen, onOpen }: { id: string; topic: TopicView; course: string; canOpen: (path: string) => boolean; onOpen: (path: string, page?: number) => void }) {
+  const [state, setState] = useState<{ status: 'loading' } | { status: 'error' } | { status: 'ready'; markdown: string }>({ status: 'loading' })
+  const [tick, setTick] = useState(0)
+  const [regenerate, setRegenerate] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    window.aos.invoke('umberto:topic', { course, topic: topic.id, ...(regenerate ? { regenerate: true } : {}) }).then(
+      (r) => active && setState({ status: 'ready', markdown: r.markdown }),
+      () => active && setState({ status: 'error' }),
+    )
+    return () => {
+      active = false
+    }
+  }, [course, topic.id, tick]) // eslint-disable-line react-hooks/exhaustive-deps -- `regenerate` is read when `tick` changes
+
+  return (
+    <div id={id} className="sj-detail">
+      {state.status === 'loading' ? (
+        <p className="umb-note" role="status">
+          Umberto is writing this up.
+        </p>
+      ) : state.status === 'error' ? (
+        <p className="umb-note" role="status">
+          The detail did not load. Try again in a moment.
+        </p>
+      ) : (
+        <Markdown text={state.markdown} />
+      )}
+      {topic.pages.length > 0 ? (
+        <ul className="sj-pages" aria-label="Pages">
+          {topic.pages.flatMap((p) =>
+            p.pages.map((n) => (
+              <li key={`${p.file}:${n}`}>
+                <button type="button" className="cl-cite" disabled={!canOpen(p.file)} onClick={() => onOpen(p.file, n)} aria-label={`Open ${baseName(p.file)} at page ${n}`}>
+                  {baseName(p.file)} p. {n}
+                </button>
+              </li>
+            )),
+          )}
+        </ul>
+      ) : null}
+      <Button
+        variant="quiet"
+        disabled={state.status === 'loading'}
+        onClick={() => {
+          setRegenerate(true)
+          setState({ status: 'loading' })
+          setTick((n) => n + 1)
+        }}
+      >
+        Regenerate
+      </Button>
+    </div>
+  )
+}
+
+function Lectures({ subject, canOpen, onOpen }: { subject: SubjectView; canOpen: (path: string) => boolean; onOpen: (path: string) => void }) {
+  return (
+    <section className="sj-section" aria-labelledby="sj-lectures-h">
+      <h2 id="sj-lectures-h">Lectures</h2>
+      {subject.lectures.length === 0 ? (
+        <p className="umb-note">No lecture PDFs yet.</p>
+      ) : (
+        <ul className="sj-list">
+          {subject.lectures.map((l) => (
+            <li key={l.path} className="sj-row">
+              <span className="sj-row-name">{l.name}</span>
+              <span className="umb-note">{digestWord(l.digest)}</span>
+              <Button variant="secondary" disabled={!canOpen(l.path)} onClick={() => onOpen(l.path)} aria-label={`Read ${l.name}`}>
+                Read
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function Sheet({ subject, onUpdated }: { subject: SubjectView; onUpdated: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(false)
+  const sheet = subject.sheet
+
+  async function update(): Promise<void> {
+    setBusy(true)
+    setError(false)
+    try {
+      await window.aos.invoke('umberto:sheet', { course: subject.course })
+      onUpdated()
+    } catch {
+      setError(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="sj-section" aria-labelledby="sj-sheet-h">
+      <div className="sj-section-head">
+        <h2 id="sj-sheet-h">One-page sheet</h2>
+        <span className="umb-row sj-noprint">
+          {subject.sheetCanUpdate ? (
+            <Button variant="secondary" busy={busy} onClick={() => void update()}>
+              Update sheet
+            </Button>
+          ) : null}
+          {sheet !== null ? (
+            <Button variant="secondary" onClick={() => window.print()}>
+              Print
+            </Button>
+          ) : null}
+        </span>
+      </div>
+      {error ? (
+        <p className="umb-note" role="status">
+          The sheet did not update. Try again in a moment.
+        </p>
+      ) : null}
+      {sheet === null ? (
+        <p className="umb-note">
+          {subject.sheetCanUpdate ? 'Topics are ready to go on the sheet. Use Update sheet.' : 'The sheet grows as topics reach Can explain.'}
+        </p>
+      ) : (
+        <div className="sj-sheet" data-print-sheet>
+          <Markdown text={sheet.markdown} />
+        </div>
+      )}
+    </section>
+  )
+}

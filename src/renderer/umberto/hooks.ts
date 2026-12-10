@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { MoodleStatus } from '../../main/wiring/types'
-import type { CoursesResponse, UniFile } from '../../main/umberto/types'
+import type { CoursesResponse, ExamInfo, SubjectSummary, SubjectView, UniFile } from '../../main/umberto/types'
 
 export type Load<T> = { state: 'loading' } | { state: 'error'; error: string } | { state: 'ready'; data: T }
 
@@ -31,6 +31,18 @@ export function useCourses() {
 
 export function useFiles(course: string | null, nonce = 0) {
   return useRequest<UniFile[]>(() => (course === null ? Promise.resolve([]) : window.aos.invoke('umberto:files', { course })), `${course ?? ''}|${nonce}`)
+}
+
+export function useSubjects() {
+  return useRequest<SubjectSummary[]>(() => window.aos.invoke('umberto:subjects'), 'subjects')
+}
+
+export function useSubject(course: string, nonce = 0) {
+  return useRequest<SubjectView>(() => window.aos.invoke('umberto:subject', { course }), `subject|${course}|${nonce}`)
+}
+
+export function useExamInfo(course: string) {
+  return useRequest<ExamInfo>(() => window.aos.invoke('umberto:exam-info', { course }), `exam-info|${course}`)
 }
 
 /** Moodle status; polls every 3 s while a sync is running. */
