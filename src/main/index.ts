@@ -12,7 +12,7 @@ import { handle } from './ipc'
 import { registerRituals } from './rituals'
 import { migrateSettings, registerWiring, type WiringHandle } from './wiring'
 import { startCommand, type CommandHandle } from './command'
-import { createBriefUpdater, createDigestQueue, createStudyEnv, registerStudy, registerUmberto } from './umberto'
+import { createBriefUpdater, createDigestQueue, createStudyEnv, registerRecords, registerStudy, registerUmberto } from './umberto'
 import { registerPlans } from './plans'
 import { listRegisteredProjects, registerFilippo } from './filippo'
 import { registerShell, startShell, type ShellHandle } from './shell'
@@ -115,6 +115,7 @@ async function start(): Promise<void> {
   })
   registerUmberto({ handle, dataRoot: root, openPath: (p) => electronShell.openPath(p) })
   registerStudy({ handle, env: studyEnv, queue: digestQueue, aiStatus: () => ai.status() })
+  registerRecords({ handle, dataRoot: root })
   registerPlans({ handle, store, dataRoot: root, device, ai, openExternal: (url) => electronShell.openExternal(url) })
   registerFilippo({ handle, dataRoot: root, projects: () => listRegisteredProjects(root), openPath: (p) => electronShell.openPath(p) })
   titoInsights = registerTitoInsights({

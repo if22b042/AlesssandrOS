@@ -63,3 +63,20 @@ export interface ChatTurn {
   depth?: Depth
   provider?: string
 }
+
+/** Exam info of a course (Umberto step 2): the student's text plus the files they added. */
+export interface ExamFile {
+  name: string
+  /** Path relative to `uni/`, forward slashes. */
+  path: string
+  kind: FileKind
+  /** Marked as an old exam (practice material), not as the rules of this exam. */
+  oldExam: boolean
+}
+
+export interface ExamInfo {
+  text: string
+  /** ISO time of the last change; null when nothing was saved yet. */
+  updated: string | null
+  files: ExamFile[]
+}

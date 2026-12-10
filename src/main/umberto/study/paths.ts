@@ -43,3 +43,23 @@ export function chatPathFor(courseId: string, surface: ChatSurface): string {
 export function briefPathFor(courseId: string): string {
   return [studyDirFor(courseId), 'brief.md'].join('/')
 }
+
+/** `study/<semester>/<course>/evidence.json` */
+export function evidencePathFor(courseId: string): string {
+  return [studyDirFor(courseId), 'evidence.json'].join('/')
+}
+
+/** `study/<semester>/<course>/seen.json` */
+export function seenPathFor(courseId: string): string {
+  return [studyDirFor(courseId), 'seen.json'].join('/')
+}
+
+/** `study/<semester>/<course>/exam-info.md` */
+export function examInfoPathFor(courseId: string): string {
+  return [studyDirFor(courseId), 'exam-info.md'].join('/')
+}
+
+/** `study/<semester>/<course>/exam-info/` (the files the student added) */
+export function examFilesDirFor(courseId: string): string {
+  return [studyDirFor(courseId), 'exam-info'].join('/')
+}

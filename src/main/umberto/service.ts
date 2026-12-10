@@ -54,7 +54,7 @@ async function exists(path: string): Promise<boolean> {
   )
 }
 
-async function freeName(dir: string, name: string): Promise<string> {
+export async function freeName(dir: string, name: string): Promise<string> {
   if (!(await exists(join(dir, name)))) return name
   const ext = extname(name)
   const stem = name.slice(0, name.length - ext.length)

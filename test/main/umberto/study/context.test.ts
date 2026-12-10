@@ -15,6 +15,7 @@ const brief: Brief = {
   course: 'WS2026/algo',
   made: '2026-12-10T10:00:00Z',
   examInfo: '',
+  aliases: {},
   topics: [{ id: 't1', title: 'Sorting', summary: 'Sorting basics', pages: [] }],
   connections: '',
   weak: [],

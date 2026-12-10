@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AiRequest } from '../../../../src/main/ai/AiLayer'
-import { applyTopicMap, createBriefUpdater, readBrief, serializeBrief, updateBrief, type Brief, type Topic } from '../../../../src/main/umberto/study/brief'
+import { applyTopicMap, createBriefUpdater, parseBrief, readBrief, serializeBrief, updateBrief, type Brief, type Topic } from '../../../../src/main/umberto/study/brief'
 import type { StudyEnv } from '../../../../src/main/umberto/study/digest'
 import { serializeDigest } from '../../../../src/main/umberto/study/digest-format'
-import { briefPathFor, digestPathFor } from '../../../../src/main/umberto/study/paths'
+import { briefPathFor, digestPathFor, examInfoPathFor } from '../../../../src/main/umberto/study/paths'
 
 let root: string
 beforeEach(async () => {
@@ -50,28 +50,42 @@ describe('applyTopicMap', () => {
   const mk = (x: Partial<Parameters<typeof applyTopicMap>[1][number]> & { title: string }) => ({ summary: 's', pages: [], ...x })
 
   it('keeps ids and updates content', () => {
-    const out = applyTopicMap(old, [mk({ id: 't_bbbbbbbb', title: 'B2' })])
+    const out = applyTopicMap(old, [mk({ id: 't_bbbbbbbb', title: 'B2' })]).topics
     expect(out).toHaveLength(1)
     expect(out[0]).toMatchObject({ id: 't_bbbbbbbb', title: 'B2' })
   })
   it('gives new topics a fresh t_ id of 8 lowercase alphanumerics', () => {
-    const out = applyTopicMap(old, [mk({ title: 'new' }), mk({ title: 'new2' })])
+    const out = applyTopicMap(old, [mk({ title: 'new' }), mk({ title: 'new2' })]).topics
     expect(out[0]?.id).toMatch(/^t_[a-z0-9]{8}$/)
     expect(out[1]?.id).toMatch(/^t_[a-z0-9]{8}$/)
     expect(out[0]?.id).not.toBe(out[1]?.id)
   })
   it('a split topic: first part keeps the old id, the rest are new', () => {
-    const out = applyTopicMap(old, [mk({ id: 't_aaaaaaaa', title: 'A1' }), mk({ id: 't_aaaaaaaa', title: 'A2' })])
+    const out = applyTopicMap(old, [mk({ id: 't_aaaaaaaa', title: 'A1' }), mk({ id: 't_aaaaaaaa', title: 'A2' })]).topics
     expect(out[0]?.id).toBe('t_aaaaaaaa')
     expect(out[1]?.id).toMatch(/^t_[a-z0-9]{8}$/)
     expect(out[1]?.id).not.toBe('t_aaaaaaaa')
   })
   it('a merged topic takes the first from id', () => {
-    const out = applyTopicMap(old, [mk({ from: ['t_bbbbbbbb', 't_cccccccc'], title: 'BC' })])
+    const out = applyTopicMap(old, [mk({ from: ['t_bbbbbbbb', 't_cccccccc'], title: 'BC' })]).topics
     expect(out[0]?.id).toBe('t_bbbbbbbb')
   })
+  it('a merge reports the vanished id as merged into the survivor', () => {
+    const r = applyTopicMap(old.slice(0, 2), [{ from: ['t_aaaaaaaa', 't_bbbbbbbb'], title: 'AB', summary: 's', pages: [] }])
+    expect(r.topics[0]?.id).toBe('t_aaaaaaaa')
+    expect(r.merged).toEqual({ t_bbbbbbbb: 't_aaaaaaaa' })
+  })
+  it('an item that keeps its own id and lists others in from absorbs them', () => {
+    const r = applyTopicMap(old, [{ id: 't_cccccccc', from: ['t_aaaaaaaa', 't_cccccccc'], title: 'C', summary: 's', pages: [] }, { id: 't_bbbbbbbb', title: 'B', summary: 's', pages: [] }])
+    expect(r.merged).toEqual({ t_aaaaaaaa: 't_cccccccc' })
+  })
+  it('an old id claimed by another item is not aliased, and a vanished id without from is not aliased', () => {
+    const r = applyTopicMap(old, [{ id: 't_aaaaaaaa', from: ['t_bbbbbbbb'], title: 'A', summary: 's', pages: [] }, { id: 't_bbbbbbbb', title: 'B', summary: 's', pages: [] }])
+    expect(r.merged).toEqual({})
+    expect(applyTopicMap(old, [{ id: 't_aaaaaaaa', title: 'A', summary: 's', pages: [] }]).merged).toEqual({})
+  })
   it('an unknown id counts as new', () => {
-    expect(applyTopicMap(old, [mk({ id: 't_zzzzzzzz', title: 'x' })])[0]?.id).not.toBe('t_zzzzzzzz')
+    expect(applyTopicMap(old, [mk({ id: 't_zzzzzzzz', title: 'x' })]).topics[0]?.id).not.toBe('t_zzzzzzzz')
   })
 })
 
@@ -118,6 +132,31 @@ describe('updateBrief', () => {
     expect(b2.mistakes).toBe('sign errors')
     expect(b2.connections).toBe('c')
     expect(b2.examInfo).toBe('open book')
+  })
+
+  it('keeps old aliases and adds the new merges; parseBrief of a step-1 brief has aliases {}', async () => {
+    await writeDigest('WS2026/maths/l1.pdf', [['limits']])
+    const b1 = await updateBrief(env(JSON.stringify([{ title: 'Limits', summary: 's', pages: [] }, { title: 'Series', summary: 's', pages: [] }])).e, COURSE)
+    const [a, b] = b1.topics.map((x) => x.id)
+    await writeFile(briefAbs(), serializeBrief({ ...b1, aliases: { t_old00001: a ?? '' } }))
+    const b2 = await updateBrief(env(JSON.stringify([{ from: [a, b], title: 'Both', summary: 's', pages: [] }])).e, COURSE)
+    expect(b2.topics[0]?.id).toBe(a)
+    expect(b2.aliases).toEqual({ t_old00001: a, [b ?? '']: a })
+    expect((await readBrief(root, COURSE))?.aliases).toEqual(b2.aliases)
+    const legacy = serializeBrief(b1).replace(/\n {2}"aliases": \{\},/, '')
+    expect(legacy).not.toContain('aliases')
+    expect(parseBrief(legacy)?.aliases).toEqual({})
+  })
+
+  it('copies the text of exam-info.md into examInfo on every update, without writing exam-info.md', async () => {
+    await writeDigest('WS2026/maths/l1.pdf', [['limits']])
+    const infoAbs = join(root, 'uni', ...examInfoPathFor(COURSE).split('/'))
+    await mkdir(join(infoAbs, '..'), { recursive: true })
+    const info = '---\nupdated: 2026-12-10T09:00:00.000Z\noldExam: []\n---\nclosed book, 90 minutes'
+    await writeFile(infoAbs, info)
+    const b = await updateBrief(env(JSON.stringify([{ title: 'Limits', summary: 's', pages: [] }])).e, COURSE)
+    expect(b.examInfo).toBe('closed book, 90 minutes')
+    expect(await readFile(infoAbs, 'utf8')).toBe(info)
   })
 
   it('parses a fenced answer with prose and drops invalid items', async () => {

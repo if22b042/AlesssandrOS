@@ -48,7 +48,7 @@ import type {
   SuggestResult,
   WeeklyData,
 } from '../../main/rituals/types'
-import type { ChatTurn, CoursesResponse, Depth, PdfNote, PdfPosition, UniFile } from '../../main/umberto/types'
+import type { ChatTurn, CoursesResponse, Depth, ExamInfo, PdfNote, PdfPosition, UniFile } from '../../main/umberto/types'
 import type { FilippoEntry, FilippoHit, FilippoLinks, FilippoRoot } from '../filippo'
 import type { TitoSample, TitoState } from '../../tito/TitoRecorder'
 import type { CategoriesResponse, NudgeAction, NudgeView, RecategoriseRequest, TitoCurrent, TitoSummary } from '../tito'
@@ -183,6 +183,12 @@ export const CHANNELS = {
     lesson: 'umberto:lesson',
     chat: 'umberto:chat',
     studyStatus: 'umberto:study-status',
+    pageSeen: 'umberto:page-seen',
+    examInfo: 'umberto:exam-info',
+    examInfoSave: 'umberto:exam-info-save',
+    examInfoAdd: 'umberto:exam-info-add',
+    examInfoMark: 'umberto:exam-info-mark',
+    examInfoRemove: 'umberto:exam-info-remove',
   },
   rituals: {
     dayReview: 'rituals:day-review',
@@ -362,6 +368,14 @@ export interface IpcContract {
   'umberto:lesson': { request: { path: string; regenerate?: boolean }; response: { markdown: string; made: string; provider: string } }
   'umberto:chat': { request: { course: string }; response: ChatTurn[] }
   'umberto:study-status': { request: undefined; response: { fallback: boolean; digesting: string[] } }
+  /** A PDF page was shown (PDFs only). */
+  'umberto:page-seen': { request: { path: string; page: number }; response: void }
+  /** Exam info of a course: the student's text and files; `name` is a bare file name inside the course's exam-info folder. */
+  'umberto:exam-info': { request: { course: string }; response: ExamInfo }
+  'umberto:exam-info-save': { request: { course: string; text: string }; response: ExamInfo }
+  'umberto:exam-info-add': { request: { course: string; name: string; base64: string }; response: ExamInfo }
+  'umberto:exam-info-mark': { request: { course: string; name: string; oldExam: boolean }; response: ExamInfo }
+  'umberto:exam-info-remove': { request: { course: string; name: string }; response: ExamInfo }
 
   'rituals:day-review': { request: { date: string; refresh?: boolean }; response: DayReview }
   'rituals:suggest': { request: { date: string }; response: SuggestResult }
