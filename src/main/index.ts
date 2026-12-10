@@ -96,7 +96,7 @@ async function start(): Promise<void> {
   })
   registerDataEvents(store, () => shell?.window)
   const studyEnv = createStudyEnv({ dataRoot: root, store, ai, fallbackActive: () => ai.status().fallback.active })
-  const briefs = createBriefUpdater(studyEnv, { onUpdated: (course, brief) => void tagCourseCards(store, course, brief).catch(() => {}) })
+  const briefs = createBriefUpdater(studyEnv, { onUpdated: (course, brief) => tagCourseCards(store, course, brief).then(() => undefined, () => undefined) })
   briefUpdater = briefs
   const digestQueue = createDigestQueue(studyEnv, { onDone: (pdf) => briefs.digestDone(pdf) })
   wiring = registerWiring({

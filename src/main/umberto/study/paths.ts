@@ -80,7 +80,7 @@ export function practiceDirFor(courseId: string): string {
 
 /** `study/<semester>/<course>/practice/<quizzes|mocks|teach>` */
 export function practiceKindDirFor(courseId: string, kind: PracticeKind): string {
-  const dir = PRACTICE_DIRS[kind]
+  const dir = typeof kind === 'string' && Object.hasOwn(PRACTICE_DIRS, kind) ? PRACTICE_DIRS[kind] : undefined
   if (dir === undefined) throw new UmbertoError('Invalid practice kind')
   return [practiceDirFor(courseId), dir].join('/')
 }

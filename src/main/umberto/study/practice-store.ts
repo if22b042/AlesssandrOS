@@ -93,6 +93,8 @@ const teachSchema = z.object({
 })
 
 const SCHEMAS = { quiz: quizSchema, mock: mockSchema, teach: teachSchema } as const
+const isKind = (k: unknown): k is PracticeKind => typeof k === 'string' && Object.hasOwn(SCHEMAS, k)
+
 export type PracticeRecord = QuizRecord | MockRecord | TeachRecord
 interface RecordByKind {
   quiz: QuizRecord
@@ -102,6 +104,7 @@ interface RecordByKind {
 
 function parseRecord<K extends PracticeKind>(kind: K, raw: string, course: string, id: string): RecordByKind[K] | null {
   try {
+    if (!isKind(kind)) return null
     const r = SCHEMAS[kind].safeParse(JSON.parse(raw))
     // A file must hold the record its name and folder say it holds.
     if (!r.success || r.data.id !== id || r.data.course !== course) return null
@@ -144,9 +147,10 @@ export async function listPractice(
   course: string,
   kind: PracticeKind,
 ): Promise<{ id: string; made: string; finished?: string | null; grade?: number | null; topic?: string }[]> {
+  const dirAbs = resolveInUni(dataRoot, practiceKindDirFor(course, kind))
   let names: string[]
   try {
-    names = await readdir(resolveInUni(dataRoot, practiceKindDirFor(course, kind)))
+    names = await readdir(dirAbs)
   } catch {
     return []
   }
@@ -201,7 +205,8 @@ export async function appendMistakes(dataRoot: string, course: string, items: { 
 /** Cards of a course: by their `course` field, else by the course of their PDF path. */
 export async function courseCards(store: Pick<DataStore, 'list'>, course: string): Promise<EntityFile<QuizCard>[]> {
   const all = await store.list('quiz-card')
-  return all.filter((f) => (f.frontmatter.course ?? courseOfPdf(f.frontmatter.pdfPath)) === course)
+  const norm = (s: string): string => s.replaceAll('\\', '/')
+  return all.filter((f) => norm(f.frontmatter.course ?? courseOfPdf(norm(f.frontmatter.pdfPath))) === norm(course))
 }
 
 /** Ids of the topics whose pages hold the card's page of its PDF. */
@@ -221,18 +226,25 @@ function resolveAll(ids: string[], aliases: Record<string, string>): string[] {
  */
 export async function tagCourseCards(store: CardStore, course: string, brief: Brief): Promise<number> {
   let written = 0
-  for (const file of await courseCards(store, course)) {
-    const f = file.frontmatter
-    let topics: string[]
-    if (f.topics === undefined || f.topics.length === 0) {
-      topics = tagFromPages(f, brief.topics)
-      if (topics.length === 0) continue
-    } else {
-      topics = resolveAll(f.topics, brief.aliases)
-      if (topics.length === f.topics.length && topics.every((t, i) => t === f.topics?.[i])) continue
+  for (const listed of await courseCards(store, course)) {
+    try {
+      // The listing may be stale (a review can have rescheduled the card): change only topics/source/course on a fresh copy.
+      const file = await store.read('quiz-card', listed.frontmatter.id)
+      if (!file) continue
+      const f = file.frontmatter
+      let topics: string[]
+      if (f.topics === undefined || f.topics.length === 0) {
+        topics = tagFromPages(f, brief.topics)
+        if (topics.length === 0) continue
+      } else {
+        topics = resolveAll(f.topics, brief.aliases)
+        if (topics.length === f.topics.length && topics.every((t, i) => t === f.topics?.[i])) continue
+      }
+      await store.write<'quiz-card'>({ frontmatter: { ...f, topics, course: f.course ?? course, source: f.source ?? 'legacy' }, body: file.body })
+      written++
+    } catch {
+      console.error('[umberto] could not tag a card')
     }
-    await store.write<'quiz-card'>({ frontmatter: { ...f, topics, course: f.course ?? course, source: f.source ?? 'legacy' }, body: file.body })
-    written++
   }
   return written
 }

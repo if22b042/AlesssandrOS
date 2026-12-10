@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ulid } from 'ulid'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDataStore, type FileDataStore } from '../../../../src/main/data/FileDataStore'
 import type { Brief, Topic } from '../../../../src/main/umberto/study/brief'
 import { practiceDirFor, practiceRecordPathFor } from '../../../../src/main/umberto/study/paths'
@@ -103,6 +103,11 @@ describe('practice records', () => {
     expect((await readPractice(root, COURSE, 'mock', m.id))?.result?.grade).toBe(2)
   })
 
+  it('kind names from the prototype chain are refused', async () => {
+    await expect(readPractice(root, COURSE, 'constructor' as never, ulid())).rejects.toThrow()
+    await expect(listPractice(root, COURSE, '__proto__' as never)).rejects.toThrow()
+  })
+
   it('missing record -> null; unknown or unsafe ids are refused', async () => {
     expect(await readPractice(root, COURSE, 'quiz', ulid())).toBeNull()
     await expect(readPractice(root, COURSE, 'quiz', '../x')).rejects.toThrow()
@@ -131,6 +136,9 @@ describe('practice records', () => {
     await mkdir(join(abs, '..'), { recursive: true })
     await writeFile(abs, JSON.stringify({ id }))
     expect(await readPractice(root, COURSE, 'mock', id)).toBeNull()
+    const names = await readdir(join(abs, '..'))
+    expect(names).not.toContain(`${id}.json`)
+    expect(names.some((n) => n.includes('.corrupt-'))).toBe(true)
   })
 
   it('saving over a corrupt file keeps the corrupt one aside', async () => {
@@ -263,6 +271,46 @@ describe('cards and legacy tagging', () => {
     expect(n).toBe(1)
     expect((await fm(id))?.topics).toEqual(['t_aaaaaaaa', 't_bbbbbbbb'])
     expect(await tagCourseCards(store, COURSE, brief([topic('t_bbbbbbbb', []), topic('t_aaaaaaaa', [])], { t_old00000: 't_aaaaaaaa' }))).toBe(0)
+  })
+
+  it('keeps a review made between list and write (fresh copy is written)', async () => {
+    const id = await card({ page: 2 })
+    const racing: typeof store = Object.assign(Object.create(store), {
+      list: async (...a: Parameters<typeof store.list>) => {
+        const out = await store.list(...a)
+        const cur = await store.read('quiz-card', id)
+        if (cur) await store.write<'quiz-card'>({ frontmatter: { ...cur.frontmatter, history: [{ date: '2026-12-05', grade: 4 }], intervalDays: 6 }, body: '' })
+        return out
+      },
+    })
+    expect(await tagCourseCards(racing, COURSE, brief([topic('t_aaaaaaaa', [{ file: PDF, pages: [2] }])]))).toBe(1)
+    expect(await fm(id)).toMatchObject({ topics: ['t_aaaaaaaa'], intervalDays: 6, history: [{ date: '2026-12-05', grade: 4 }] })
+  })
+
+  it('one failing card does not stop the others, and nothing about the card is logged', async () => {
+    const a = await card({ page: 2, question: 'SECRET QUESTION' })
+    const b = await card({ page: 2 })
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let first = true
+    const flaky: typeof store = Object.assign(Object.create(store), {
+      write: async (f: Parameters<typeof store.write>[0]) => {
+        if (first) {
+          first = false
+          throw new Error('SECRET QUESTION boom')
+        }
+        return store.write(f)
+      },
+    })
+    expect(await tagCourseCards(flaky, COURSE, brief([topic('t_aaaaaaaa', [{ file: PDF, pages: [2] }])]))).toBe(1)
+    expect(JSON.stringify(spy.mock.calls)).not.toContain('SECRET')
+    spy.mockRestore()
+    const tagged = [(await fm(a))?.topics, (await fm(b))?.topics].filter((t) => t !== undefined)
+    expect(tagged).toHaveLength(1)
+  })
+
+  it('courseCards matches backslash paths', async () => {
+    const id = await card({ pdfPath: 'WS2026\\maths\\x.pdf' })
+    expect((await courseCards(store, COURSE)).map((f) => f.frontmatter.id)).toContain(id)
   })
 
   it('ignores cards of other courses', async () => {

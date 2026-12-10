@@ -244,6 +244,9 @@ describe('createBriefUpdater', () => {
     await vi.waitFor(() => expect(seen).toHaveLength(1))
     expect(seen[0]?.course).toBe(COURSE)
     expect(seen[0]?.brief).toEqual(await readBrief(root, COURSE))
+    // the chain survives a throwing hook: a second update still runs
+    u.digestDone('WS2026/maths/l1.pdf')
+    await vi.waitFor(() => expect(seen).toHaveLength(2))
     u.dispose()
   })
 

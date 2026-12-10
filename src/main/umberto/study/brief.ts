@@ -295,8 +295,8 @@ export interface BriefUpdaterOptions {
   delayMs?: number
   setTimer?: (fn: () => void, ms: number) => unknown
   clearTimer?: (handle: unknown) => void
-  /** Called after each finished update with the course and its brief; errors (sync or async) are swallowed. */
-  onUpdated?: (course: string, brief: Brief) => void
+  /** Called after each finished update with the course and its brief, inside the course's chain (runs never overlap); errors (sync or async) are swallowed. */
+  onUpdated?: (course: string, brief: Brief) => void | Promise<void>
 }
 
 /** Updates a course's brief once its digests have been quiet for `delayMs` (default 2 minutes). Failures are swallowed. */
@@ -326,7 +326,7 @@ export function createBriefUpdater(env: StudyEnv, opts: BriefUpdaterOptions = {}
             .then(async () => {
               const brief = await updateBrief(env, course)
               try {
-                opts.onUpdated?.(course, brief)
+                await opts.onUpdated?.(course, brief)
               } catch {
                 /* a hook never breaks the updater */
               }
