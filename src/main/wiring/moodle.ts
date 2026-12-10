@@ -22,6 +22,8 @@ export interface MoodleDeps {
   settings: () => Promise<Settings>
   fetch?: FetchLike
   now?: () => Date
+  /** Called after each finished sync (not when skipped); Umberto uses it to scan for new lectures to digest. */
+  afterSync?: () => void
 }
 
 export interface MoodleWiring {
@@ -44,6 +46,11 @@ export function registerMoodle(deps: MoodleDeps): MoodleWiring {
     task: async () => {
       if (!secrets.has('moodle.token')) return { skipped: true }
       const result = await syncMoodle({ client: await client(), dataRoot: deps.dataRoot, store, now })
+      try {
+        deps.afterSync?.()
+      } catch {
+        /* a failing hook must not turn a finished sync into an error */
+      }
       return { result, ...(result.errors[0] !== undefined ? { error: result.errors[0] } : {}) }
     },
   })

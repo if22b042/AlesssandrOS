@@ -47,6 +47,17 @@ describe('moodle', () => {
     expect(JSON.stringify(await h.call('moodle:sync-now'))).not.toContain('good')
   })
 
+  it('calls afterSync after a sync, not when the sync is skipped', async () => {
+    const h = harness()
+    const afterSync = vi.fn()
+    const w = registerMoodle({ handle: h.handle, store: env.store, secrets: env.secrets, dataRoot: env.dir, settings: () => migrateSettings(env.store), fetch: moodleFetch, afterSync })
+    await w.job.runNow()
+    expect(afterSync).not.toHaveBeenCalled()
+    env.secrets.set('moodle.token', 'tok123')
+    await w.job.runNow()
+    expect(afterSync).toHaveBeenCalledTimes(1)
+  })
+
   it('a wrong password fails calmly and stores nothing', async () => {
     const h = harness()
     registerMoodle({ handle: h.handle, store: env.store, secrets: env.secrets, dataRoot: env.dir, settings: () => migrateSettings(env.store), fetch: moodleFetch })
