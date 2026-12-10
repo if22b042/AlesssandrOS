@@ -38,7 +38,8 @@ let watch: WatchHandle | undefined
 function dataRoot(): string {
   const fromEnv = process.env['AOS_DATA_DIR']
   if (fromEnv) return fromEnv
-  return app.isPackaged ? 'A:\\Documents\\AlessandrOS-data' : join(app.getAppPath(), '.dev-data')
+  // The Windows Documents folder of whoever runs it, so a copied data folder is found on any PC.
+  return app.isPackaged ? join(app.getPath('documents'), 'AlessandrOS-data') : join(app.getAppPath(), '.dev-data')
 }
 
 /** Module registry: each bundle registers its IPC handlers here (B1 data, B2 history, B3 shell, B6 AI). */

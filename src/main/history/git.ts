@@ -38,7 +38,8 @@ export function createGitRunner(cwd: string, env: () => Record<string, string>):
     new Promise<GitResult>((resolve, reject) => {
       const child = execFile(
         'git',
-        [...BASE_ARGS, ...args],
+        // A data folder copied from another PC can belong to another Windows user; git refuses it without this.
+        ['-c', `safe.directory=${cwd.replaceAll('\\', '/')}`, ...BASE_ARGS, ...args],
         { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...env() } },
         (error, stdout, stderr) => {
           if (error) {

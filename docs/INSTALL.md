@@ -23,10 +23,31 @@ install folder. Close the running app first (tray icon, Quit) if the installer r
 Windows Settings, Apps, AlessandrOS, Uninstall. This removes the program only. The data folder is not deleted.
 
 ## Where data lives
-`A:\Documents\AlessandrOS-data` (markdown files, a git history of them, backups, Tito logs). It is created on
-first start. Delete it yourself if you want a clean slate.
+`AlessandrOS-data` in your Windows Documents folder: notes, calendar, settings, uni files and everything made
+from them, Tito logs, and a git history of the text files. It is created on first start. Delete it yourself if
+you want a clean slate. Backups go next to it, in `AlessandrOS-backups`.
+
+## Move to another PC
+1. On the old PC, quit the app (tray icon, Quit), then copy the whole `AlessandrOS-data` folder, including the
+   hidden `.git` folder (that is the version history).
+2. On the new PC, install [Git](https://git-scm.com) and [Node.js 22](https://nodejs.org).
+3. Put the folder in Documents.
+4. Clone the repository, then run in it:
+   ```
+   powershell -ExecutionPolicy Bypass -File .\setup.ps1
+   ```
+
+Once per PC, because these are deliberately not in the data folder:
+- Moodle and mail passwords: enter them again in Settings (Windows encrypts them for one user on one PC).
+- Watch key and phone pairing: create them again if you use them.
+- Claude Code: install it and sign in. Past Claude chats stay in `~/.claude` on the old PC.
+- Projects and manually added games point to folders on that PC: fix the paths if they differ.
+
+This is a one-way move. If you work on both PCs, copying the folder back replaces what the other one has.
 
 ## Move the data folder
+If Documents is synced by OneDrive, keep the data folder elsewhere this way.
+
 Set the environment variable `AOS_DATA_DIR` to the new folder (Windows: "Edit environment variables for your
 account"), move the existing folder's contents there, then restart the app. For a one-off run:
 ```
