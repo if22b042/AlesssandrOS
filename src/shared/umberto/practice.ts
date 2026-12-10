@@ -185,11 +185,12 @@ export function scopeLine(scope: Scope, topics: ScopeTopic[], lectureCount: numb
  * Weighted-first ordering: weighted topics come before unweighted ones, each group in the given order.
  * - count < topic count: walk that order and give the first `count` topics 1 each, but a weighted topic
  *   only while weighted topics stay within the cap.
- * - count >= topic count: unweighted topics get 1 each, weighted topics get 1 each while under the cap
- *   (so the cap wins over "every topic gets 1" when weighted topics alone exceed it). The remaining items go
- *   round-robin in `boost` order (highest first, ties in the given order): weighted topics take 2 per round
- *   while under the cap, unweighted topics 1.
+ * - count >= topic count: every topic gets 1 first (coverage wins, so the weighted total can exceed the cap
+ *   when there are more weighted topics than the cap). The remaining items go round-robin in `boost` order
+ *   (highest first, ties in the given order): weighted topics take up to 2 per round, but only while the
+ *   weighted total is under the cap; unweighted topics take 1.
  * The cap is ceil(count / 2) weighted items, unless every topic is weighted (then there is no cap).
+ * Weighted total = max(cap, number of weighted topics).
  */
 export function allocate(
   count: number,
@@ -219,14 +220,9 @@ export function allocate(
     return out
   }
 
-  let weightedTotal = 0
-  for (const id of ordered) {
-    if (weighted.has(id)) {
-      if (weightedTotal >= cap) continue
-      weightedTotal++
-    }
-    out[id] = 1
-  }
+  // Coverage first: every topic gets 1 (weighted or not). The cap only limits extra items for weighted topics.
+  for (const id of topicIds) out[id] = 1
+  let weightedTotal = weighted.size
   let remaining = total - Object.values(out).reduce((sum, v) => sum + v, 0)
   const order = [...topicIds].sort((a, b) => (boost[b] ?? 0) - (boost[a] ?? 0))
 

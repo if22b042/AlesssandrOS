@@ -209,16 +209,21 @@ describe('allocate weighted cap and boost', () => {
     expect(allocate(2, ['a', 'b', 'c'], ['c'])).toEqual({ a: 1, b: 0, c: 1 })
   })
 
-  it('lets the cap win over one item per topic when weighted topics alone exceed it', () => {
-    const r = allocate(4, ['a', 'b', 'c', 'd'], ['a', 'b', 'c'])
-    expect(sum(r)).toBe(4)
-    expect(r.a! + r.b! + r.c!).toBeLessThanOrEqual(2)
+  it('gives every topic 1 when weighted topics exceed the cap (coverage wins)', () => {
+    expect(allocate(4, ['a', 'b', 'c', 'd'], ['a', 'b', 'c'])).toEqual({ a: 1, b: 1, c: 1, d: 1 })
   })
 
-  it('keeps the weighted total within the cap for 4 weighted of 6 topics', () => {
+  it('keeps coverage for 4 weighted of 6 topics', () => {
     const r = allocate(6, ['a', 'b', 'c', 'd', 'e', 'f'], ['a', 'b', 'c', 'd'])
+    expect(Object.values(r).every((v) => v === 1)).toBe(true)
     expect(sum(r)).toBe(6)
-    expect(r.a! + r.b! + r.c! + r.d!).toBeLessThanOrEqual(3)
+  })
+
+  it('adds extra items to weighted topics only up to the cap, then to the rest', () => {
+    const r = allocate(8, ['a', 'b', 'c', 'd'], ['a', 'b', 'c'])
+    expect(r.a! + r.b! + r.c!).toBe(4)
+    expect(r.d).toBe(4)
+    expect(sum(r)).toBe(8)
   })
 
   it('lets boost decide who gets the leftover item', () => {
