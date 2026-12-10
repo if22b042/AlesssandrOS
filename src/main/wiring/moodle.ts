@@ -23,7 +23,7 @@ export interface MoodleDeps {
   fetch?: FetchLike
   now?: () => Date
   /** Called after each finished sync (not when skipped); Umberto uses it to scan for new lectures to digest. */
-  afterSync?: () => void
+  afterSync?: () => void | Promise<void>
 }
 
 export interface MoodleWiring {

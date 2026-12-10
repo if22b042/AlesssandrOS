@@ -54,6 +54,7 @@ function env(over: Partial<StudyEnv> & { pages?: number } = {}): StudyEnv {
     now: () => NOW,
     pdfText: async (_p, wanted) => ({ count: pages, texts: new Map(wanted.map((n) => [n, `page text ${n}`])) }),
     exams: async () => [],
+    fallbackActive: () => false,
     splitPdf: async (abs) => {
       const tmp = join(root, `staged-${Math.random()}.pdf`)
       await copyFile(abs, tmp)
@@ -190,5 +191,81 @@ describe('digest queue', () => {
     await createDigestQueue(e).scan()
     expect(await digestStatus(e, 'WS2026/a/a1.pdf')).toBe('missing')
     expect(await digestStatus(e, 'WS2026/a/a2.pdf')).toBe('current')
+  })
+
+  it('a scan asked for during a run triggers another pass', async () => {
+    await addFile('WS2026/a/a1.pdf')
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const { ai } = fakeAi({ onCall: async (n) => void (n === 1 && (await gate)) })
+    const e = env({ ai, pages: 1 })
+    const q = createDigestQueue(e)
+    const first = q.scan()
+    await new Promise((r) => setTimeout(r, 50))
+    await addFile('WS2026/a/a2.pdf') // synced while the first file is being digested
+    const second = q.scan()
+    release()
+    await Promise.all([first, second])
+    expect(await digestStatus(e, 'WS2026/a/a2.pdf')).toBe('current')
+  })
+
+  it('prioritise digests a file on its own, also outside the current semester, and forgets it afterwards', async () => {
+    await addFile('SS2026/a/old.pdf')
+    const e = env({ pages: 1 })
+    const q = createDigestQueue(e)
+    q.prioritise('SS2026/a/old.pdf')
+    q.prioritise('SS2026/a/missing.pdf') // not eligible: dropped, no crash
+    await q.scan()
+    expect(await digestStatus(e, 'SS2026/a/old.pdf')).toBe('current')
+    expect(q.pending()).toEqual([])
+  })
+
+  it('scan redoes text-only digests only when Claude is back and the PDF can be split', async () => {
+    await addFile('WS2026/a/short.pdf')
+    await addFile('WS2026/a/long.pdf')
+    const limited = fakeAi({ provider: () => 'opencode' })
+    const pdfText: StudyEnv['pdfText'] = async (p, wanted) => ({ count: p.endsWith('long.pdf') ? 23 : 5, texts: new Map(wanted.map((n) => [n, `t${n}`])) })
+    const e0 = env({ ai: limited.ai, pdfText })
+    await makeDigest(e0, 'WS2026/a/short.pdf')
+    await makeDigest(e0, 'WS2026/a/long.pdf')
+    expect(await digestStatus(e0, 'WS2026/a/short.pdf')).toBe('text-only')
+
+    // fallback still active: nothing is redone
+    const busy = fakeAi()
+    await createDigestQueue(env({ ai: busy.ai, pdfText, fallbackActive: () => true })).scan()
+    expect(busy.calls).toHaveLength(0)
+
+    // Claude is back: the 5-page one is redone visually, the 23-page one (default canSplit says no) is not queued
+    const back = fakeAi()
+    const e1 = env({ ai: back.ai, pdfText })
+    await createDigestQueue(e1).scan()
+    expect(back.calls.map((c) => c.attached)).toEqual([['lecture-p01-05.pdf']])
+    expect(await digestStatus(e1, 'WS2026/a/short.pdf')).toBe('current')
+    expect(await digestStatus(e1, 'WS2026/a/long.pdf')).toBe('text-only')
+  })
+
+  it('missing and stale come before text-only redo', async () => {
+    await addFile('WS2026/a/a-text.pdf')
+    await addFile('WS2026/a/z-new.pdf')
+    await makeDigest(env({ ai: fakeAi({ provider: () => 'opencode' }).ai, pages: 2 }), 'WS2026/a/a-text.pdf')
+    const seen: string[] = []
+    const e = env({
+      pages: 2,
+      splitPdf: async (abs) => {
+        seen.push(abs.replaceAll('\\', '/').split('/').at(-1) ?? '')
+        return { absPath: abs, cleanup: async () => {} }
+      },
+    })
+    await createDigestQueue(e).scan()
+    expect(seen).toEqual(['z-new.pdf', 'a-text.pdf'])
+  })
+})
+
+describe('edge cases', () => {
+  it('does not store a digest for a PDF with no pages', async () => {
+    await addFile('WS2026/a/empty.pdf')
+    const e = env({ pages: 0 })
+    await expect(makeDigest(e, 'WS2026/a/empty.pdf')).rejects.toThrow(/no pages/)
+    expect(await digestStatus(e, 'WS2026/a/empty.pdf')).toBe('missing')
   })
 })

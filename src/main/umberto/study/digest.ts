@@ -29,6 +29,10 @@ export interface StudyEnv {
   exams: () => Promise<{ course: string; date: string }[]>
   /** Stages pages `from`..`to` (1-based, inclusive) of a PDF as a file of its own; Claude reads whole files only. */
   splitPdf: (absPath: string, from: number, to: number) => Promise<StagedPdf>
+  /** True while Umberto tasks run on the OpenCode fallback (Claude credits out); text-only digests are redone only when false. */
+  fallbackActive: () => boolean
+  /** Whether `splitPdf` can digest a PDF of this many pages visually; default `pages <= 10` (what `wholeFileSplitter` handles). */
+  canSplit?: (pages: number) => boolean
 }
 
 /** Thrown by a splitter that cannot produce a partial PDF; the digest is then made from page text. */
@@ -116,6 +120,7 @@ export async function makeDigest(env: StudyEnv, pdfPath: string): Promise<Digest
   const target = resolveInUni(env.dataRoot, digestPathFor(pdfPath))
   const hash = sha256(await readFile(abs))
   const { count } = await env.pdfText(pdfPath, [])
+  if (count < 1) throw new Error('Digest failed: the PDF has no pages')
   const items: DigestPage[] = []
   let textMode = false
   for (const { from, to } of chunksOf(count)) {
@@ -138,23 +143,28 @@ export async function makeDigest(env: StudyEnv, pdfPath: string): Promise<Digest
 export type DigestStatus = 'current' | 'missing' | 'stale' | 'text-only'
 
 export async function digestStatus(env: StudyEnv, pdfPath: string): Promise<DigestStatus> {
+  return (await inspect(env, pdfPath)).status
+}
+
+async function inspect(env: StudyEnv, pdfPath: string): Promise<{ status: DigestStatus; pages: number }> {
   const abs = await resolveExistingInUni(env.dataRoot, pdfPath)
   let md: string
   try {
     md = await readFile(resolveInUni(env.dataRoot, digestPathFor(pdfPath)), 'utf8')
   } catch {
-    return 'missing'
+    return { status: 'missing', pages: 0 }
   }
   const digest = parseDigest(md)
-  if (!digest) return 'missing'
-  if (digest.hash !== sha256(await readFile(abs))) return 'stale'
-  return digest.mode === 'text' ? 'text-only' : 'current'
+  if (!digest) return { status: 'missing', pages: 0 }
+  const pages = digest.pages
+  if (digest.hash !== sha256(await readFile(abs))) return { status: 'stale', pages }
+  return { status: digest.mode === 'text' ? 'text-only' : 'current', pages }
 }
 
 export interface DigestQueue {
-  /** Puts a file at the front of the next picks (the user opened it). */
+  /** Digests this file next if it needs it (missing, stale, or redoable text-only), starting the worker if idle. */
   prioritise(pdfPath: string): void
-  /** Digests every missing or stale PDF of the current semester, one at a time, nearest exam first. */
+  /** Digests every missing or stale PDF of the current semester (then text-only ones that can be redone), one at a time, nearest exam first. A scan asked for during a run triggers another pass. */
   scan(): Promise<void>
   pending(): string[]
 }
@@ -191,9 +201,15 @@ async function semesterPdfs(env: StudyEnv): Promise<string[]> {
 }
 
 export function createDigestQueue(env: StudyEnv): DigestQueue {
+  const canSplit = env.canSplit ?? ((pages: number) => pages <= CHUNK_PAGES)
+  /** Most recent `prioritise` first. Entries leave when the file was handled or is not eligible. */
   const prioritised: string[] = []
+  /** Paths from `prioritise` not yet checked by the worker. */
+  const incoming: string[] = []
   let todo: string[] = []
-  let running: Promise<void> | null = null
+  const tier = new Map<string, number>()
+  let worker: Promise<void> | null = null
+  let full = false
   let examDates = new Map<string, string>()
 
   const courseOf = (pdf: string): string => pdf.split('/').slice(0, 2).join('/')
@@ -202,7 +218,28 @@ export function createDigestQueue(env: StudyEnv): DigestQueue {
     const i = prioritised.indexOf(pdf)
     return i < 0 ? prioritised.length : i
   }
-  const order = (a: string, b: string): number => rank(a) - rank(b) || examOf(a).localeCompare(examOf(b)) || a.localeCompare(b)
+  const order = (a: string, b: string): number =>
+    rank(a) - rank(b) || (tier.get(a) ?? 0) - (tier.get(b) ?? 0) || examOf(a).localeCompare(examOf(b)) || a.localeCompare(b)
+
+  /** 0: missing or stale; 1: text-only that can now be redone visually; null: nothing to do. */
+  async function work0(pdf: string): Promise<number | null> {
+    try {
+      const { status, pages } = await inspect(env, pdf)
+      if (status === 'missing' || status === 'stale') return 0
+      if (status === 'text-only' && !env.fallbackActive() && canSplit(pages)) return 1
+    } catch {
+      /* unreadable or missing file: leave it */
+    }
+    return null
+  }
+
+  async function add(pdf: string): Promise<void> {
+    if (todo.includes(pdf)) return
+    const t = await work0(pdf)
+    if (t === null) return
+    tier.set(pdf, t)
+    todo.push(pdf)
+  }
 
   async function loadExams(): Promise<void> {
     examDates = new Map()
@@ -213,11 +250,10 @@ export function createDigestQueue(env: StudyEnv): DigestQueue {
     } catch {
       /* no exam info: order by name */
     }
-    const pdfs = new Set(todo.map(courseOf))
-    for (const { course, date } of exams) {
-      if (date < today) continue
-      for (const id of pdfs) {
-        const name = id.split('/')[1] ?? ''
+    for (const id of new Set(todo.map(courseOf))) {
+      const name = id.split('/')[1] ?? ''
+      for (const { course, date } of exams) {
+        if (date < today) continue
         if (course.toLowerCase() !== id.toLowerCase() && course.toLowerCase() !== name.toLowerCase()) continue
         const cur = examDates.get(id)
         if (cur === undefined || date < cur) examDates.set(id, date)
@@ -226,18 +262,25 @@ export function createDigestQueue(env: StudyEnv): DigestQueue {
   }
 
   async function run(): Promise<void> {
-    const found = await semesterPdfs(env)
-    todo = []
-    for (const pdf of found) {
-      try {
-        const status = await digestStatus(env, pdf)
-        if (status === 'missing' || status === 'stale') todo.push(pdf)
-      } catch {
-        /* unreadable file: leave it */
+    for (;;) {
+      let changed = false
+      if (full) {
+        full = false
+        const before = todo.length
+        for (const pdf of await semesterPdfs(env)) await add(pdf)
+        changed ||= todo.length !== before
       }
-    }
-    await loadExams()
-    while (todo.length > 0) {
+      for (let p = incoming.shift(); p !== undefined; p = incoming.shift()) {
+        const before = todo.length
+        await add(p)
+        if (todo.length === before && !todo.includes(p)) prioritised.splice(prioritised.indexOf(p), 1)
+        changed ||= todo.length !== before
+      }
+      if (changed) await loadExams()
+      if (todo.length === 0) {
+        if (full || incoming.length > 0) continue
+        return
+      }
       todo.sort(order)
       const next = todo[0] as string
       try {
@@ -246,7 +289,16 @@ export function createDigestQueue(env: StudyEnv): DigestQueue {
         /* calm: this file is tried again at the next scan; the others go on */
       }
       todo = todo.filter((p) => p !== next)
+      const i = prioritised.indexOf(next)
+      if (i >= 0) prioritised.splice(i, 1)
     }
+  }
+
+  const kick = (): Promise<void> => {
+    worker ??= run().finally(() => {
+      worker = null
+    })
+    return worker
   }
 
   return {
@@ -255,12 +307,13 @@ export function createDigestQueue(env: StudyEnv): DigestQueue {
       const i = prioritised.indexOf(p)
       if (i >= 0) prioritised.splice(i, 1)
       prioritised.unshift(p)
+      incoming.push(p)
+      void kick().catch(() => {})
     },
     scan() {
-      running ??= run().finally(() => {
-        running = null
-      })
-      return running
+      // A scan asked for during a run makes the run do one more pass, so files synced meanwhile are not missed.
+      full = true
+      return kick()
     },
     pending: () => [...todo],
   }
