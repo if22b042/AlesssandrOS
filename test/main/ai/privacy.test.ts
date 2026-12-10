@@ -47,6 +47,32 @@ describe('privacy gate (BR-02)', () => {
     }
   })
 
+  it('uni-study parts reach Claude verbatim', async () => {
+    const { f, layer } = await layerWith()
+    const res = await layer.run({ task: 'umberto-ask', input: [{ source: 'uni-study', text: PRIVATE_TEXT }] })
+    expect(res.ok).toBe(true)
+    expect(f.claudeCalls[0]!.stdin).toContain(PRIVATE_TEXT)
+    expect(f.localPrompts).toHaveLength(0)
+    expect(isPrivateSource('uni-study')).toBe(false)
+  })
+
+  it('thought parts are still reduced next to uni-study', async () => {
+    const { f, layer } = await layerWith()
+    const thought = 'Zanzibar marmalade quokka velocity pendulum harbour lantern '.repeat(2)
+    await layer.run({
+      task: 'umberto-ask',
+      input: [
+        { source: 'uni-study', text: PRIVATE_TEXT },
+        { source: 'thought', text: thought },
+      ],
+    })
+    const sent = f.claudeCalls[0]!.stdin
+    expect(sent).toContain(PRIVATE_TEXT)
+    expect(sent).not.toContain('Zanzibar')
+    expect(sent).toContain(NEUTRAL)
+    expect(f.localPrompts).toHaveLength(1)
+  })
+
   it('treats a part with a missing source as private', async () => {
     const { f, layer } = await layerWith()
     const res = await layer.run({ task: 'weekly-replan', input: [{ text: PRIVATE_TEXT } as unknown as AiInputPart] })

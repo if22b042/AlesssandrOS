@@ -55,8 +55,8 @@ export async function generateQuiz(env: PlansEnv, pdfPath: string): Promise<Quiz
   const input: AiInputPart[] = [
     { source: 'instruction', text: INSTRUCTION },
     { source: 'course-material', text: pageText || '(no page text could be read)' },
-    // Built from the user's own notes: private, so the gate hands Claude a neutral summary only (BR-02).
-    { source: 'quiz-card', text: `Student notes:\n${noteText}` },
+    // The user's own study notes: public to Claude by user decision 2026-12-10 (uni-study); the quiz-card entity type itself stays private.
+    { source: 'uni-study', text: `Student notes:\n${noteText}` },
   ]
   const result = await env.ai.run({ task: 'quiz-generation', input })
   if (!result.ok) return { created: 0, modelAway: true, message: 'Claude is not reachable right now. Try again later.' }

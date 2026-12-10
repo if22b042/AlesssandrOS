@@ -10,12 +10,13 @@ import { neutralSummaryPrompt } from './prompts'
 
 const PRIVATE_TYPES: ReadonlySet<string> = new Set(PRIVATE_ENTITY_TYPES)
 
-/** Explicit public allow-list: non-private entity types plus these four tags. Everything else is private. */
+/** Explicit public allow-list: non-private entity types plus these tags ('uni-study': user decision 2026-12-10). Everything else is private. */
 const PUBLIC_SOURCES: ReadonlySet<string> = new Set([
   'public-web',
   'course-material',
   'code',
   'instruction',
+  'uni-study',
   ...Object.keys(ENTITY_SCHEMAS).filter((t) => !PRIVATE_TYPES.has(t)),
 ])
 

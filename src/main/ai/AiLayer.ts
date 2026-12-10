@@ -24,6 +24,11 @@ export type AiTaskType =
   | 'what-would-happen'
   | 'screen-summary'
   | 'screen-ask'
+  | 'umberto-digest'
+  | 'umberto-ask'
+  | 'umberto-lesson'
+  | 'umberto-brief'
+  | 'umberto-chat-summary'
 
 /**
  * Where a piece of input came from. Privacy is derived from this by the gate, never declared by the caller:
@@ -39,6 +44,8 @@ export type AiInputSource =
   | 'instruction'
   /** Visible text of a screen ("Ask Claudio about this"). Private by default-deny: deliberately NOT on the gate's allow-list. */
   | 'screen'
+  /** The user's Umberto study material (notes, answers, chats, exam info, grades). Public by user decision 2026-12-10: reaches Claude in full. */
+  | 'uni-study'
 
 export interface AiInputPart {
   source: AiInputSource

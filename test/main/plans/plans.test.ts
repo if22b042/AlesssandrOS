@@ -440,7 +440,7 @@ describe('quiz and spaced repetition', () => {
     return e
   }
 
-  it('builds cards from page text (course material) and notes (private-tagged only), due today', async () => {
+  it('builds cards from page text (course material) and notes (uni-study, public by 2026-12-10 decision), due today', async () => {
     const e = withNotes(quizEnv())
     ai.reply = () =>
       JSON.stringify({
@@ -454,7 +454,7 @@ describe('quiz and spaced repetition', () => {
     expect(r.created).toBe(3)
     const req = byTask(ai, 'quiz-generation')[0]!
     expect(ROUTING['quiz-generation']).toBe('claude')
-    expectOnlyPrivateParts(req, 'amortised analysis')
+    expect(req.input.find((p) => p.source === 'uni-study')?.text).toContain('amortised analysis')
     expect(req.input.find((p) => p.source === 'course-material')?.text).toContain('Slide text of page 3')
     expect(req.input.find((p) => p.source === 'course-material')?.text).not.toContain('amortised')
     const cards = (await store.list('quiz-card')).map((f) => f.frontmatter)
