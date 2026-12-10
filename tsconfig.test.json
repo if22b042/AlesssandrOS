@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
-  "compilerOptions": { "lib": ["ES2023", "DOM"], "types": ["node"] },
-  "include": ["test"]
+  "compilerOptions": { "lib": ["ES2023", "DOM"], "jsx": "react-jsx", "types": ["node"] },
+  "include": ["test", "src/renderer/env.d.ts", "src/renderer/css.d.ts"]
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { PdfNote, UniFile } from '../../main/umberto/types'
-import { Button, ErrorState, Skeleton } from '../ui'
+import { Button, ErrorState, Segmented, Skeleton } from '../ui'
+import { ClaudeColumn } from './ClaudeColumn'
 import { errorMessage, type Load } from './hooks'
 import { clampPage, matchPages, stepZoom, windowTitle } from './model'
 import { NotesColumn } from './NotesColumn'
@@ -29,6 +30,7 @@ export function Reader({ file, onClose }: ReaderProps) {
   const [hitIndex, setHitIndex] = useState(0)
   const [searching, setSearching] = useState(false)
   const [pageError, setPageError] = useState<string | null>(null)
+  const [side, setSide] = useState<'claude' | 'notes'>('claude')
 
   const scroller = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -376,7 +378,24 @@ export function Reader({ file, onClose }: ReaderProps) {
                 <div ref={textLayer} className="umb-text" />
               </div>
             </div>
-            <NotesColumn notes={notes} page={page} selection={selection} onSave={saveNote} onDelete={deleteNote} onJump={goTo} onRetry={loadNotes} />
+            <div className="umb-side">
+              <div className="umb-side-switch">
+                <Segmented
+                  label="Side column"
+                  options={[
+                    { value: 'claude', label: 'Claude' },
+                    { value: 'notes', label: 'Notes' },
+                  ]}
+                  value={side}
+                  onChange={setSide}
+                />
+              </div>
+              {side === 'claude' ? (
+                <ClaudeColumn key={file.path} file={file} page={page} selection={selection === '' ? null : selection} onJump={goTo} />
+              ) : (
+                <NotesColumn notes={notes} page={page} selection={selection} onSave={saveNote} onDelete={deleteNote} onJump={goTo} onRetry={loadNotes} />
+              )}
+            </div>
           </div>
         </>
       )}
