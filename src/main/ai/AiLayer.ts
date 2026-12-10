@@ -1,7 +1,7 @@
 /** Owner: B6. All AI calls go through this layer (FR-AI-01). */
 import type { EntityType, PrivateEntityType } from '../../shared/types'
 
-export type Provider = 'local' | 'claude'
+export type Provider = 'local' | 'claude' | 'opencode'
 
 /** Task types from the SPEC 13 routing table. */
 export type AiTaskType =
@@ -70,6 +70,8 @@ export interface AiRequest {
 export interface AiResult {
   ok: boolean
   provider: Provider
+  /** Model that answered, set only for the OpenCode fallback. */
+  model?: string
   output?: string
   /** Set when queued for retry (FR-AI-08) or failed; never contains private content. */
   error?: string
@@ -88,6 +90,8 @@ export interface ProviderStatus {
 export interface AiStatus {
   local: ProviderStatus
   claude: ProviderStatus
+  /** Umberto tasks run on OpenCode while Claude credits are out; `since` is an ISO time. */
+  fallback: { active: boolean; since?: string }
 }
 
 export interface AiLayer {
