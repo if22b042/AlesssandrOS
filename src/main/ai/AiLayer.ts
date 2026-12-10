@@ -52,10 +52,19 @@ export interface AiInputPart {
   text: string
 }
 
+/** A course PDF Claude may read (Umberto tasks only). `absPath` is validated inside `uni/` by the caller. */
+export interface AiAttachment {
+  absPath: string
+  /** File name inside the staged folder; must match /^[\w .()-]{1,120}\.pdf$/. */
+  name: string
+}
+
 export interface AiRequest {
   task: AiTaskType
   /** Tagged parts; the gate decides per part what may reach which provider. */
   input: AiInputPart[]
+  /** Read-only PDFs for Claude; dropped by the gate unless the task is an Umberto task. */
+  attachments?: AiAttachment[]
 }
 
 export interface AiResult {
@@ -95,6 +104,8 @@ export interface GatedRequest {
   reducedByLocal: boolean
   /** Set by the layer (never by callers) for tasks that need Claude's web search: only `video-recommendations`. */
   allowWebSearch?: boolean
+  /** Passed by the gate for Umberto tasks routed to Claude only. */
+  attachments?: AiAttachment[]
 }
 
 /**

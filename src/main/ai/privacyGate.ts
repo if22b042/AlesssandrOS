@@ -7,6 +7,7 @@ import { ENTITY_SCHEMAS, PRIVATE_ENTITY_TYPES } from '../../shared/types'
 import type { AiInputPart, AiRequest, GatedRequest, PrivacyGate, Provider } from './AiLayer'
 import { PrivacyError } from './errors'
 import { neutralSummaryPrompt } from './prompts'
+import { UMBERTO_TASKS } from './routing'
 
 const PRIVATE_TYPES: ReadonlySet<string> = new Set(PRIVATE_ENTITY_TYPES)
 
@@ -123,7 +124,8 @@ export function createPrivacyGate(local: Summariser): PrivacyGate {
           reduced = true
         }
       }
-      return { provider, input: join(blocks), reducedByLocal: reduced }
+      const attachments = UMBERTO_TASKS.has(request.task) && request.attachments?.length ? request.attachments : undefined
+      return { provider, input: join(blocks), reducedByLocal: reduced, ...(attachments ? { attachments } : {}) }
     },
   }
 }

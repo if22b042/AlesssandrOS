@@ -303,4 +303,13 @@ describe('provider availability', () => {
     expect((await p).ok).toBe(true)
     expect(f.claudeCalls).toHaveLength(1)
   })
+
+  it('attachments are dropped for non-Umberto tasks', async () => {
+    const gate = createPrivacyGate({ complete: async () => ({ text: NEUTRAL }) })
+    const attachments = [{ absPath: 'C:/x/a.pdf', name: 'a.pdf' }]
+    const input = [{ source: 'uni-study' as const, text: 'q' }]
+    expect((await gate.prepare({ task: 'plan-generation', input, attachments }, 'claude')).attachments).toBeUndefined()
+    expect((await gate.prepare({ task: 'umberto-ask', input, attachments }, 'claude')).attachments).toEqual(attachments)
+    expect((await gate.prepare({ task: 'umberto-ask', input, attachments }, 'local')).attachments).toBeUndefined()
+  })
 })
