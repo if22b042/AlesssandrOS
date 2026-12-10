@@ -11,7 +11,7 @@ import { kindOf, notesPathFor, parseCourseId, resolveExistingInUni, resolveInUni
 import type { PdfNote } from '../types'
 import { readBrief, serializeBrief } from './brief'
 import { appendTurn, historyForPrompt, needsSummary, readChat, writeChat, type ChatLog, type ChatTurn, type Depth } from './chats'
-import { buildAskRequest, wantsAttachment, type AskAttachment } from './context'
+import { buildAskRequest, capText, wantsAttachment, type AskAttachment } from './context'
 import { CHUNK_PAGES, digestStatus, type createDigestQueue, type DigestStatus, type StudyEnv } from './digest'
 import { parseDigest, type Digest } from './digest-format'
 import { chatPathFor, digestPathFor, lessonPathFor } from './paths'
@@ -112,7 +112,7 @@ export function registerStudy(deps: StudyDeps): void {
       { source: 'uni-study', text: `Old summary:\n${log.summary === '' ? '(none)' : log.summary}\n\nTurns to fold in:\n\n${lines}` },
     ]
     try {
-      const res = await env.ai.run({ task: 'umberto-chat-summary', input })
+      const res = await env.ai.run({ task: 'umberto-chat-summary', input, retry: false })
       const out = res.output?.trim() ?? ''
       if (!res.ok || out === '') return log
       return { ...log, summary: out, summarisedUntil: upTo }
@@ -175,7 +175,7 @@ export function registerStudy(deps: StudyDeps): void {
         ...(fallbackText ? { fallbackText } : {}),
         ...(staged ? { attachment: staged.attachment } : {}),
       })
-      const res = await env.ai.run(req)
+      const res = await env.ai.run({ ...req, retry: false })
       const answer = res.output?.trim() ?? ''
       if (!res.ok || answer === '') throw new UmbertoError(CALM_FAIL)
 
@@ -222,9 +222,9 @@ export function registerStudy(deps: StudyDeps): void {
       : [...(await pageText(env, rel)).texts.entries()].sort((a, b) => a[0] - b[0]).map(([n, t]) => `Page ${n}:\n${t}`)
     const parts: AiInputPart[] = [{ source: 'instruction', text: LESSON_INSTRUCTION }]
     if (brief) parts.push({ source: 'course-material', text: `Subject brief:\n${serializeBrief(brief)}` })
-    parts.push({ source: 'course-material', text: `Lecture ${name} (${rel}):\n\n${pages.join('\n\n')}` })
+    parts.push({ source: 'course-material', text: `Lecture ${name} (${rel}):\n\n${capText(pages.join('\n\n'))}` })
     if (notes.length > 0) parts.push({ source: 'uni-study', text: `The student's notes:\n\n${notes.map((n) => `Page ${n.page}: ${n.body}`).join('\n\n')}` })
-    const res = await env.ai.run({ task: 'umberto-lesson', input: parts })
+    const res = await env.ai.run({ task: 'umberto-lesson', input: parts, retry: false })
     const markdown = res.output?.trim() ?? ''
     if (!res.ok || markdown === '') throw new UmbertoError('Umberto could not write the lesson right now')
     const made = now().toISOString()

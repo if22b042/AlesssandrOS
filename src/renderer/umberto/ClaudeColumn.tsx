@@ -160,15 +160,16 @@ export function ClaudeColumn({ file, page, selection, onJump }: ClaudeColumnProp
     if (question === '' || pending !== null) return
     setError(null)
     setPending(question)
+    setText('') // typing during the wait starts the next question
     const asked = { at: new Date().toISOString(), role: 'user', text: question, page, file: file.path, depth } satisfies ChatTurn
     try {
       const res = await ask(invoke, { path: file.path, page, selection: chosen, question, depth })
       const reply: ChatTurn = { at: new Date().toISOString(), role: 'assistant', text: res.answer, page, file: file.path, depth: res.depth, provider: res.provider }
       setChat((c) => ({ state: 'ready', data: [...(c.state === 'ready' ? c.data : []), asked, reply] }))
       setDigest(res.digest)
-      setText('')
     } catch {
-      setError(ASK_ERROR) // the question stays in the box so a retry is one key press
+      setText((t) => (t === '' ? question : t)) // give the question back so a retry is one key press
+      setError(ASK_ERROR)
     } finally {
       setPending(null)
     }

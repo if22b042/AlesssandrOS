@@ -232,4 +232,16 @@ describe('claude CLI provider: limit', () => {
     expect(err).toBeInstanceOf(ProviderUnavailableError)
     expect((err as ProviderUnavailableError).reason).toBe('limit')
   })
+
+  it.each(['Prompt exceeds the context limit', 'Output token limit reached for this answer', 'The limit of the function is 3'])(
+    'error text "%s" is not the usage limit',
+    async (result) => {
+      const execFile = ((_f: string, _a: readonly string[], _o: unknown, cb: ExecFileCallback) => {
+        queueMicrotask(() => cb(null, JSON.stringify({ is_error: true, result }), ''))
+        return { stdin: { write() {}, on() {}, end() {} } }
+      }) as ExecFileFn
+      const err = await createClaudeCliProvider({ execFile }).send(gated()).catch((e: unknown) => e)
+      expect(err).not.toBeInstanceOf(ProviderUnavailableError)
+    },
+  )
 })

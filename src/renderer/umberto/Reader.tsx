@@ -390,11 +390,13 @@ export function Reader({ file, onClose }: ReaderProps) {
                   onChange={setSide}
                 />
               </div>
-              {side === 'claude' ? (
+              {/* Stays mounted while Notes shows, so a draft question and a pending answer survive the switch. */}
+              <div hidden={side !== 'claude'}>
                 <ClaudeColumn key={file.path} file={file} page={page} selection={selection === '' ? null : selection} onJump={goTo} />
-              ) : (
+              </div>
+              {side !== 'claude' ? (
                 <NotesColumn notes={notes} page={page} selection={selection} onSave={saveNote} onDelete={deleteNote} onJump={goTo} onRetry={loadNotes} />
-              )}
+              ) : null}
             </div>
           </div>
         </>

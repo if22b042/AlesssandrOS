@@ -226,6 +226,7 @@ export function createAiLayer(opts: CreateAiLayerOptions): AiLayer {
       } catch (e) {
         if (e instanceof ProviderUnavailableError) {
           record(false, 'unavailable')
+          if (request.retry === false) return { kind: 'done', value: { ok: false, provider, error: e.message, durationMs: now() - started } }
           return { kind: 'retry', reason: e.message }
         }
         if (e instanceof PrivacyError) return fail('privacy', e.message)

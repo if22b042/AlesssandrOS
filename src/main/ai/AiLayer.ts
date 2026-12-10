@@ -65,6 +65,8 @@ export interface AiRequest {
   input: AiInputPart[]
   /** Read-only PDFs for Claude; dropped by the gate unless the task is an Umberto task. */
   attachments?: AiAttachment[]
+  /** `false`: when the provider is unavailable, fail at once (`queued` unset) instead of queueing a retry. */
+  retry?: false
 }
 
 export interface AiResult {

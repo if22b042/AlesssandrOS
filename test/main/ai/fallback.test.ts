@@ -339,3 +339,22 @@ describe('fallback privacy (BR-02)', () => {
     expect(JSON.parse(env!.OPENCODE_CONFIG_CONTENT!).permission).toEqual({ '*': 'deny' })
   })
 })
+
+describe('Umberto calls opt out of the retry queue', () => {
+  it('retry:false with Claude unavailable fails at once and leaves nothing queued', async () => {
+    const { f, layer } = await setup()
+    f.mode.claude = 'missing'
+    const res = await layer.run(ask({ retry: false }))
+    expect(res.ok).toBe(false)
+    expect(res.queued).toBeUndefined()
+    expect(layer.status().claude.queued).toBe(0)
+  })
+
+  it('a task without the opt-out still queues for retry', async () => {
+    const { f, layer } = await setup()
+    f.mode.claude = 'missing'
+    const res = await layer.run(ask())
+    expect(res.queued).toBe(true)
+    expect(layer.status().claude.queued).toBe(1)
+  })
+})

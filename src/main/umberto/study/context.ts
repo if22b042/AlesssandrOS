@@ -8,6 +8,12 @@ import { ASK_INSTRUCTION } from './prompts'
 
 export const DEEP_CAP_CHARS = 200_000
 
+/** Cuts `text` to `cap` characters (with a marker) so one prompt cannot grow without bound. */
+export function capText(text: string, cap: number = DEEP_CAP_CHARS): string {
+  if (text.length <= cap) return text
+  return `${text.slice(0, Math.max(0, cap))}\n\n[Text cut here: the lecture is longer than fits.]`
+}
+
 export interface AskAttachment {
   absPath: string
   /** Safe generated name, e.g. `lecture-p11-20.pdf`. */
@@ -53,12 +59,12 @@ function renderPage(p: DigestPage): string {
 const renderDigest = (file: string, items: DigestPage[]): string => `Lecture ${baseName(file)} (${file}):\n\n${items.map(renderPage).join('\n\n')}`
 
 /** Digest parts of the deep context: furthest lectures (by file order) from the current one drop first until the cap holds. */
-function deepParts(digests: Map<string, Digest>, file: string): string[] {
+function deepParts(digests: Map<string, Digest>, file: string, cap: number = DEEP_CAP_CHARS): string[] {
   const files = [...new Set([...digests.keys(), file])].sort()
   const at = files.indexOf(file)
   const kept = files.filter((f) => digests.has(f)).map((f) => ({ f, text: renderDigest(f, digests.get(f)?.items ?? []), dist: Math.abs(files.indexOf(f) - at) }))
   let total = kept.reduce((n, k) => n + k.text.length, 0)
-  while (total > DEEP_CAP_CHARS) {
+  while (total > cap) {
     let far = -1
     for (let i = 0; i < kept.length; i++) {
       const k = kept[i]
@@ -75,8 +81,10 @@ function currentParts(args: AskArgs): string[] {
   const { depth, digests, file, page, fallbackText } = args
   const digest = digests.get(file)
   if (depth === 'deep') {
-    const parts = deepParts(digests, file)
-    if (!digest && fallbackText && fallbackText.size > 0) parts.push(fallbackPart(file, fallbackText, undefined))
+    // Without a digest the page text counts against the same cap; the other lectures' digests get what is left.
+    const own = !digest && fallbackText && fallbackText.size > 0 ? capText(fallbackPart(file, fallbackText, undefined)) : undefined
+    const parts = deepParts(digests, file, DEEP_CAP_CHARS - (own?.length ?? 0))
+    if (own !== undefined) parts.push(own)
     return parts
   }
   const range = depth === 'quick' ? { from: page - 1, to: page + 1 } : undefined
@@ -84,7 +92,7 @@ function currentParts(args: AskArgs): string[] {
     const items = range ? digest.items.filter((p) => p.page >= range.from && p.page <= range.to) : digest.items
     return [renderDigest(file, items)]
   }
-  return fallbackText && fallbackText.size > 0 ? [fallbackPart(file, fallbackText, range)] : []
+  return fallbackText && fallbackText.size > 0 ? [capText(fallbackPart(file, fallbackText, range))] : []
 }
 
 function fallbackPart(file: string, text: Map<number, string>, range?: { from: number; to: number }): string {

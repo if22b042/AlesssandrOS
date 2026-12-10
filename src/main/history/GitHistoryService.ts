@@ -34,7 +34,7 @@ const TRASH = '_trash'
 const HOUR = 3_600_000
 const AREAS: Record<string, string> = { calendar: 'Orazio', goals: 'Orazio', alessandro: 'Alessandro', settings: 'Settings', carmine: 'Carmine' }
 
-const GITIGNORE = ['*.pdf', 'tito/**/*.jsonl', 'uni/**', '!uni/**/', '!uni/**/*.md', '*.tmp-*', '.*.tmp-*', ''].join('\n')
+const GITIGNORE = ['*.pdf', 'tito/**/*.jsonl', 'uni/**', '!uni/**/', '!uni/**/*.md', '!uni/study/**/*.json', '*.tmp-*', '.*.tmp-*', ''].join('\n')
 const STIGNORE = '.git\n'
 
 interface Change {
@@ -133,6 +133,13 @@ export async function createHistoryService(options: HistoryOptions): Promise<Git
   }
   if (!existsSync(join(root, '.git'))) await git.run(['-c', 'init.defaultBranch=main', 'init', '--quiet'])
   if (!existsSync(join(root, '.gitignore'))) await fs.writeFile(join(root, '.gitignore'), GITIGNORE)
+  else {
+    // Repos made before Umberto study files existed lack the `uni/study` JSON rule (chats): add it, keep the rest.
+    const cur = await fs.readFile(join(root, '.gitignore'), 'utf8')
+    if (cur.includes('!uni/**/*.md') && !cur.includes('!uni/study/**/*.json')) {
+      await fs.writeFile(join(root, '.gitignore'), cur.replace('!uni/**/*.md\n', '!uni/**/*.md\n!uni/study/**/*.json\n'))
+    }
+  }
   if (!existsSync(join(root, '.stignore'))) await fs.writeFile(join(root, '.stignore'), STIGNORE)
   const hasHead = (await git.run(['rev-parse', '--verify', '--quiet', 'HEAD'], { allowFail: true })).code === 0
   if (!hasHead) await commitAll('Initial history', true)

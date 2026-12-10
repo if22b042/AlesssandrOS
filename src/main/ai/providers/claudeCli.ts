@@ -42,6 +42,12 @@ interface CliJson {
   usage?: { input_tokens?: unknown; output_tokens?: unknown }
 }
 
+/** The CLI's usage/credit limit wording only; "context limit" or "output token limit" errors are ordinary failures. */
+function isUsageLimit(text: string): boolean {
+  if (/\b(context|tokens?|length)\b[^.\n]*\blimit|\blimit\b[^.\n]*\b(context|tokens?)\b/i.test(text) && !/usage limit/i.test(text)) return false
+  return /\b(usage|rate|session|weekly|daily|5-hour|message)s? limit|limit (reached|exceeded)|(reached|hit|exceeded) your [\w -]*limit/i.test(text)
+}
+
 /**
  * Claude Code CLI, headless, on the user's own login (BR-12). Built only by createAiLayer (not re-exported from the
  * AI index); its single entry point takes a GatedRequest, i.e. the privacy gate's output.
@@ -119,7 +125,7 @@ export function createClaudeCliProvider(opts: ClaudeCliOptions): ClaudeProvider 
                 return
               }
               if (parsed.is_error === true || err) {
-                if (/limit/i.test(parsed.result)) reject(new ProviderUnavailableError('Claude usage limit reached, will retry later', 'claude', 'limit'))
+                if (isUsageLimit(parsed.result)) reject(new ProviderUnavailableError('Claude usage limit reached, will retry later', 'claude', 'limit'))
                 else if (/log\s?in|not logged|authenticat|api key/i.test(parsed.result)) reject(new ProviderUnavailableError('Claude CLI is not signed in', 'claude'))
                 else reject(new ProviderError('cli-failed', 'Claude CLI reported an error'))
                 return

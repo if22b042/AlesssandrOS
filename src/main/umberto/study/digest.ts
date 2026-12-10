@@ -77,6 +77,7 @@ async function textChunk(env: StudyEnv, pdfPath: string, from: number, to: numbe
     const material = readable.map((n) => `Page ${n}:\n${(texts.get(n) ?? '').trim()}`).join('\n\n')
     const res = await env.ai.run({
       task: 'umberto-digest',
+      retry: false,
       input: [
         { source: 'instruction', text: `${DIGEST_INSTRUCTION}\n\n${DIGEST_TEXT_NOTE}` },
         { source: 'course-material', text: material },
@@ -102,7 +103,7 @@ async function visualChunk(env: StudyEnv, abs: string, total: number, from: numb
       ],
       attachments: [{ absPath: staged.absPath, name: `lecture-p${pad(from)}-${pad(to)}.pdf` }],
     }
-    const res = await env.ai.run(request)
+    const res = await env.ai.run({ ...request, retry: false })
     if (!res.ok) throw new Error('Digest failed: the AI call did not succeed')
     // The OpenCode fallback works from text only: its answer is not a visual digest.
     if (res.provider !== 'claude') return null

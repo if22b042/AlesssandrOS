@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Brief } from '../../../../src/main/umberto/study/brief'
 import type { Digest, DigestPage } from '../../../../src/main/umberto/study/digest-format'
-import { buildAskRequest, DEEP_CAP_CHARS, wantsAttachment } from '../../../../src/main/umberto/study/context'
+import { buildAskRequest, capText, DEEP_CAP_CHARS, wantsAttachment } from '../../../../src/main/umberto/study/context'
 import { ASK_INSTRUCTION, LESSON_INSTRUCTION } from '../../../../src/main/umberto/study/prompts'
 
 const page = (n: number, over: Partial<DigestPage> = {}): DigestPage => ({ page: n, text: `text of page ${n}`, formulas: [], figures: [], topics: [], ...over })
@@ -120,6 +120,28 @@ describe('buildAskRequest', () => {
     expect(t).toContain('raw text five')
     expect(t).not.toContain('raw nine')
     expect(texts(buildAskRequest({ ...base, depth: 'normal', digests: new Map(), fallbackText: new Map([[5, 'raw text five'], [9, 'raw nine']]) }))).toContain('raw nine')
+  })
+
+  it('caps page text sent without a digest, in every depth, against the same limit', () => {
+    const huge = new Map([[1, 'z'.repeat(DEEP_CAP_CHARS * 2)]])
+    const sum = (r: { input: { source: string; text: string }[] }): number => r.input.filter((p) => p.source === 'course-material').reduce((n, p) => n + p.text.length, 0)
+    for (const depth of ['quick', 'normal', 'deep'] as const) {
+      const req = buildAskRequest({ ...base, page: 1, depth, digests: new Map(), fallbackText: huge })
+      expect(sum(req)).toBeLessThanOrEqual(DEEP_CAP_CHARS + 500)
+      expect(texts(req)).toContain('Text cut here')
+    }
+    const other = new Map([['WS2026/algo/l1.pdf', digest('WS2026/algo/l1.pdf', [page(1, { text: 'x'.repeat(60_000) })])]])
+    const deep = buildAskRequest({ ...base, page: 1, depth: 'deep', digests: other, fallbackText: new Map([[1, 'y'.repeat(150_000)]]) })
+    expect(sum(deep)).toBeLessThanOrEqual(DEEP_CAP_CHARS + 500)
+  })
+})
+
+describe('capText (also used for the lesson input)', () => {
+  it('keeps short text and cuts long text with a marker', () => {
+    expect(capText('abc')).toBe('abc')
+    const cut = capText('q'.repeat(DEEP_CAP_CHARS + 5))
+    expect(cut.length).toBeLessThan(DEEP_CAP_CHARS + 100)
+    expect(cut).toContain('Text cut here')
   })
 })
 

@@ -248,6 +248,7 @@ export async function updateBrief(env: StudyEnv, courseId: string): Promise<Brie
   const oldText = base.topics.length === 0 ? '(none yet)' : base.topics.map((t) => `${t.id} | ${t.title} | ${t.summary.replace(/\s*\n\s*/g, ' ')}`).join('\n')
   const res = await env.ai.run({
     task: 'umberto-brief',
+    retry: false,
     input: [
       { source: 'instruction', text: BRIEF_INSTRUCTION },
       { source: 'uni-study', text: `Lectures and their topics per page:\n\n${lectureText}\n\nOld topic list (id | title | summary):\n${oldText}` },
