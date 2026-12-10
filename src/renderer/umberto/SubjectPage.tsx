@@ -5,14 +5,13 @@ import { Button, EmptyState, ErrorState, Skeleton } from '../ui'
 import { Markdown } from './ClaudeColumn'
 import { ExamInfoBox } from './ExamInfoBox'
 import { FileList } from './FileList'
-import { errorMessage, useFiles, useSubject, useSubjects } from './hooks'
-import { digestWord, examCountdown, nextExam, recalledSubject, rememberSubject, shortDate, stateChip, examLabel } from './subjectModel'
+import { errorMessage, useSubject, useSubjects } from './hooks'
+import { digestWord, examCountdown, fileFromPath, nextExam, recalledSubject, rememberSubject, shortDate, stateChip, examLabel } from './subjectModel'
 import './subject.css'
 
 export interface SubjectPageProps {
   course: string
   onOpenFile: (file: UniFile, page?: number) => void
-  onShowLibrary: () => void
   /** Called after something changed that the switcher shows (an exam date). */
   onChanged?: () => void
   refreshKey?: number
@@ -22,7 +21,7 @@ const today = (): string => viennaDate(Date.now())
 const baseName = (path: string): string => path.split('/').pop() ?? path
 
 /** Current-semester subjects with a switcher; the last chosen one is remembered. */
-export function SubjectsHome({ onOpenFile, onShowLibrary, refreshKey }: Omit<SubjectPageProps, 'course' | 'onChanged'>) {
+export function SubjectsHome({ onOpenFile, onShowLibrary, refreshKey }: Pick<SubjectPageProps, 'onOpenFile' | 'refreshKey'> & { onShowLibrary: () => void }) {
   const { load, reload } = useSubjects()
   const [chosen, setChosen] = useState<string | null>(() => recalledSubject(localStorage))
 
@@ -67,7 +66,7 @@ export function SubjectsHome({ onOpenFile, onShowLibrary, refreshKey }: Omit<Sub
           })}
         </nav>
       )}
-      {current !== null ? <SubjectPage key={current.course} course={current.course} onOpenFile={onOpenFile} onShowLibrary={onShowLibrary} onChanged={reload} refreshKey={refreshKey} /> : null}
+      {current !== null ? <SubjectPage key={current.course} course={current.course} onOpenFile={onOpenFile} onChanged={reload} refreshKey={refreshKey} /> : null}
       <p className="sj-older">
         <Button variant="quiet" onClick={onShowLibrary}>
           Older semesters and collections
@@ -80,7 +79,6 @@ export function SubjectsHome({ onOpenFile, onShowLibrary, refreshKey }: Omit<Sub
 export function SubjectPage({ course, onOpenFile, onChanged, refreshKey = 0 }: SubjectPageProps) {
   const [nonce, setNonce] = useState(0)
   const { load, reload } = useSubject(course, nonce + refreshKey)
-  const files = useFiles(course, nonce + refreshKey)
 
   if (load.state === 'loading') {
     return (
@@ -94,18 +92,14 @@ export function SubjectPage({ course, onOpenFile, onChanged, refreshKey = 0 }: S
   if (load.state === 'error') return <ErrorState title="This subject did not load." detail={load.error} onRetry={reload} />
 
   const subject = load.data
-  const known = files.load.state === 'ready' ? files.load.data : []
-  const open = (path: string, page?: number): void => {
-    const file = known.find((f) => f.path === path)
-    if (file) onOpenFile(file, page)
-  }
+  const open = (path: string, page?: number): void => onOpenFile(fileFromPath(path), page)
   const changed = (): void => setNonce((n) => n + 1)
 
   return (
     <article className="sj-page" aria-label={subject.name}>
       <Header subject={subject} onAdded={() => { changed(); onChanged?.() }} />
-      <Topics subject={subject} canOpen={(p) => known.some((f) => f.path === p)} onOpen={open} />
-      <Lectures subject={subject} canOpen={(p) => known.some((f) => f.path === p)} onOpen={open} />
+      <Topics subject={subject} onOpen={open} />
+      <Lectures subject={subject} onOpen={open} />
       <section className="sj-section" aria-labelledby="sj-exam-h">
         <h2 id="sj-exam-h">Exam info</h2>
         <ExamInfoBox course={course} onChanged={changed} />
@@ -183,7 +177,7 @@ function Header({ subject, onAdded }: { subject: SubjectView; onAdded: () => voi
   )
 }
 
-function Topics({ subject, canOpen, onOpen }: { subject: SubjectView; canOpen: (path: string) => boolean; onOpen: (path: string, page?: number) => void }) {
+function Topics({ subject, onOpen }: { subject: SubjectView; onOpen: (path: string, page?: number) => void }) {
   const [openId, setOpenId] = useState<string | null>(null)
   const brief = subject.brief
   return (
@@ -196,6 +190,7 @@ function Topics({ subject, canOpen, onOpen }: { subject: SubjectView; canOpen: (
       ) : (
         <>
           {brief.connections.trim() !== '' ? <p className="sj-connections">{brief.connections}</p> : null}
+          {brief.topics.length === 0 ? <p className="umb-note">No topics found in the lectures yet.</p> : null}
           <ul className="sj-topics">
             {brief.topics.map((t) => (
               <TopicRow
@@ -204,7 +199,7 @@ function Topics({ subject, canOpen, onOpen }: { subject: SubjectView; canOpen: (
                 course={subject.course}
                 open={openId === t.id}
                 onToggle={() => setOpenId(openId === t.id ? null : t.id)}
-                canOpen={canOpen}
+               
                 onOpen={onOpen}
               />
             ))}
@@ -215,13 +210,13 @@ function Topics({ subject, canOpen, onOpen }: { subject: SubjectView; canOpen: (
   )
 }
 
-function TopicRow({ topic, course, open, onToggle, canOpen, onOpen }: { topic: TopicView; course: string; open: boolean; onToggle: () => void; canOpen: (path: string) => boolean; onOpen: (path: string, page?: number) => void }) {
+function TopicRow({ topic, course, open, onToggle, onOpen }: { topic: TopicView; course: string; open: boolean; onToggle: () => void; onOpen: (path: string, page?: number) => void }) {
   const chip = stateChip(topic.state, topic.refresh)
   const panel = useId()
   return (
     <li className="sj-topic" data-open={open || undefined}>
       <h3 className="sj-topic-h">
-        <button type="button" className="sj-topic-btn" aria-expanded={open} aria-controls={panel} onClick={onToggle}>
+        <button type="button" className="sj-topic-btn" aria-expanded={open} aria-controls={open ? panel : undefined} onClick={onToggle}>
           <span className="sj-topic-main">
             <span className="sj-topic-title">{topic.title}</span>
             <span className="sj-topic-sum">{topic.summary}</span>
@@ -235,12 +230,12 @@ function TopicRow({ topic, course, open, onToggle, canOpen, onOpen }: { topic: T
           <span className="sj-caret" aria-hidden="true" />
         </button>
       </h3>
-      {open ? <TopicDetail id={panel} topic={topic} course={course} canOpen={canOpen} onOpen={onOpen} /> : null}
+      {open ? <TopicDetail id={panel} topic={topic} course={course} onOpen={onOpen} /> : null}
     </li>
   )
 }
 
-function TopicDetail({ id, topic, course, canOpen, onOpen }: { id: string; topic: TopicView; course: string; canOpen: (path: string) => boolean; onOpen: (path: string, page?: number) => void }) {
+function TopicDetail({ id, topic, course, onOpen }: { id: string; topic: TopicView; course: string; onOpen: (path: string, page?: number) => void }) {
   const [state, setState] = useState<{ status: 'loading' } | { status: 'error' } | { status: 'ready'; markdown: string }>({ status: 'loading' })
   const [tick, setTick] = useState(0)
   const [regenerate, setRegenerate] = useState(false)
@@ -274,7 +269,7 @@ function TopicDetail({ id, topic, course, canOpen, onOpen }: { id: string; topic
           {topic.pages.flatMap((p) =>
             p.pages.map((n) => (
               <li key={`${p.file}:${n}`}>
-                <button type="button" className="cl-cite" disabled={!canOpen(p.file)} onClick={() => onOpen(p.file, n)} aria-label={`Open ${baseName(p.file)} at page ${n}`}>
+                <button type="button" className="cl-cite" onClick={() => onOpen(p.file, n)} aria-label={`Open ${baseName(p.file)} at page ${n}`}>
                   {baseName(p.file)} p. {n}
                 </button>
               </li>
@@ -297,7 +292,7 @@ function TopicDetail({ id, topic, course, canOpen, onOpen }: { id: string; topic
   )
 }
 
-function Lectures({ subject, canOpen, onOpen }: { subject: SubjectView; canOpen: (path: string) => boolean; onOpen: (path: string) => void }) {
+function Lectures({ subject, onOpen }: { subject: SubjectView; onOpen: (path: string) => void }) {
   return (
     <section className="sj-section" aria-labelledby="sj-lectures-h">
       <h2 id="sj-lectures-h">Lectures</h2>
@@ -309,7 +304,7 @@ function Lectures({ subject, canOpen, onOpen }: { subject: SubjectView; canOpen:
             <li key={l.path} className="sj-row">
               <span className="sj-row-name">{l.name}</span>
               <span className="umb-note">{digestWord(l.digest)}</span>
-              <Button variant="secondary" disabled={!canOpen(l.path)} onClick={() => onOpen(l.path)} aria-label={`Read ${l.name}`}>
+              <Button variant="secondary" onClick={() => onOpen(l.path)} aria-label={`Read ${l.name}`}>
                 Read
               </Button>
             </li>
@@ -318,6 +313,13 @@ function Lectures({ subject, canOpen, onOpen }: { subject: SubjectView; canOpen:
       )}
     </section>
   )
+}
+
+/** Marks the page for the print CSS, prints, and clears the mark when the dialog closes. */
+function printSheet(): void {
+  document.body.classList.add('printing-sheet')
+  window.addEventListener('afterprint', () => document.body.classList.remove('printing-sheet'), { once: true })
+  window.print()
 }
 
 function Sheet({ subject, onUpdated }: { subject: SubjectView; onUpdated: () => void }) {
@@ -342,14 +344,14 @@ function Sheet({ subject, onUpdated }: { subject: SubjectView; onUpdated: () => 
     <section className="sj-section" aria-labelledby="sj-sheet-h">
       <div className="sj-section-head">
         <h2 id="sj-sheet-h">One-page sheet</h2>
-        <span className="umb-row sj-noprint">
+        <span className="umb-row">
           {subject.sheetCanUpdate ? (
             <Button variant="secondary" busy={busy} onClick={() => void update()}>
               Update sheet
             </Button>
           ) : null}
           {sheet !== null ? (
-            <Button variant="secondary" onClick={() => window.print()}>
+            <Button variant="secondary" onClick={printSheet}>
               Print
             </Button>
           ) : null}

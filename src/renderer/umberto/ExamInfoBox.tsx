@@ -26,6 +26,7 @@ function Editor({ course, initial, onChanged }: { course: string; initial: ExamI
   const [confirm, setConfirm] = useState<string | null>(null)
   const [over, setOver] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const asked = useRef<number | null>(null)
   const timer = useRef<number | null>(null)
   const dirty = useRef(false)
   const latest = useRef(initial.text)
@@ -51,6 +52,18 @@ function Editor({ course, initial, onChanged }: { course: string; initial: ExamI
   useEffect(() => {
     saveRef.current = save
   })
+
+  // Keep focus on the control that replaced the one just used.
+  useEffect(() => {
+    const index = info.files.findIndex((f) => f.name === confirm)
+    if (confirm !== null && index >= 0) {
+      asked.current = index
+      document.getElementById(`sj-keep-${index}`)?.focus()
+    } else if (asked.current !== null) {
+      document.getElementById(`sj-rm-${asked.current}`)?.focus()
+      asked.current = null
+    }
+  }, [confirm]) // eslint-disable-line react-hooks/exhaustive-deps -- only the confirm swap moves focus
 
   // Leaving the page with unsaved text saves it.
   useEffect(
@@ -150,7 +163,7 @@ function Editor({ course, initial, onChanged }: { course: string; initial: ExamI
 
       {info.files.length > 0 ? (
         <ul className="sj-list">
-          {info.files.map((f) => (
+          {info.files.map((f, i) => (
             <li key={f.name} className="sj-row">
               <span className="sj-row-name">{f.name}</span>
               <label className="sj-check">
@@ -169,12 +182,12 @@ function Editor({ course, initial, onChanged }: { course: string; initial: ExamI
                   >
                     Remove
                   </Button>
-                  <Button variant="quiet" onClick={() => setConfirm(null)}>
+                  <Button id={`sj-keep-${i}`} variant="quiet" onClick={() => setConfirm(null)}>
                     Keep
                   </Button>
                 </span>
               ) : (
-                <Button variant="quiet" onClick={() => setConfirm(f.name)} aria-label={`Remove ${f.name}`}>
+                <Button id={`sj-rm-${i}`} variant="quiet" onClick={() => setConfirm(f.name)} aria-label={`Remove ${f.name}`}>
                   Remove
                 </Button>
               )}

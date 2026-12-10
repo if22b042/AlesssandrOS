@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { digestWord, examCountdown, examLabel, nextExam, rememberSubject, recalledSubject, stateChip } from '../../../src/renderer/umberto/subjectModel'
+import { digestWord, fileFromPath, examCountdown, examLabel, nextExam, rememberSubject, recalledSubject, stateChip } from '../../../src/renderer/umberto/subjectModel'
 
 const exam = (date: string, daysLeft: number) => ({ milestoneId: date, title: 'x', date, daysLeft })
 
@@ -39,5 +39,8 @@ describe('subject model', () => {
     const broken = { getItem: () => { throw new Error('no') }, setItem: () => { throw new Error('no') } }
     expect(() => rememberSubject(broken, 'a')).not.toThrow()
     expect(recalledSubject(broken)).toBeNull()
+  })
+  it('builds a minimal file from a path', () => {
+    expect(fileFromPath('WS2026/algo/L1.pdf')).toMatchObject({ name: 'L1.pdf', path: 'WS2026/algo/L1.pdf', kind: 'pdf' })
   })
 })

@@ -1,5 +1,5 @@
 /** Pure helpers of the subject page. */
-import type { ExamView, SubjectView } from '../../main/umberto/types'
+import type { ExamView, SubjectView, UniFile } from '../../main/umberto/types'
 import { REFRESH_LABEL, TOPIC_STATE_LABELS, type TopicStateName } from '../../shared/umberto'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -56,3 +56,16 @@ export function recalledSubject(store: Store): string | null {
     return null
   }
 }
+
+/** The minimal file the reader needs, from a path relative to `uni/` (lecture and topic links). */
+export const fileFromPath = (path: string): UniFile => ({
+  name: path.split('/').pop() ?? path,
+  path,
+  kind: 'pdf',
+  size: 0,
+  modified: '',
+  badge: null,
+  removed: false,
+  fromMoodle: false,
+  notes: 0,
+})

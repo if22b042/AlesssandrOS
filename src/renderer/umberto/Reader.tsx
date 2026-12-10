@@ -42,6 +42,8 @@ export function Reader({ file, startPage, onClose }: ReaderProps) {
   const positionReady = useRef(false)
   const activeQuery = useRef('')
   const firstPage = useRef(startPage)
+  // Opening at a given page must not replace the remembered position until the user moves.
+  const moved = useRef(startPage === undefined)
 
   const count = doc?.numPages ?? 0
 
@@ -110,7 +112,7 @@ export function Reader({ file, startPage, onClose }: ReaderProps) {
 
   // Remember the last page and zoom.
   useEffect(() => {
-    if (!positionReady.current || doc === null) return
+    if (!positionReady.current || doc === null || !moved.current) return
     const t = window.setTimeout(() => void window.aos.invoke('umberto:position', { path: file.path, page, zoom }).catch(() => undefined), 400)
     return () => window.clearTimeout(t)
   }, [doc, page, zoom, file.path])
@@ -169,6 +171,7 @@ export function Reader({ file, startPage, onClose }: ReaderProps) {
   const goTo = useCallback(
     (n: number) => {
       const next = clampPage(n, count)
+      moved.current = true
       setPage(next)
       setPageInput(String(next))
       setSelection('')
