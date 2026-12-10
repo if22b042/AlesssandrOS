@@ -70,6 +70,32 @@ export function topicPathFor(courseId: string, topicId: string): string {
   return [studyDirFor(courseId), 'topics', `${topicId}.md`].join('/')
 }
 
+export type PracticeKind = 'quiz' | 'mock' | 'teach'
+const PRACTICE_DIRS: Record<PracticeKind, string> = { quiz: 'quizzes', mock: 'mocks', teach: 'teach' }
+
+/** `study/<semester>/<course>/practice` */
+export function practiceDirFor(courseId: string): string {
+  return [studyDirFor(courseId), 'practice'].join('/')
+}
+
+/** `study/<semester>/<course>/practice/<quizzes|mocks|teach>` */
+export function practiceKindDirFor(courseId: string, kind: PracticeKind): string {
+  const dir = PRACTICE_DIRS[kind]
+  if (dir === undefined) throw new UmbertoError('Invalid practice kind')
+  return [practiceDirFor(courseId), dir].join('/')
+}
+
+/** `.../practice/<kind dir>/<id>.json`; the id must be a ULID. */
+export function practiceRecordPathFor(courseId: string, kind: PracticeKind, id: string): string {
+  if (typeof id !== 'string' || !/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id)) throw new UmbertoError('Invalid id')
+  return [practiceKindDirFor(courseId, kind), `${id}.json`].join('/')
+}
+
+/** `study/<semester>/<course>/practice/mistakes.json` */
+export function mistakesPathFor(courseId: string): string {
+  return [practiceDirFor(courseId), 'mistakes.json'].join('/')
+}
+
 /** `study/<semester>/<course>/sheet.md` */
 export function sheetPathFor(courseId: string): string {
   return [studyDirFor(courseId), 'sheet.md'].join('/')

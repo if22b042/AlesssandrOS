@@ -12,7 +12,7 @@ import { handle } from './ipc'
 import { registerRituals } from './rituals'
 import { migrateSettings, registerWiring, type WiringHandle } from './wiring'
 import { startCommand, type CommandHandle } from './command'
-import { createBriefUpdater, createDigestQueue, createStudyEnv, registerRecords, registerStudy, registerSubject, registerUmberto } from './umberto'
+import { createBriefUpdater, createDigestQueue, createStudyEnv, tagCourseCards, registerRecords, registerStudy, registerSubject, registerUmberto } from './umberto'
 import { registerPlans } from './plans'
 import { listRegisteredProjects, registerFilippo } from './filippo'
 import { registerShell, startShell, type ShellHandle } from './shell'
@@ -96,7 +96,7 @@ async function start(): Promise<void> {
   })
   registerDataEvents(store, () => shell?.window)
   const studyEnv = createStudyEnv({ dataRoot: root, store, ai, fallbackActive: () => ai.status().fallback.active })
-  const briefs = createBriefUpdater(studyEnv)
+  const briefs = createBriefUpdater(studyEnv, { onUpdated: (course, brief) => void tagCourseCards(store, course, brief).catch(() => {}) })
   briefUpdater = briefs
   const digestQueue = createDigestQueue(studyEnv, { onDone: (pdf) => briefs.digestDone(pdf) })
   wiring = registerWiring({

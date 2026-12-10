@@ -1,5 +1,5 @@
 /** Pure types of the Umberto IPC contract (no runtime imports; the renderer imports them type-only). */
-import type { TopicStateName } from '../../shared/umberto'
+import type { MistakeType, Scope, TopicStateName } from '../../shared/umberto'
 
 export type FileKind = 'pdf' | 'image' | 'text' | 'other'
 
@@ -123,4 +123,66 @@ export interface SubjectView {
   sheet: { made: string; markdown: string; provider: string } | null
   /** Some topic is can-explain/exam-ready and not in the stored sheet. */
   sheetCanUpdate: boolean
+}
+
+/** Practice records (Umberto step 3), stored under `study/<sem>/<course>/practice/`. */
+export interface PracticeItem {
+  id: string
+  question: string
+  reference: string
+  points: number
+  topics: string[]
+  /** Lecture PDF path relative to `uni/`. */
+  file: string
+  page: number
+}
+
+export interface PracticeAnswer {
+  itemId: string
+  text: string
+  at: string
+  grade?: {
+    /** 0..points of the item. */
+    score: number
+    right: string
+    missing: string
+    page?: number
+    file?: string
+    mistake?: MistakeType | null
+    provider: string
+  }
+}
+
+export interface QuizRecord {
+  id: string
+  course: string
+  kind: 'quiz'
+  made: string
+  scope: Scope
+  items: PracticeItem[]
+  answers: PracticeAnswer[]
+}
+
+export interface MockRecord {
+  id: string
+  course: string
+  kind: 'mock'
+  made: string
+  durationMin: number
+  format: string
+  items: PracticeItem[]
+  answers: PracticeAnswer[]
+  elapsedSec: number
+  paused: boolean
+  finished: string | null
+  result: { percent: number; grade: 1 | 2 | 3 | 4 | 5; costliest: string } | null
+}
+
+export interface TeachRecord {
+  id: string
+  course: string
+  topic: string
+  made: string
+  turns: ChatTurn[]
+  outcome: { ok: boolean; page?: number; file?: string } | null
 }

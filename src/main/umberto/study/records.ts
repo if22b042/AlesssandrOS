@@ -16,7 +16,7 @@ export const MAX_EVIDENCE = 5000
 
 /** Writes per file never overlap: each runs after the previous one for the same path settled. */
 const chains = new Map<string, Promise<unknown>>()
-function serialised<T>(key: string, fn: () => Promise<T>): Promise<T> {
+export function serialised<T>(key: string, fn: () => Promise<T>): Promise<T> {
   const prev = chains.get(key) ?? Promise.resolve()
   const result = prev.then(fn, fn)
   const tail = result.catch(() => undefined)
@@ -30,7 +30,7 @@ function serialised<T>(key: string, fn: () => Promise<T>): Promise<T> {
 const stamp = (d: Date): string => d.toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')
 
 /** `<name>.corrupt-<YYYYMMDD-HHmmss>.<ext>` next to the file, with `-2`, `-3`, ... if that name is taken. */
-async function corruptPath(abs: string, now: Date): Promise<string> {
+export async function corruptPath(abs: string, now: Date): Promise<string> {
   const ext = extname(abs)
   const base = basename(abs).slice(0, basename(abs).length - ext.length)
   let name = `${base}.corrupt-${stamp(now)}${ext}`
@@ -45,7 +45,7 @@ async function corruptPath(abs: string, now: Date): Promise<string> {
 }
 
 /** Writes a file atomically; an existing file that does not parse is first renamed aside, never overwritten. */
-async function writeKeepingCorrupt(abs: string, text: string, parses: (raw: string) => boolean, now: Date): Promise<void> {
+export async function writeKeepingCorrupt(abs: string, text: string, parses: (raw: string) => boolean, now: Date): Promise<void> {
   const existing = await readFileOrNull(abs)
   if (existing !== null && !parses(existing)) await rename(abs, await corruptPath(abs, now))
   await writeFileAtomic(abs, text)

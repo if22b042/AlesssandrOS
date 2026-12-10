@@ -229,6 +229,24 @@ describe('createBriefUpdater', () => {
     expect(await readBrief(root, COURSE)).toEqual(b1)
   })
 
+  it('calls onUpdated with the course and the stored brief; a throwing hook is swallowed', async () => {
+    await writeDigest('WS2026/maths/l1.pdf', [['limits']])
+    const { e } = env(JSON.stringify([{ title: 'Limits', summary: 's', pages: [] }]))
+    const seen: { course: string; brief: Brief }[] = []
+    const u = createBriefUpdater(e, {
+      delayMs: 5,
+      onUpdated: (course, b) => {
+        seen.push({ course, brief: b })
+        throw new Error('hook failed')
+      },
+    })
+    u.digestDone('WS2026/maths/l1.pdf')
+    await vi.waitFor(() => expect(seen).toHaveLength(1))
+    expect(seen[0]?.course).toBe(COURSE)
+    expect(seen[0]?.brief).toEqual(await readBrief(root, COURSE))
+    u.dispose()
+  })
+
   it('dispose cancels pending updates', async () => {
     vi.useFakeTimers()
     try {
