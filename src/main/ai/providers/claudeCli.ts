@@ -12,6 +12,9 @@ const NO_TOOLS = 'Bash,Edit,Write,Read,Glob,Grep,WebFetch,WebSearch,NotebookEdit
 /** Same, with Read allowed: for Umberto calls that read staged course PDFs (still no shell, write or web tools). */
 const NO_TOOLS_EXCEPT_READ = NO_TOOLS.replace('Read,', '')
 const ATTACHMENT_NAME = /^[\w .()-]{1,120}\.pdf$/
+const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
+/** Read permission scoped to the working directory (the staged folder); bare `Read` would allow any absolute path. */
+const READ_STAGED_ONLY = 'Read(./**)'
 const ATTACHMENT_TIMEOUT_MS = 600_000
 /** Same, with WebSearch left out: for the one task that opts in (still no file, shell or fetch tools). */
 const NO_TOOLS_EXCEPT_SEARCH = NO_TOOLS.replace('WebSearch,', '')
@@ -27,6 +30,10 @@ export interface ClaudeCliOptions {
   /** Overrides env AOS_CLAUDE_PATH, which overrides `claude` on PATH. */
   claudePath?: string
   timeoutMs?: number
+  /** Called with a content-free code when the staged folder could not be removed. */
+  onCleanupError?: (code: string) => void
+  /** Test seam for removing the staged folder. */
+  removeDir?: (dir: string) => Promise<void>
 }
 
 interface CliJson {
@@ -48,16 +55,25 @@ export function createClaudeCliProvider(opts: ClaudeCliOptions): ClaudeProvider 
       if (request.provider !== 'claude') throw new ProviderError('wrong-provider', 'Request is not for Claude')
       const attachments = request.attachments ?? []
       if (attachments.length === 0) return run(request, undefined)
+      const seen = new Set<string>()
       for (const a of attachments) {
-        if (!ATTACHMENT_NAME.test(a.name)) throw new ProviderError('bad-attachment', 'Attachment name is not allowed')
+        const lower = a.name.toLowerCase()
+        if (!ATTACHMENT_NAME.test(a.name) || WINDOWS_RESERVED.test(a.name.slice(0, -4).trim()) || seen.has(lower))
+          throw new ProviderError('bad-attachment', 'Attachment name is not allowed')
+        seen.add(lower)
       }
-      // Fresh folder per call holding only read-only copies: Claude can read these PDFs and nothing else local.
+      // Fresh folder per call holding only copies. What confines Claude: Read is allowed only as `Read(./**)` (the
+      // staged folder, cwd); any other path needs a permission that headless -p mode denies; other tools are disallowed.
       const dir = await mkdtemp(join(tmpdir(), 'aos-study-'))
       try {
         for (const a of attachments) await copyFile(a.absPath, join(dir, a.name))
         return await run(request, dir)
       } finally {
-        await rm(dir, { recursive: true, force: true }).catch(() => undefined)
+        try {
+          await (opts.removeDir ?? ((d) => rm(d, { recursive: true, force: true, maxRetries: 3 })))(dir)
+        } catch {
+          opts.onCleanupError?.('cleanup-failed')
+        }
       }
     },
   }
@@ -71,7 +87,7 @@ export function createClaudeCliProvider(opts: ClaudeCliOptions): ClaudeProvider 
           child = opts.execFile(
             file,
             stagedDir
-              ? ['-p', '--output-format', 'json', '--allowedTools', 'Read', '--disallowedTools', NO_TOOLS_EXCEPT_READ]
+              ? ['-p', '--output-format', 'json', '--allowedTools', READ_STAGED_ONLY, '--disallowedTools', NO_TOOLS_EXCEPT_READ]
               : request.allowWebSearch === true
                 ? ['-p', '--output-format', 'json', '--allowedTools', 'WebSearch', '--disallowedTools', NO_TOOLS_EXCEPT_SEARCH]
                 : ['-p', '--output-format', 'json', '--disallowedTools', NO_TOOLS],

@@ -148,7 +148,8 @@ describe('claude CLI provider: staged attachments', () => {
     const shared = r.calls[0]!.options.cwd
     await p.send(gated({ attachments: pdfs(['a.pdf', 'Lecture 2 (v1).pdf']) }))
     const c = r.calls[1]!
-    expect(c.args[c.args.indexOf('--allowedTools') + 1]).toBe('Read')
+    expect(c.args[c.args.indexOf('--allowedTools') + 1]).toBe('Read(./**)')
+    expect(c.args.filter((a) => a === 'Read')).toEqual([])
     const denied = c.args[c.args.indexOf('--disallowedTools') + 1]!
     expect(denied.split(',')).not.toContain('Read')
     expect(denied).toContain('Bash')
@@ -183,7 +184,7 @@ describe('claude CLI provider: staged attachments', () => {
   })
 
   it('rejects an attachment name with a path separator', async () => {
-    for (const name of ['../x.pdf', 'a/b.pdf', 'a\b.pdf', 'x.txt']) {
+    for (const name of ['../x.pdf', 'a/b.pdf', 'a\b.pdf', 'x.txt', 'CON.pdf', 'nul.pdf', 'Com1.pdf', 'lpt9.pdf']) {
       const r = recorder()
       const p = createClaudeCliProvider({ execFile: r.execFile })
       const err = await p
@@ -197,5 +198,26 @@ describe('claude CLI provider: staged attachments', () => {
       expect((err as ProviderError).code).toBe('bad-attachment')
       expect(r.calls).toHaveLength(0)
     }
+  })
+
+  it('rejects duplicate names (case-insensitive)', async () => {
+    const r = recorder()
+    const p = createClaudeCliProvider({ execFile: r.execFile })
+    const [a, b] = pdfs(['a.pdf', 'A.PDF'])
+    const err = await p.send(gated({ attachments: [a!, b!] })).catch((e: unknown) => e)
+    expect((err as ProviderError).code).toBe('bad-attachment')
+    expect(r.calls).toHaveLength(0)
+  })
+
+  it('reports a failed cleanup without content', async () => {
+    const r = recorder()
+    const codes: string[] = []
+    const p = createClaudeCliProvider({
+      execFile: r.execFile,
+      removeDir: () => Promise.reject(new Error('EBUSY secret-path')),
+      onCleanupError: (c) => codes.push(c),
+    })
+    await p.send(gated({ attachments: pdfs(['a.pdf']) }))
+    expect(codes).toEqual(['cleanup-failed'])
   })
 })
