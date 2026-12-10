@@ -1,3 +1,5 @@
+import { access, rename } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
 import { z } from 'zod'
 import { readFileOrNull, writeFileAtomic } from '../../wiring/util'
 import { resolveInUni } from '../paths'
@@ -41,7 +43,7 @@ const logSchema = z
   })
   .refine((log) => log.summarisedUntil <= log.turns.length, { message: 'summarisedUntil beyond turns' })
 
-const EMPTY: ChatLog = { summary: '', summarisedUntil: 0, turns: [] }
+const emptyLog = (): ChatLog => ({ summary: '', summarisedUntil: 0, turns: [] })
 
 /** Returns a new log with the turn appended; the input is not changed. */
 export function appendTurn(log: ChatLog, turn: ChatTurn): ChatLog {
@@ -58,23 +60,55 @@ export function needsSummary(log: ChatLog): boolean {
   return log.turns.length - log.summarisedUntil > RECENT_TURNS
 }
 
-/** Reads a chat file (path relative to `uni/`). Missing, unreadable or invalid files give an empty log; the file is not touched. */
-export async function readChat(dataRoot: string, path: string): Promise<ChatLog> {
-  const abs = resolveInUni(dataRoot, path)
-  const text = await readFileOrNull(abs)
-  if (text === null) return { ...EMPTY, turns: [] }
+/** Parses and validates chat file text; null when it is not a valid log. */
+function parseLog(text: string): ChatLog | null {
   let json: unknown
   try {
     json = JSON.parse(text)
   } catch {
-    return { ...EMPTY, turns: [] }
+    return null
   }
   const parsed = logSchema.safeParse(json)
-  return parsed.success ? parsed.data : { ...EMPTY, turns: [] }
+  return parsed.success ? parsed.data : null
 }
 
-/** Atomically writes a chat file (path relative to `uni/`), creating its folder. */
-export async function writeChat(dataRoot: string, path: string, log: ChatLog): Promise<void> {
+/** Reads a chat file (path relative to `uni/`). Missing, unreadable or invalid files give an empty log; the file is not touched. */
+export async function readChat(dataRoot: string, path: string): Promise<ChatLog> {
+  const text = await readFileOrNull(resolveInUni(dataRoot, path))
+  if (text === null) return emptyLog()
+  return parseLog(text) ?? emptyLog()
+}
+
+/** `YYYYMMDD-HHmmss` (UTC) of an instant, for file names. */
+function stamp(d: Date): string {
+  const iso = d.toISOString()
+  return `${iso.slice(0, 4)}${iso.slice(5, 7)}${iso.slice(8, 10)}-${iso.slice(11, 13)}${iso.slice(14, 16)}${iso.slice(17, 19)}`
+}
+
+/** `<name>.corrupt-<stamp>.json` next to the file, with `-2`, `-3`, ... if that name is taken. */
+async function corruptPath(abs: string, now: Date): Promise<string> {
+  const base = basename(abs).replace(/\.json$/, '')
+  const dir = dirname(abs)
+  let name = `${base}.corrupt-${stamp(now)}.json`
+  for (let n = 2; ; n++) {
+    try {
+      await access(join(dir, name))
+      name = `${base}.corrupt-${stamp(now)}-${n}.json`
+    } catch {
+      return join(dir, name)
+    }
+  }
+}
+
+/**
+ * Atomically writes a chat file (path relative to `uni/`), creating its folder. If the file already exists but is not a
+ * valid log, it is first renamed aside as `<name>.corrupt-<stamp>.json` so its contents are never overwritten.
+ */
+export async function writeChat(dataRoot: string, path: string, log: ChatLog, now: () => Date = () => new Date()): Promise<void> {
   const abs = resolveInUni(dataRoot, path)
+  const existing = await readFileOrNull(abs)
+  if (existing !== null && parseLog(existing) === null) {
+    await rename(abs, await corruptPath(abs, now()))
+  }
   await writeFileAtomic(abs, `${JSON.stringify(log, null, 2)}\n`)
 }

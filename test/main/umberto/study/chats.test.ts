@@ -108,7 +108,75 @@ describe('readChat / writeChat', () => {
   })
 
   it('rejects a path that leaves uni/', async () => {
-    await expect(readChat(root, '../secret.json')).rejects.toThrow()
-    await expect(writeChat(root, '../secret.json', EMPTY)).rejects.toThrow()
+    await expect(readChat(root, '../secret.json')).rejects.toThrow('outside the study folder')
+    await expect(writeChat(root, '../secret.json', EMPTY)).rejects.toThrow('outside the study folder')
+  })
+
+  it('returns an empty log when summarisedUntil exceeds the turns', async () => {
+    const abs = join(root, 'uni', ...path.split('/'))
+    await mkdir(join(abs, '..'), { recursive: true })
+    await writeFile(abs, JSON.stringify({ summary: 'x', summarisedUntil: 3, turns: [turn(0)] }), 'utf8')
+    expect(await readChat(root, path)).toEqual(EMPTY)
+  })
+
+  it('returns an empty log when a turn has a non-integer page', async () => {
+    const abs = join(root, 'uni', ...path.split('/'))
+    await mkdir(join(abs, '..'), { recursive: true })
+    await writeFile(abs, JSON.stringify({ summary: '', summarisedUntil: 0, turns: [{ ...turn(0), page: 1.5 }] }), 'utf8')
+    expect(await readChat(root, path)).toEqual(EMPTY)
+  })
+
+  describe('corrupt files are kept, not overwritten', () => {
+    const NOW = () => new Date('2026-12-10T10:00:00Z')
+    const corruptName = 'reader.corrupt-20261210-100000.json'
+
+    it('renames a corrupt file aside before writing the new log', async () => {
+      const abs = join(root, 'uni', ...path.split('/'))
+      await mkdir(join(abs, '..'), { recursive: true })
+      const corrupt = '{ not json'
+      await writeFile(abs, corrupt, 'utf8')
+
+      expect(await readChat(root, path)).toEqual(EMPTY)
+      const log = appendTurn(EMPTY, turn(0))
+      await writeChat(root, path, log, NOW)
+
+      expect(await readFile(join(abs, '..', corruptName), 'utf8')).toBe(corrupt)
+      expect(await readChat(root, path)).toEqual(log)
+    })
+
+    it('renames a schema-invalid file aside too', async () => {
+      const abs = join(root, 'uni', ...path.split('/'))
+      await mkdir(join(abs, '..'), { recursive: true })
+      const invalid = JSON.stringify({ summary: 'keep me', summarisedUntil: 9, turns: [] })
+      await writeFile(abs, invalid, 'utf8')
+
+      await writeChat(root, path, EMPTY, NOW)
+      expect(await readFile(join(abs, '..', corruptName), 'utf8')).toBe(invalid)
+    })
+
+    it('does not rename a valid file on overwrite', async () => {
+      await writeChat(root, path, appendTurn(EMPTY, turn(0)), NOW)
+      await writeChat(root, path, appendTurn(EMPTY, turn(1)), NOW)
+      const dir = join(root, 'uni', ...path.split('/').slice(0, -1))
+      const { readdir } = await import('node:fs/promises')
+      expect((await readdir(dir)).filter((n) => n.includes('corrupt'))).toEqual([])
+      expect((await readChat(root, path)).turns).toEqual([turn(1)])
+    })
+
+    it('does not overwrite an earlier corrupt copy when the same second repeats', async () => {
+      const abs = join(root, 'uni', ...path.split('/'))
+      await mkdir(join(abs, '..'), { recursive: true })
+      await writeFile(abs, 'first bad', 'utf8')
+      await writeChat(root, path, EMPTY, NOW)
+      await writeFile(abs, 'second bad', 'utf8')
+      await writeChat(root, path, EMPTY, NOW)
+
+      const dir = join(abs, '..')
+      const kept = await Promise.all([
+        readFile(join(dir, corruptName), 'utf8'),
+        readFile(join(dir, 'reader.corrupt-20261210-100000-2.json'), 'utf8'),
+      ])
+      expect(kept).toEqual(['first bad', 'second bad'])
+    })
   })
 })
