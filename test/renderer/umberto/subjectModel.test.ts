@@ -27,8 +27,10 @@ describe('subject model', () => {
   })
   it('digest status in words', () => {
     expect(digestWord('current')).toBe('Read')
-    expect(digestWord('missing')).toBe('Being read')
-    expect(digestWord('stale')).toBe('Being read')
+    expect(digestWord('missing')).toBe('Not read yet')
+    expect(digestWord('stale')).toBe('Not read yet')
+    expect(digestWord('missing', true)).toBe('Being read')
+    expect(digestWord('stale', true)).toBe('Being read')
     expect(digestWord('text-only')).toBe('Text only for now')
   })
   it('remembers the last subject, tolerating a broken store', () => {

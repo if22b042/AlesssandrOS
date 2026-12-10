@@ -11,6 +11,7 @@ import type { DataStore } from '../../data/DataStore'
 import { parseFile, serializeFile } from '../../data/frontmatter'
 import { semesterOf } from '../../moodle/sync'
 import { parsePayload, readFileOrNull, writeFileAtomic, type Handle } from '../../wiring/util'
+import { readManifest } from '../courses'
 import { isFolderName, parseCourseId, resolveInUni, UmbertoError, uniRoot } from '../paths'
 import type { ExamView, SubjectSummary, SubjectView, TopicView } from '../types'
 import { readBrief, serializeBrief, type Brief, type Topic } from './brief'
@@ -170,14 +171,17 @@ export function registerSubject(deps: SubjectDeps): void {
     const brief = await readBrief(env.dataRoot, course)
     const topics = brief ? await topicViews(course, brief) : []
     const lectures: SubjectView['lectures'] = []
+    const manifest = await readManifest(join(uniRoot(env.dataRoot), semester, name))
+    const pending = new Set(queue.pending().map((p) => p.replaceAll('\\', '/')))
     for (const path of await coursePdfs(env, course)) {
+      if (manifest.get(path.split('/').pop() ?? path)?.removed === true) continue
       let digest: DigestStatus = 'missing'
       try {
         digest = await digestStatus(env, path)
       } catch {
         /* unreadable file: counts as not digested */
       }
-      lectures.push({ path, name: path.split('/').pop() ?? path, digest })
+      lectures.push({ path, name: path.split('/').pop() ?? path, digest, queued: pending.has(path) })
     }
     const info = await readExamInfo(env.dataRoot, course)
     const sheet = await readSheet(course)
@@ -186,6 +190,7 @@ export function registerSubject(deps: SubjectDeps): void {
       course,
       name,
       semester,
+      current: semester === semesterOf(now()),
       exams: await examsOf(course),
       brief: brief ? { made: brief.made, connections: brief.connections, topics } : null,
       lectures,
@@ -203,17 +208,29 @@ export function registerSubject(deps: SubjectDeps): void {
     const topic = brief?.topics.find((t) => t.id === input.topic)
     if (!brief || !topic) throw new UmbertoError('Unknown topic')
     const target = resolveInUni(env.dataRoot, topicPathFor(input.course, topic.id))
-    const key = JSON.stringify({ pages: topic.pages, made: brief.made })
+    // Redone only when the topic or its source pages change: its pages, title and summary, and the digest hashes of its files.
+    const hashes: Record<string, string | null> = {}
+    for (const { file } of topic.pages) {
+      try {
+        const raw = await readFileOrNull(resolveInUni(env.dataRoot, digestPathFor(file)))
+        hashes[file] = raw === null ? null : (parseDigest(raw)?.hash ?? null)
+      } catch {
+        hashes[file] = null
+      }
+    }
+    const key = JSON.stringify({ pages: topic.pages, title: topic.title, summary: topic.summary, hashes })
     if (input.regenerate !== true) {
       const stored = await readStored(target)
       const d = stored?.file.data
-      if (stored && d && d.key === key && typeof d.made === 'string' && typeof d.provider === 'string') return { markdown: stored.file.body.trim(), made: d.made, provider: d.provider }
+      // An answer made by the backup model is redone once Claude is back.
+      const stale = d?.provider === 'opencode' && !env.fallbackActive()
+      if (stored && d && !stale && d.key === key && typeof d.made === 'string' && typeof d.provider === 'string') return { markdown: stored.file.body.trim(), made: d.made, provider: d.provider }
     }
     return once(target, async () => {
       const exam = await readExamText(env.dataRoot, input.course)
       const parts: AiInputPart[] = [
         { source: 'instruction', text: TOPIC_INSTRUCTION },
-        { source: 'course-material', text: `Topic: ${topic.title}\n${topic.summary}\n\nSubject brief:\n${serializeBrief({ ...brief, topics: [topic] })}` },
+        { source: 'course-material', text: `Topic: ${topic.title}\n${topic.summary}\n\nSubject brief:\n${serializeBrief({ ...brief, topics: [topic], examInfo: '' })}` },
         { source: 'course-material', text: capText(await topicMaterial(topic)) },
       ]
       if (exam !== null && exam.trim() !== '') parts.push({ source: 'uni-study', text: `Exam info:\n\n${capText(exam, 20_000)}` })
@@ -249,6 +266,7 @@ export function registerSubject(deps: SubjectDeps): void {
     const { course, date } = parsePayload(CHANNELS.umberto.examAdd, examAddSchema, payload)
     const { semester, name, collection } = parseCourseId(course)
     if (collection) throw new UmbertoError('Invalid course')
+    if (semester !== semesterOf(now())) throw new UmbertoError("Exam dates can be added for this semester's subjects")
     const valid = new Date(`${date}T00:00:00Z`)
     if (Number.isNaN(valid.getTime()) || valid.toISOString().slice(0, 10) !== date) throw new UmbertoError('Invalid date')
     const t = today()

@@ -67,7 +67,7 @@ async function writeBrief(b: Brief): Promise<void> {
   await writeFile(abs, serializeBrief(b))
 }
 
-function setup(opts: { ai?: (req: AiRequest) => AiResult } = {}) {
+function setup(opts: { ai?: (req: AiRequest) => AiResult; fallback?: () => boolean } = {}) {
   const calls: AiRequest[] = []
   const written: { frontmatter: Record<string, unknown> }[] = []
   const milestones: { frontmatter: Record<string, unknown> }[] = []
@@ -85,7 +85,7 @@ function setup(opts: { ai?: (req: AiRequest) => AiResult } = {}) {
       { course: COURSE, date: '2026-12-20', milestoneId: 'm1', title: 'Algo exam' },
       { course: 'WS2026/other', date: '2026-12-15', milestoneId: 'm2', title: 'Other exam' },
     ],
-    fallbackActive: () => false,
+    fallbackActive: opts.fallback ?? (() => false),
     splitPdf: async (abs) => ({ absPath: abs, cleanup: async () => {} }),
   }
   const store = {
@@ -118,9 +118,21 @@ describe('umberto:subject', () => {
     expect(v.brief).toBeNull()
     expect(v.lectures.map((l) => l.path)).toEqual([L1, L2])
     expect(v.reading).toBe(1)
+    expect(v.lectures.map((l) => l.queued)).toEqual([false, false])
+    expect(v.current).toBe(true)
     expect(v.examInfoEmpty).toBe(true)
     expect(v.sheet).toBeNull()
     expect(v.exams).toEqual([{ milestoneId: 'm1', title: 'Algo exam', date: '2026-12-20', daysLeft: 10 }])
+  })
+
+  it('flags queued lectures and leaves out lectures Moodle marked removed', async () => {
+    await addFile('WS2026/algo/L3.pdf')
+    await addFile(L1)
+    await addFile(L2)
+    await writeFile(join(root, 'uni', 'WS2026', 'algo', '.moodle.json'), JSON.stringify({ files: { a: { name: 'L2.pdf', timemodified: 1, removed: true } } }))
+    const { call } = setup()
+    const v = await call<SubjectView>(CHANNELS.umberto.subject, { course: COURSE })
+    expect(v.lectures.map((l) => [l.name, l.queued])).toEqual([['L1.pdf', false], ['L3.pdf', true]])
   })
 
   it('marks a topic seen from seen.json; the others stay new', async () => {
@@ -152,6 +164,7 @@ describe('umberto:subject', () => {
     const { call } = setup()
     const v = await call<SubjectView>(CHANNELS.umberto.subject, { course: 'WS2025/old' })
     expect(v.exams).toEqual([])
+    expect(v.current).toBe(false)
     expect(v.lectures).toHaveLength(1)
   })
 })
@@ -185,11 +198,51 @@ describe('umberto:topic', () => {
     expect(calls[0]?.retry).toBe(false)
     expect(JSON.stringify(calls[0]?.input)).toContain('sorting page two')
 
+    // a new brief time alone does not redo the topic
     await writeBrief(brief('2026-12-05T00:00:00.000Z'))
     await call(CHANNELS.umberto.topic, { course: COURSE, topic: 'tA' })
+    expect(calls).toHaveLength(1)
+    // a changed summary does
+    const changed = brief()
+    changed.topics[0] = { ...(changed.topics[0] as Brief['topics'][number]), summary: 'Sort things differently' }
+    await writeBrief(changed)
+    await call(CHANNELS.umberto.topic, { course: COURSE, topic: 'tA' })
     expect(calls).toHaveLength(2)
-    await call(CHANNELS.umberto.topic, { course: COURSE, topic: 'tA', regenerate: true })
+    // so does a changed digest of its files
+    await writeFile(join(root, 'uni', ...digestPathFor(L1).split('/')), serializeDigest({ source: L1, hash: 'y', pages: 1, mode: 'visual', made: NOW.toISOString(), items: [{ page: 1, text: 'new text', formulas: [], figures: [], topics: [] }] }))
+    await call(CHANNELS.umberto.topic, { course: COURSE, topic: 'tA' })
     expect(calls).toHaveLength(3)
+    await call(CHANNELS.umberto.topic, { course: COURSE, topic: 'tA', regenerate: true })
+    expect(calls).toHaveLength(4)
+  })
+
+  it('sends the brief without its exam-info mirror', async () => {
+    await addFile(L1)
+    await addDigest(L1, ['p1', 'p2'])
+    const b = brief()
+    b.examInfo = 'MIRROR-EXAM-TEXT'
+    await writeBrief(b)
+    const { call, calls } = setup()
+    await call(CHANNELS.umberto.topic, { course: COURSE, topic: 'tA' })
+    expect(JSON.stringify(calls[0]?.input)).not.toContain('MIRROR-EXAM-TEXT')
+  })
+
+  it('redoes an answer of the backup model once Claude is back', async () => {
+    await addFile(L1)
+    await addDigest(L1, ['p1', 'p2'])
+    await writeBrief(brief())
+    let backup = true
+    const { call, calls } = setup({ fallback: () => backup, ai: () => ({ ok: true, provider: backup ? 'opencode' : 'claude', output: 'text', durationMs: 1 }) })
+    const a = await call<{ provider: string }>(CHANNELS.umberto.topic, { course: COURSE, topic: 'tA' })
+    expect(a.provider).toBe('opencode')
+    await call(CHANNELS.umberto.topic, { course: COURSE, topic: 'tA' })
+    expect(calls).toHaveLength(1)
+    backup = false
+    const b = await call<{ provider: string }>(CHANNELS.umberto.topic, { course: COURSE, topic: 'tA' })
+    expect(calls).toHaveLength(2)
+    expect(b.provider).toBe('claude')
+    await call(CHANNELS.umberto.topic, { course: COURSE, topic: 'tA' })
+    expect(calls).toHaveLength(2)
   })
 
   it('rejects an unknown topic and a failed AI call calmly', async () => {
@@ -267,6 +320,8 @@ describe('umberto:exam-add', () => {
     await expect(call(CHANNELS.umberto.examAdd, { course: 'WS2026/ab', date: '2026-12-09' })).rejects.toThrow()
     await expect(call(CHANNELS.umberto.examAdd, { course: 'WS2026/ab', date: '2026-02-31' })).rejects.toThrow()
     await expect(call(CHANNELS.umberto.examAdd, { course: 'collections/prep', date: '2027-01-10' })).rejects.toThrow()
+    await addFile('WS2025/old/a.pdf')
+    await expect(call(CHANNELS.umberto.examAdd, { course: 'WS2025/old', date: '2027-01-10' })).rejects.toThrow("Exam dates can be added for this semester's subjects")
     expect(written).toHaveLength(0)
     await expect(call(CHANNELS.umberto.examAdd, { course: 'WS2026/ab', date: '2026-12-10' })).resolves.toMatchObject({ daysLeft: 0 })
   })

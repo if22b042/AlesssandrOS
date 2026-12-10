@@ -33,8 +33,8 @@ export function useFiles(course: string | null, nonce = 0) {
   return useRequest<UniFile[]>(() => (course === null ? Promise.resolve([]) : window.aos.invoke('umberto:files', { course })), `${course ?? ''}|${nonce}`)
 }
 
-export function useSubjects() {
-  return useRequest<SubjectSummary[]>(() => window.aos.invoke('umberto:subjects'), 'subjects')
+export function useSubjects(nonce = 0) {
+  return useRequest<SubjectSummary[]>(() => window.aos.invoke('umberto:subjects'), `subjects|${nonce}`)
 }
 
 export function useSubject(course: string, nonce = 0) {

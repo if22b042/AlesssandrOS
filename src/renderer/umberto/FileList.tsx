@@ -12,6 +12,7 @@ export function FileList({ course, refreshKey, onOpen, onChanged, compact = fals
         {compact ? <h2>Files</h2> : <h2>{course.name}</h2>}
         <AddFiles
           target={course.id}
+          compact={compact}
           onDone={() => {
             reload()
             onChanged()
@@ -91,7 +92,7 @@ function FileRow({ file, onOpen }: { file: UniFile; onOpen: (f: UniFile) => void
 }
 
 /** "Add files": a picker for PDFs, images and text; `target` is a course id, or null to name a new collection. */
-export function AddFiles({ target, onDone }: { target: string | null; onDone: () => void }) {
+export function AddFiles({ target, onDone, compact = false }: { target: string | null; onDone: () => void; compact?: boolean }) {
   const input = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
@@ -139,7 +140,7 @@ export function AddFiles({ target, onDone }: { target: string | null; onDone: ()
         <Field label="New collection" value={name} error={nameError} onChange={(e) => setName(e.target.value)} hint="Files are saved in uni/collections." />
       ) : null}
       <input ref={input} className="visually-hidden" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.md" tabIndex={-1} onChange={(e) => void pick(e)} aria-hidden="true" />
-      <Button variant={target === null ? 'secondary' : 'primary'} busy={busy} disabled={blocked} onClick={() => input.current?.click()}>
+      <Button variant={target === null || compact ? 'secondary' : 'primary'} busy={busy} disabled={blocked} onClick={() => input.current?.click()}>
         Add files
       </Button>
       {added > 0 ? (

@@ -22,7 +22,7 @@ const baseName = (path: string): string => path.split('/').pop() ?? path
 
 /** Current-semester subjects with a switcher; the last chosen one is remembered. */
 export function SubjectsHome({ onOpenFile, onShowLibrary, refreshKey }: Pick<SubjectPageProps, 'onOpenFile' | 'refreshKey'> & { onShowLibrary: () => void }) {
-  const { load, reload } = useSubjects()
+  const { load, reload } = useSubjects(refreshKey ?? 0)
   const [chosen, setChosen] = useState<string | null>(() => recalledSubject(localStorage))
 
   if (load.state === 'loading') {
@@ -140,7 +140,7 @@ function Header({ subject, onAdded }: { subject: SubjectView; onAdded: () => voi
           <span className="sj-next-count">{examCountdown(next.date, now)}</span>
           <span className="umb-note">until {next.title} on {shortDate(next.date)}</span>
         </p>
-      ) : (
+      ) : !subject.current ? null : (
         <form
           className="sj-add-exam"
           onSubmit={(e) => {
@@ -236,14 +236,14 @@ function TopicRow({ topic, course, open, onToggle, onOpen }: { topic: TopicView;
 }
 
 function TopicDetail({ id, topic, course, onOpen }: { id: string; topic: TopicView; course: string; onOpen: (path: string, page?: number) => void }) {
-  const [state, setState] = useState<{ status: 'loading' } | { status: 'error' } | { status: 'ready'; markdown: string }>({ status: 'loading' })
+  const [state, setState] = useState<{ status: 'loading' } | { status: 'error' } | { status: 'ready'; markdown: string; provider: string }>({ status: 'loading' })
   const [tick, setTick] = useState(0)
   const [regenerate, setRegenerate] = useState(false)
 
   useEffect(() => {
     let active = true
     window.aos.invoke('umberto:topic', { course, topic: topic.id, ...(regenerate ? { regenerate: true } : {}) }).then(
-      (r) => active && setState({ status: 'ready', markdown: r.markdown }),
+      (r) => active && setState({ status: 'ready', markdown: r.markdown, provider: r.provider }),
       () => active && setState({ status: 'error' }),
     )
     return () => {
@@ -262,7 +262,10 @@ function TopicDetail({ id, topic, course, onOpen }: { id: string; topic: TopicVi
           The detail did not load. Try again in a moment.
         </p>
       ) : (
-        <Markdown text={state.markdown} />
+        <>
+          {state.provider === 'opencode' ? <p className="umb-note"><span className="cl-backup">backup model</span></p> : null}
+          <Markdown text={state.markdown} />
+        </>
       )}
       {topic.pages.length > 0 ? (
         <ul className="sj-pages" aria-label="Pages">
@@ -303,7 +306,7 @@ function Lectures({ subject, onOpen }: { subject: SubjectView; onOpen: (path: st
           {subject.lectures.map((l) => (
             <li key={l.path} className="sj-row">
               <span className="sj-row-name">{l.name}</span>
-              <span className="umb-note">{digestWord(l.digest)}</span>
+              <span className="umb-note">{digestWord(l.digest, l.queued)}</span>
               <Button variant="secondary" onClick={() => onOpen(l.path)} aria-label={`Read ${l.name}`}>
                 Read
               </Button>
@@ -368,6 +371,7 @@ function Sheet({ subject, onUpdated }: { subject: SubjectView; onUpdated: () => 
         </p>
       ) : (
         <div className="sj-sheet" data-print-sheet>
+          {sheet.provider === 'opencode' ? <p className="umb-note"><span className="cl-backup">backup model</span></p> : null}
           <Markdown text={sheet.markdown} />
         </div>
       )}

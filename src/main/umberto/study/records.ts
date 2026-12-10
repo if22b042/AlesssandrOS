@@ -1,5 +1,5 @@
 /** Study records of a course (Umberto step 2): evidence, seen pages and Exam info. Each lives in its own file under `study/`. */
-import { access, mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { access, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import { z } from 'zod'
 import { parseFile, serializeFile } from '../../data/frontmatter'
@@ -202,11 +202,18 @@ export async function addExamFile(dataRoot: string, course: string, name: string
   })
 }
 
+/** The absolute path of a file that `readExamInfo` lists (PDF, image or text, no dotfile); anything else is "not found". */
+async function listedExamFile(dataRoot: string, course: string, name: string): Promise<string> {
+  const file = bareName(name)
+  const info = await readExamInfo(dataRoot, course)
+  if (!info.files.some((f) => f.name === file)) throw new UmbertoError('File not found')
+  return resolveInUni(dataRoot, `${examFilesDirFor(course)}/${file}`)
+}
+
 export async function setOldExam(dataRoot: string, course: string, name: string, oldExam: boolean, now: () => Date): Promise<ExamInfo> {
   const file = bareName(name)
-  return editExam(dataRoot, course, now, async (state, dirAbs) => {
-    const info = await stat(join(dirAbs, file)).catch(() => null)
-    if (!info?.isFile()) throw new UmbertoError('File not found')
+  return editExam(dataRoot, course, now, async (state) => {
+    await listedExamFile(dataRoot, course, file)
     const rest = state.oldExam.filter((n) => n !== file)
     state.oldExam = oldExam ? [...rest, file] : rest
   })
@@ -214,8 +221,8 @@ export async function setOldExam(dataRoot: string, course: string, name: string,
 
 export async function removeExamFile(dataRoot: string, course: string, name: string, now: () => Date): Promise<ExamInfo> {
   const file = bareName(name)
-  return editExam(dataRoot, course, now, async (state, dirAbs) => {
-    await rm(join(dirAbs, file), { force: true })
+  return editExam(dataRoot, course, now, async (state) => {
+    await rm(await listedExamFile(dataRoot, course, file), { force: true })
     state.oldExam = state.oldExam.filter((n) => n !== file)
   })
 }

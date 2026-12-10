@@ -112,6 +112,19 @@ describe('exam info', () => {
     }
     await expect(setOldExam(root, COURSE, 'missing.pdf', true, now)).rejects.toThrow(UmbertoError)
   })
+  it('acts only on listed exam files and leaves exam-info.md alone when the name is missing', async () => {
+    await addExamFile(root, COURSE, 'old.txt', b64('q1'), now)
+    const dir = join(abs(examInfoPathFor(COURSE)), '..', 'exam-info')
+    await writeFile(join(dir, '.hidden'), 'x')
+    await writeFile(join(dir, 'run.exe'), 'x')
+    const before = await readFile(abs(examInfoPathFor(COURSE)), 'utf8')
+    for (const name of ['.hidden', 'run.exe', 'gone.txt', 'old.txt:stream']) {
+      await expect(removeExamFile(root, COURSE, name, now)).rejects.toThrow(UmbertoError)
+      await expect(setOldExam(root, COURSE, name, true, now)).rejects.toThrow(UmbertoError)
+    }
+    expect(await readFile(abs(examInfoPathFor(COURSE)), 'utf8')).toBe(before)
+    expect((await readdir(dir)).sort()).toEqual(['.hidden', 'old.txt', 'run.exe'])
+  })
   it('renames a corrupt exam-info.md aside instead of overwriting it', async () => {
     await mkdir(join(abs(examInfoPathFor(COURSE)), '..'), { recursive: true })
     await writeFile(abs(examInfoPathFor(COURSE)), 'no frontmatter, my notes')

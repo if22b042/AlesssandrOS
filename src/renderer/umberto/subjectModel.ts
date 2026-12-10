@@ -34,8 +34,11 @@ export function stateChip(state: TopicStateName, refresh: boolean): { label: str
   return { label: TOPIC_STATE_LABELS[state], tone: TONES[state], refresh: refresh ? REFRESH_LABEL : null }
 }
 
-export function digestWord(status: SubjectView['lectures'][number]['digest']): string {
-  return status === 'current' ? 'Read' : status === 'text-only' ? 'Text only for now' : 'Being read'
+/** `Being read` only while the lecture is in the digest queue; otherwise a neutral `Not read yet`. */
+export function digestWord(status: SubjectView['lectures'][number]['digest'], queued = false): string {
+  if (status === 'current') return 'Read'
+  if (status === 'text-only') return 'Text only for now'
+  return queued ? 'Being read' : 'Not read yet'
 }
 
 const KEY = 'umberto.subject'

@@ -111,9 +111,12 @@ export interface SubjectView {
   course: string
   name: string
   semester: string
+  /** The course belongs to the current semester (exam dates can only be added there). */
+  current: boolean
   exams: ExamView[]
   brief: { made: string; connections: string; topics: TopicView[] } | null
-  lectures: { path: string; name: string; digest: 'current' | 'missing' | 'stale' | 'text-only' }[]
+  /** `queued`: the lecture is waiting in the digest queue (otherwise a missing digest reads "not read yet"). */
+  lectures: { path: string; name: string; digest: 'current' | 'missing' | 'stale' | 'text-only'; queued: boolean }[]
   /** Lectures of this course still queued for a digest. */
   reading: number
   examInfoEmpty: boolean
