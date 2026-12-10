@@ -193,3 +193,81 @@ describe('ownQuestionAllowed', () => {
     expect(ownQuestionAllowed(1, 9)).toBe(false)
   })
 })
+
+describe('allocate weighted cap and boost', () => {
+  const sum = (r: Record<string, number>) => Object.values(r).reduce((x, y) => x + y, 0)
+
+  it('keeps weighted topics within the cap when there are fewer items than topics', () => {
+    const r = allocate(2, ['a', 'b', 'c'], ['a', 'b'])
+    expect(sum(r)).toBe(2)
+    expect(r.a! + r.b!).toBeLessThanOrEqual(1)
+    expect(r.a).toBe(1)
+    expect(r.c).toBe(1)
+  })
+
+  it('puts a weighted topic first when there are fewer items than topics', () => {
+    expect(allocate(2, ['a', 'b', 'c'], ['c'])).toEqual({ a: 1, b: 0, c: 1 })
+  })
+
+  it('lets the cap win over one item per topic when weighted topics alone exceed it', () => {
+    const r = allocate(4, ['a', 'b', 'c', 'd'], ['a', 'b', 'c'])
+    expect(sum(r)).toBe(4)
+    expect(r.a! + r.b! + r.c!).toBeLessThanOrEqual(2)
+  })
+
+  it('keeps the weighted total within the cap for 4 weighted of 6 topics', () => {
+    const r = allocate(6, ['a', 'b', 'c', 'd', 'e', 'f'], ['a', 'b', 'c', 'd'])
+    expect(sum(r)).toBe(6)
+    expect(r.a! + r.b! + r.c! + r.d!).toBeLessThanOrEqual(3)
+  })
+
+  it('lets boost decide who gets the leftover item', () => {
+    expect(allocate(4, ['a', 'b', 'c'], [])).toEqual({ a: 2, b: 1, c: 1 })
+    expect(allocate(4, ['a', 'b', 'c'], [], { c: 1 })).toEqual({ a: 1, b: 1, c: 2 })
+  })
+
+  it('rounds fractional counts and gives nothing for NaN', () => {
+    expect(allocate(2.6, ['a', 'b', 'c'], [])).toEqual({ a: 1, b: 1, c: 1 })
+    expect(allocate(Number.NaN, ['a', 'b'], [])).toEqual({ a: 0, b: 0 })
+  })
+})
+
+describe('title and count matching', () => {
+  const series: ScopeTopic = { id: 'series', title: 'Series', files: ['VO3-series.pdf'] }
+  const limits: ScopeTopic = { id: 'limits', title: 'Limits', files: ['VO1-limits.pdf'] }
+
+  it('never matches an empty title', () => {
+    const empty: ScopeTopic = { id: 'x', title: '', files: [] }
+    expect(parseScope('anything at all', [empty], []).weight).toEqual([])
+  })
+
+  it('matches a single-word title only as a whole word', () => {
+    expect(parseScope('serieslike', [series], []).weight).toEqual([])
+    expect(parseScope('delimits', [limits], []).weight).toEqual([])
+    expect(parseScope('the SERIES', [series], []).weight).toEqual(['series'])
+  })
+
+  it('matches two-word rules on whole words only', () => {
+    expect(parseScope('taylor polynomialsx', topics, lectures).weight).toEqual([])
+    expect(parseScope('taylor and polynomials', topics, lectures).weight).toEqual(['taylor'])
+  })
+
+  it('rounds decimal counts and clamps them', () => {
+    expect(parseScope('2.6 cards', topics, lectures).count).toBe(3)
+    expect(parseScope('0 cards', topics, lectures).count).toBe(1)
+  })
+
+  it('caps unbounded lecture ranges to the lectures that exist', () => {
+    const scope = parseScope('VO 1-999', topics, lectures)
+    expect(scope.lectureRefs).toEqual({ limits: [1], sequences: [2], series: [3, 4], taylor: [5] })
+  })
+})
+
+describe('scopeLine grammar', () => {
+  const base = { difficulty: 'normal' as const, only: [], weight: [] }
+
+  it('uses singular nouns for one lecture, card and question', () => {
+    expect(scopeLine({ ...base, kind: 'cards', count: 1 }, topics, 1)).toBe('All 1 lecture, normal, 1 card')
+    expect(scopeLine({ ...base, kind: 'quiz', count: 1 }, topics, 1)).toBe('All 1 lecture, normal, 1 question')
+  })
+})

@@ -49,29 +49,53 @@ function hasLectureNumber(file: string, n: number): boolean {
   return (file.match(/\d+/g) ?? []).some((run) => Number(run) === n)
 }
 
-function parseLectureRefs(text: string): { numbers: number[]; stripped: string } {
+/** Lecture numbers that exist in the subject (digit runs of the lecture file names). */
+function availableLectureNumbers(lectures: string[]): Set<number> {
+  return new Set(lectures.flatMap((f) => (f.match(/\d+/g) ?? []).map(Number)))
+}
+
+/** Expands references like `VO 3-5` to the lecture numbers that exist; ranges never expand past them. */
+function parseLectureRefs(text: string, available: Set<number>): { numbers: number[]; stripped: string } {
   const numbers: number[] = []
   const stripped = text.replace(LECTURE_REF, (_m, a: string, b: string | undefined) => {
     const from = Number(a)
     const to = b === undefined ? from : Number(b)
-    for (let n = Math.min(from, to); n <= Math.max(from, to); n++) numbers.push(n)
+    const lo = Math.min(from, to)
+    const hi = Math.max(from, to)
+    for (const n of available) if (n >= lo && n <= hi) numbers.push(n)
     return ' '
   })
   return { numbers, stripped }
 }
 
+const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Case-insensitive whole-word match: the word is not part of a longer letter run. */
+function hasWord(text: string, word: string): boolean {
+  return new RegExp(`(?<!\\p{L})${escapeRegExp(word)}(?!\\p{L})`, 'iu').test(text)
+}
+
 function matchesTitle(lower: string, title: string): boolean {
-  const t = title.toLowerCase()
-  if (lower.includes(t)) return true
+  const t = title.trim()
+  if (t === '') return false
+  if (hasWord(lower, t)) return true
   const words = t.split(/[^\p{L}]+/u).filter((w) => w.length >= 4)
   if (words.length === 0) return false
-  const hits = words.filter((w) => lower.includes(w)).length
+  const hits = words.filter((w) => hasWord(lower, w)).length
   return hits >= Math.min(2, words.length)
+}
+
+/** Rounds to an integer and clamps to the kind's range; a non-finite value gives the default. */
+function clampCount(kind: 'cards' | 'quiz', value: number): number {
+  if (!Number.isFinite(value)) return COUNT_DEFAULT[kind]
+  const [min, max] = COUNT_RANGE[kind]
+  return Math.min(max, Math.max(min, Math.round(value)))
 }
 
 export function parseScope(text: string, topics: ScopeTopic[], lectures: string[], kind?: Scope['kind']): Scope {
   const lower = text.toLowerCase()
-  const { numbers, stripped } = parseLectureRefs(text)
+  const available = availableLectureNumbers(lectures)
+  const { numbers, stripped } = parseLectureRefs(text, available)
   const strippedLower = stripped.toLowerCase()
 
   let resolvedKind: Scope['kind'] = kind ?? 'cards'
@@ -84,20 +108,19 @@ export function parseScope(text: string, topics: ScopeTopic[], lectures: string[
 
   let count = 0
   if (resolvedKind !== 'mock') {
+    // Number next to a count word first, then a number after one, then any number (decimals are rounded).
     const found =
-      strippedLower.match(/(\d+)\s*(?:cards?|questions?|items?)\b/) ??
-      strippedLower.match(/\b(?:cards?|questions?|items?)\s*(\d+)/) ??
-      strippedLower.match(/\d+/)
-    const [min, max] = COUNT_RANGE[resolvedKind]
-    count = found ? Math.min(max, Math.max(min, Number(found[1] ?? found[0]))) : COUNT_DEFAULT[resolvedKind]
+      strippedLower.match(/(\d+(?:[.,]\d+)?)\s*(?:cards?|questions?|items?)\b/) ??
+      strippedLower.match(/\b(?:cards?|questions?|items?)\s*(\d+(?:[.,]\d+)?)/) ??
+      strippedLower.match(/\d+(?:[.,]\d+)?/)
+    const value = found ? Number((found[1] ?? found[0]).replace(',', '.')) : NaN
+    count = clampCount(resolvedKind, value)
   }
 
   const refsByTopic: Record<string, number[]> = {}
-  const knownNumbers = [...new Set(numbers)].filter(
-    (n) => lectures.length === 0 || lectures.some((f) => hasLectureNumber(f, n)),
-  )
+  const refNumbers = [...new Set(numbers)]
   for (const t of topics) {
-    const refs = knownNumbers.filter((n) => t.files.some((f) => hasLectureNumber(f, n)))
+    const refs = refNumbers.filter((n) => t.files.some((f) => hasLectureNumber(f, n)))
     if (refs.length > 0) refsByTopic[t.id] = refs.sort((a, b) => a - b)
   }
 
@@ -140,26 +163,33 @@ export function scopeLine(scope: Scope, topics: ScopeTopic[], lectureCount: numb
       })
       .join(', ')
 
+  const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many)
   const parts: string[] = []
   if (scope.kind === 'mock') {
     parts.push(scope.only.length > 0 ? `Mock exam, only ${label(scope.only)}` : 'Mock exam, whole subject')
   } else if (scope.only.length > 0) {
     parts.push(`Only ${label(scope.only)}`)
   } else {
-    parts.push(`All ${lectureCount} lectures`)
+    parts.push(`All ${lectureCount} ${plural(lectureCount, 'lecture', 'lectures')}`)
   }
   if (scope.weight.length > 0) parts.push(`extra weight on ${label(scope.weight)}`)
   parts.push(scope.difficulty)
-  if (scope.kind === 'cards') parts.push(`${scope.count} cards`)
-  if (scope.kind === 'quiz') parts.push(`${scope.count} questions`)
+  if (scope.kind === 'cards') parts.push(`${scope.count} ${plural(scope.count, 'card', 'cards')}`)
+  if (scope.kind === 'quiz') parts.push(`${scope.count} ${plural(scope.count, 'question', 'questions')}`)
   return parts.join(', ')
 }
 
 /**
- * Splits `count` items over topic ids. Without enough items for every topic, the first `count` topics
- * (weighted first, then the given order) get 1 each. Otherwise every topic gets 1, then the rest go
- * round-robin: weighted topics take 2 per round, unweighted 1; `boost` (0..1, weak topics) orders each round.
- * Weighted topics together stay within ceil(count / 2) unless every topic is weighted.
+ * Splits `count` items over topic ids.
+ *
+ * Weighted-first ordering: weighted topics come before unweighted ones, each group in the given order.
+ * - count < topic count: walk that order and give the first `count` topics 1 each, but a weighted topic
+ *   only while weighted topics stay within the cap.
+ * - count >= topic count: unweighted topics get 1 each, weighted topics get 1 each while under the cap
+ *   (so the cap wins over "every topic gets 1" when weighted topics alone exceed it). The remaining items go
+ *   round-robin in `boost` order (highest first, ties in the given order): weighted topics take 2 per round
+ *   while under the cap, unweighted topics 1.
+ * The cap is ceil(count / 2) weighted items, unless every topic is weighted (then there is no cap).
  */
 export function allocate(
   count: number,
@@ -168,23 +198,37 @@ export function allocate(
   boost: Record<string, number> = {},
 ): Record<string, number> {
   const out: Record<string, number> = Object.fromEntries(topicIds.map((id) => [id, 0]))
-  if (topicIds.length === 0 || count <= 0) return out
+  const total = Number.isFinite(count) ? Math.round(count) : 0
+  if (topicIds.length === 0 || total <= 0) return out
   const weighted = new Set(weight.filter((id) => topicIds.includes(id)))
-  const base = topicIds.map((id, i) => ({ id, i }))
+  const cap = weighted.size === topicIds.length ? Infinity : Math.ceil(total / 2)
+  const ordered = [...topicIds.filter((id) => weighted.has(id)), ...topicIds.filter((id) => !weighted.has(id))]
 
-  if (count < topicIds.length) {
-    const order = [...base].sort((a, b) => Number(!weighted.has(a.id)) - Number(!weighted.has(b.id)) || a.i - b.i)
-    for (const { id } of order.slice(0, count)) out[id] = 1
+  if (total < topicIds.length) {
+    let picked = 0
+    let weightedPicked = 0
+    for (const id of ordered) {
+      if (picked === total) break
+      if (weighted.has(id)) {
+        if (weightedPicked >= cap) continue
+        weightedPicked++
+      }
+      out[id] = 1
+      picked++
+    }
     return out
   }
 
-  for (const id of topicIds) out[id] = 1
-  let remaining = count - topicIds.length
-  const cap = weighted.size === topicIds.length ? Infinity : Math.ceil(count / 2)
-  let weightedTotal = [...weighted].reduce((sum, id) => sum + out[id]!, 0)
-  const order = [...base]
-    .sort((a, b) => (boost[b.id] ?? 0) - (boost[a.id] ?? 0) || a.i - b.i)
-    .map((x) => x.id)
+  let weightedTotal = 0
+  for (const id of ordered) {
+    if (weighted.has(id)) {
+      if (weightedTotal >= cap) continue
+      weightedTotal++
+    }
+    out[id] = 1
+  }
+  let remaining = total - Object.values(out).reduce((sum, v) => sum + v, 0)
+  const order = [...topicIds].sort((a, b) => (boost[b] ?? 0) - (boost[a] ?? 0))
 
   while (remaining > 0) {
     for (const id of order) {
