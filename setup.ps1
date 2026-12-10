@@ -20,5 +20,6 @@ npm run dist
 if ($LASTEXITCODE) { throw 'The build failed' }
 
 $installer = Get-ChildItem dist -Filter 'AlessandrOS-Setup-*.exe' | Sort-Object LastWriteTime | Select-Object -Last 1
-Start-Process $installer.FullName -Wait
+# Not -Wait: that also waits for the app the installer launches, until you quit it.
+(Start-Process $installer.FullName -PassThru).WaitForExit()
 Write-Host "Installed. Data folder: $data"
