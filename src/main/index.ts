@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { app, Notification, safeStorage, shell as electronShell, utilityProcess } from 'electron'
 import type { Settings } from '../shared/types'
 import { createAiLayer, registerAi } from './ai'
+import { DEFAULT_FALLBACK_MODELS } from './ai/providers/opencode'
 import { createDataStore } from './data'
 import { registerData, registerDataEvents } from './data/ipc'
 import { createHistoryService, type GitHistoryService } from './history'
@@ -66,7 +67,11 @@ async function start(): Promise<void> {
       tito?.setExclude(s.titoExclude)
     })
   })
-  const ai = createAiLayer({ settings: () => settings, logPath: join(app.getPath('userData'), 'ai-log.jsonl') })
+  const ai = createAiLayer({
+    settings: () => settings,
+    logPath: join(app.getPath('userData'), 'ai-log.jsonl'),
+    fallbackModels: () => settings.umbertoFallbackModels ?? [...DEFAULT_FALLBACK_MODELS],
+  })
   registerAi(ai)
   registerRituals({ handle, store, dataRoot: root, device, ai })
 

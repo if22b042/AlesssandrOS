@@ -18,7 +18,7 @@ const events = (...texts: string[]): string =>
 interface Call {
   file: string
   args: readonly string[]
-  options: { cwd?: string; timeout?: number; shell?: boolean }
+  options: { cwd?: string; timeout?: number; shell?: boolean; env?: NodeJS.ProcessEnv }
   promptFile: string
   promptText: string
   cwdListing: string[]
@@ -54,10 +54,21 @@ describe('opencode provider', () => {
     const c = f.calls[0]!
     expect(c.file).toBe('oc-test')
     expect(c.args).toEqual([
-      'run', '-m', 'opencode/hy4-flash-free', '--agent', 'plan', '--archived', '--format', 'json',
+      'run', '-m', 'opencode/hy4-flash-free', '--standalone', '--agent', 'aos-text', '--archived', '--format', 'json',
       '-f', c.promptFile, 'Follow the attached file.',
     ])
     expect(c.args).not.toContain('--auto')
+    expect(c.args).not.toContain('plan')
+    // Deny-all config rides in the child env: every agent (also the built-in and sub agents) denies every tool.
+    const cfg = JSON.parse(c.options.env!.OPENCODE_CONFIG_CONTENT!) as {
+      permission: Record<string, string>
+      agent: Record<string, { permission: Record<string, string>; tools?: Record<string, boolean> }>
+      share: string
+    }
+    expect(cfg.permission).toEqual({ '*': 'deny' })
+    expect(cfg.share).toBe('disabled')
+    for (const name of ['aos-text', 'plan', 'build', 'general', 'explore']) expect(cfg.agent[name]!.permission).toEqual({ '*': 'deny' })
+    expect(cfg.agent['aos-text']!.tools).toEqual({ '*': false })
     expect(c.options).toMatchObject({ shell: false, timeout: 170_000 })
     expect(c.promptText).toBe('PROMPT-TEXT')
     // cwd is a fresh folder holding only the prompt file, and everything is gone afterwards.

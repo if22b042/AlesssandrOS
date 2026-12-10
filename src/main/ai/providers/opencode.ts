@@ -17,6 +17,31 @@ const BANNED_EXACT = new Set([
 ])
 const isBanned = (model: string): boolean => model.startsWith('google/') || BANNED_EXACT.has(model)
 
+/**
+ * Deny-all OpenCode config, passed through the child env (OPENCODE_CONFIG_CONTENT). The built-in `plan` agent is NOT
+ * read-only (it allows shell, any read, web, subagents), so we run our own `aos-text` agent and also deny every tool for
+ * the built-in agents (incl. subagents). Verified with `opencode debug agents`: every agent ends in `* deny`.
+ */
+export const OPENCODE_AGENT = 'aos-text'
+export const OPENCODE_DENY_ALL_CONFIG = JSON.stringify({
+  permission: { '*': 'deny' },
+  agent: {
+    [OPENCODE_AGENT]: {
+      mode: 'primary',
+      description: 'text only',
+      prompt: 'Answer in plain text only. You have no tools.',
+      permission: { '*': 'deny' },
+      tools: { '*': false },
+    },
+    plan: { permission: { '*': 'deny' } },
+    build: { permission: { '*': 'deny' } },
+    general: { permission: { '*': 'deny' } },
+    explore: { permission: { '*': 'deny' } },
+  },
+  share: 'disabled',
+  mcp: {},
+})
+
 export interface OpenCodeOptions {
   execFile: ExecFileFn
   /** Models to try, in order. Called per request so the setting can change at runtime. */
@@ -46,7 +71,7 @@ function parseText(stdout: string): string {
 
 /**
  * OpenCode CLI as the Umberto fallback when Claude credits run out. Text only: attachments are ignored. OpenCode is an
- * agent with tools, so every call runs the read-only `plan` agent in a fresh folder that holds just the prompt file.
+ * agent with tools, so every call runs a standalone, deny-all-tools agent in a fresh folder that holds just the prompt file.
  * Takes a GatedRequest (the privacy gate's output); free models may train on prompts, so the gate decides what arrives.
  */
 export function createOpenCodeProvider(opts: OpenCodeOptions): {
@@ -79,8 +104,15 @@ export function createOpenCodeProvider(opts: OpenCodeOptions): {
       try {
         opts.execFile(
           file,
-          ['run', '-m', model, '--agent', 'plan', '--archived', '--format', 'json', '-f', promptFile, 'Follow the attached file.'],
-          { cwd, timeout, maxBuffer: 16 * 1024 * 1024, windowsHide: true, shell: false },
+          ['run', '-m', model, '--standalone', '--agent', OPENCODE_AGENT, '--archived', '--format', 'json', '-f', promptFile, 'Follow the attached file.'],
+          {
+            cwd,
+            env: { ...process.env, OPENCODE_CONFIG_CONTENT: OPENCODE_DENY_ALL_CONFIG },
+            timeout,
+            maxBuffer: 16 * 1024 * 1024,
+            windowsHide: true,
+            shell: false,
+          },
           (err, stdout) => resolve(err ? undefined : stdout),
         )
       } catch {

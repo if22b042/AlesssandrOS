@@ -113,9 +113,10 @@ describe('Umberto fallback to OpenCode', () => {
   })
 
   it('non-Umberto tasks still go to Claude while fallback is active', async () => {
-    const { f, layer } = await setup()
+    const { f, layer, ocPrompts } = await setup()
     f.mode.claude = 'limit'
     await layer.run(ask())
+    const n = ocPrompts.length
     f.mode.claude = 'up'
     const res = await layer.run({
       task: 'plan-generation',
@@ -123,6 +124,7 @@ describe('Umberto fallback to OpenCode', () => {
     })
     expect(res.provider).toBe('claude')
     expect(res.ok).toBe(true)
+    expect(ocPrompts).toHaveLength(n)
     expect(layer.status().fallback.active).toBe(true)
   })
 
@@ -274,5 +276,66 @@ describe('resolveOpenCodePath', () => {
       }),
     ).toBe('opencode')
     expect(resolveOpenCodePath({ platform: 'win32', env: {}, exists: () => true })).toBe('opencode')
+  })
+})
+
+describe('fallback privacy (BR-02)', () => {
+  it('a private part never reaches OpenCode: the task waits for Claude', async () => {
+    const { f, layer, ocPrompts } = await setup()
+    f.mode.claude = 'limit'
+    const res = await layer.run({
+      task: 'umberto-ask',
+      input: [
+        { source: 'uni-study', text: 'What is a monad?' },
+        { source: 'thought', text: 'Zanzibar marmalade quokka velocity pendulum harbour lantern '.repeat(2) },
+      ],
+    })
+    expect(res.ok).toBe(false)
+    expect(res.queued).toBe(true)
+    expect(ocPrompts).toHaveLength(0)
+    // fallback is active, but private-part requests still go to Claude, not OpenCode
+    f.mode.claude = 'up'
+    const again = await layer.run({
+      task: 'umberto-ask',
+      input: [{ source: 'thought', text: 'Zanzibar marmalade quokka velocity pendulum harbour lantern '.repeat(2) }],
+    })
+    expect(again.provider).toBe('claude')
+    expect(ocPrompts).toHaveLength(0)
+  })
+
+  it.each(['plan-generation', 'chat-summary', 'screen-ask', 'weekly-replan'] as const)('OpenCode is never called for %s', async (task) => {
+    const { f, layer, ocPrompts } = await setup()
+    f.mode.claude = 'limit'
+    await layer.run({ task, input: [{ source: 'instruction', text: 'Do it.' }] })
+    expect(ocPrompts).toHaveLength(0)
+  })
+
+  it('uni-study is reduced for a non-Umberto task, public for an Umberto one', async () => {
+    const { f, layer } = await setup()
+    const text = 'Zanzibar marmalade quokka velocity pendulum harbour lantern '.repeat(2)
+    await layer.run({ task: 'chat-summary', input: [{ source: 'uni-study', text }] })
+    expect(f.claudeCalls[0]!.stdin).not.toContain('Zanzibar')
+    expect(f.localPrompts).toHaveLength(1)
+    await layer.run({ task: 'umberto-ask', input: [{ source: 'uni-study', text }] })
+    expect(f.claudeCalls[1]!.stdin).toContain('Zanzibar')
+    expect(f.localPrompts).toHaveLength(1)
+  })
+
+  it('OpenCode runs with the deny-all config in its env', async () => {
+    const f = makeFakes()
+    let env: NodeJS.ProcessEnv | undefined
+    let args: readonly string[] = []
+    const execFile = ((file: string, a: readonly string[], o: { env?: NodeJS.ProcessEnv }, cb: ExecFileCallback) => {
+      if (file !== OC) return f.execFile(file, a, o as never, cb)
+      env = o.env
+      args = a
+      cb(null, ocEvents('x'), '')
+      return undefined as never
+    }) as ExecFileFn
+    const layer = createAiLayer({ settings: { localModel: 'q' }, logPath: await tmpLog(), fetch: f.fetch, execFile, opencodePath: OC })
+    f.mode.claude = 'limit'
+    await layer.run(ask())
+    expect(args).toContain('--standalone')
+    expect(JSON.parse(env!.OPENCODE_CONFIG_CONTENT!).permission).toEqual({ '*': 'deny' })
   })
 })

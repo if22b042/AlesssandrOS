@@ -174,11 +174,13 @@ export function createAiLayer(opts: CreateAiLayerOptions): AiLayer {
         const umberto = provider === 'claude' && UMBERTO_TASKS.has(request.task)
         // Text-only fallback: same gated input (already reduced by the gate), no attachments, plus a one-line note.
         const viaOpenCode = async (g: GatedRequest): Promise<JobOutcome<AiResult>> => {
+          // Neutral summaries of private parts may go to Claude only (BR-02), never to free models: wait for Claude.
+          if (g.reducedByLocal) throw new ProviderUnavailableError('Claude is not available right now', 'claude')
           const note = g.attachments?.length ? `\n\n${FALLBACK_NOTE}` : ''
           const c = await opencodeSend({
             provider: 'opencode',
             input: g.input + note,
-            reducedByLocal: g.reducedByLocal,
+            reducedByLocal: false,
           })
           return {
             kind: 'done',
@@ -191,7 +193,7 @@ export function createAiLayer(opts: CreateAiLayerOptions): AiLayer {
             },
           }
         }
-        if (umberto && fallback.active && now() < fallback.probeAt) return await viaOpenCode(gated)
+        if (umberto && fallback.active && now() < fallback.probeAt && !gated.reducedByLocal) return await viaOpenCode(gated)
         let c: Completion
         if (provider === 'local') c = await localComplete(gated.input)
         else {

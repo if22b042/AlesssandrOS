@@ -53,7 +53,7 @@ describe('privacy gate (BR-02)', () => {
     expect(res.ok).toBe(true)
     expect(f.claudeCalls[0]!.stdin).toContain(PRIVATE_TEXT)
     expect(f.localPrompts).toHaveLength(0)
-    expect(isPrivateSource('uni-study')).toBe(false)
+    expect(isPrivateSource('uni-study', 'umberto-ask')).toBe(false)
   })
 
   it('thought parts are still reduced next to uni-study', async () => {
