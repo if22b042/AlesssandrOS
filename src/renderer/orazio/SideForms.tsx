@@ -2,7 +2,8 @@ import { useRef, useState, type FormEvent } from 'react'
 import type { EntityFile, Goal, Milestone } from '../../shared/types'
 import { Button, Field } from '../ui'
 import { baseFields, deleteEntity, errorMessage, writeEntity } from './data'
-import { SelectField, TextAreaField } from './forms'
+import { formatTime, parseClock } from './dates'
+import { SelectField, TextAreaField, TimeField } from './forms'
 
 /** Milestones carry an optional time of day as an extra frontmatter key; the shared schema has date only. */
 export type TimedMilestone = Milestone & { time?: string }
@@ -25,6 +26,7 @@ export function MilestoneForm({ existing, goals, defaultDate, onClose }: Milesto
 
   async function submit(e: FormEvent): Promise<void> {
     e.preventDefault()
+    if (time !== '' && Number.isNaN(parseClock(time))) return setError('Write the time like 9:30, or leave it empty.')
     if (title.trim() === '') return setError('Give the milestone a title.')
     if (date === '') return setError('Pick a date.')
     setBusy(true)
@@ -33,7 +35,7 @@ export function MilestoneForm({ existing, goals, defaultDate, onClose }: Milesto
       const next: TimedMilestone = { ...(current ?? { ...baseFields(), type: 'milestone' as const }), title: title.trim(), date }
       if (goal !== '') next.goal = goal
       else delete next.goal
-      if (time !== '') next.time = time
+      if (time !== '') next.time = formatTime(parseClock(time))
       else delete next.time
       await writeEntity(next, existing?.body ?? '', existing?.path)
       onClose()
@@ -60,7 +62,7 @@ export function MilestoneForm({ existing, goals, defaultDate, onClose }: Milesto
       <h2 id="milestone-title">{existing ? 'Edit milestone' : 'New milestone'}</h2>
       <Field label="Title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus required />
       <Field label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-      <Field label="Time" type="time" value={time} onChange={(e) => setTime(e.target.value)} hint="Optional." />
+      <TimeField label="Time" value={time} onChange={setTime} hint="Optional, 24-hour." />
       <SelectField
         label="Goal"
         value={goal}

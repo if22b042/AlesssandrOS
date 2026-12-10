@@ -13,6 +13,8 @@
   --color-paper: oklch(13% 0.04 275);
   --color-paper-2: oklch(18% 0.045 275 / 0.62);
   --color-paper-3: oklch(24% 0.05 275 / 0.7);
+  /* Anything floating over content (menus, popovers, dialogs, toasts): all but opaque, so it can be read. */
+  --color-float: oklch(19% 0.045 275 / 0.97);
   --color-ink: oklch(97% 0.012 250);
   --color-ink-2: oklch(88% 0.04 245);
   --color-muted: oklch(74% 0.04 268);

@@ -101,6 +101,9 @@ function VacationForm({ seed, goals, groups, timedIn, busy, error, onSave, onDel
         </p>
       ) : null}
       <CheckField label="Blocks planning" checked={blocks} onChange={setBlocks} />
+      <details className="editor-more" open={Boolean(edit?.location || edit?.goal || edit?.awayFrom?.length || (seed.mode === 'edit' && seed.notes))}>
+        <summary>Location, goal, notes and more</summary>
+        <div className="editor">
       <Field label="Location" value={location} onChange={(e) => setLocation(e.target.value)} />
       <SelectField label="Goal" value={goal} options={[{ value: '', label: 'No goal' }, ...goals.map((g) => ({ value: g.id, label: g.title }))]} onChange={setGoal} />
       <AwayPicker
@@ -113,6 +116,8 @@ function VacationForm({ seed, goals, groups, timedIn, busy, error, onSave, onDel
         }}
       />
       <TextAreaField label="Notes" value={notes} onChange={setNotes} rows={3} />
+        </div>
+      </details>
       {shown ? (
         <p className="field-error" role="alert">
           {shown}

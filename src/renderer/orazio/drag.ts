@@ -1,5 +1,5 @@
 /** Snap and drag math for creating, moving and resizing blocks. Pure: pixels and minutes in, ISO times out. */
-import { addDays, dateOf, instantAt, isoAt, minutesOf, formatIso } from './dates'
+import { addDays, dateOf, daysBetween, instantAt, isoAt, minutesOf, formatIso } from './dates'
 import { DEFAULT_GRID, MIN_BLOCK, type Grid } from './layout'
 
 export const SNAP = 15
@@ -72,6 +72,20 @@ export function endMinutes(start: string, end: string): number {
   const endMs = Date.parse(end)
   const lastDate = dateOf(Math.max(endMs - 1000, Date.parse(start)))
   return dateOf(endMs) > lastDate ? 1440 : minutesOf(endMs)
+}
+
+/**
+ * Times typed in the editor. An end at or before midnight of the same clock means the next day (22:00 to 02:00);
+ * an entry that already lasts longer than a day keeps its number of days. Null when there is no length.
+ */
+export function editedTimes(original: Times, date: string, startMin: number, endMin: number): Times | null {
+  if (startMin === endMin) return null
+  const days = daysBetween(dateOf(original.start), dateOf(original.end))
+  const long = days > 1 || (days === 1 && minutesOf(original.end) > minutesOf(original.start))
+  const offset = long ? days : endMin > startMin ? 0 : 1
+  const start = isoAt(date, startMin)
+  const end = isoAt(addDays(date, offset), endMin)
+  return Date.parse(end) > Date.parse(start) ? { start, end } : null
 }
 
 export function timesOfSpan(span: DaySpan): Times {

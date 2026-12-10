@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { resolveDatePhrase } from '../../shared/command'
 import { Button, Field } from '../ui'
 import { isValidDate } from './dates'
+import { formatDayMonth, weekdayName } from './format'
 import { SHORTCUT_GROUPS } from './shortcuts'
 
 /** A native modal dialog: focus trap and Escape come with it. */
@@ -52,6 +53,8 @@ function GoToForm({ now, date, onGo, onClose }: Omit<GoToDateProps, 'open'>) {
   const [phrase, setPhrase] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
 
+  const goes = phrase.trim() === '' ? undefined : resolveDatePhrase(phrase.trim(), new Date(now))?.date
+
   function submit(e: FormEvent): void {
     e.preventDefault()
     if (phrase.trim() !== '') {
@@ -74,7 +77,7 @@ function GoToForm({ now, date, onGo, onClose }: Omit<GoToDateProps, 'open'>) {
           setPhrase(e.target.value)
           setProblem(null)
         }}
-        hint={'Or pick a date below. Words win over the date field.'}
+        hint={goes ? `Goes to ${weekdayName(goes)} ${formatDayMonth(goes)} ${goes.slice(0, 4)}.` : 'Or pick a date below. Words win over the date field.'}
         error={problem}
       />
       <Field label="Date" type="date" value={picked} onChange={(e) => setPicked(e.target.value)} />

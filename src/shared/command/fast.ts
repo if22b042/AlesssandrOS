@@ -25,7 +25,7 @@ function num(text: string): number {
   return Number(text.replace(',', '.'))
 }
 
-function guessKind(title: string): BlockKind | undefined {
+export function guessKind(title: string): BlockKind | undefined {
   return KIND_WORDS.find(([, re]) => re.test(title))?.[0]
 }
 

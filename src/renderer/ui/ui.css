@@ -74,7 +74,7 @@
 
 /* Right-click menu (ContextMenuHost): square paper-2 surface, instant hover, fade/scale from the pointer corner. */
 .ctx-layer { position: fixed; inset: 0; z-index: var(--z-dropdown); pointer-events: none; }
-.ctx-menu { position: fixed; display: grid; min-width: 14rem; max-width: 22rem; padding: var(--space-2xs) 0; background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); box-shadow: var(--shadow-card); pointer-events: auto; animation: ctx-in var(--dur-micro) var(--ease-out); }
+.ctx-menu { position: fixed; display: grid; min-width: 14rem; max-width: 22rem; padding: var(--space-2xs) 0; background: var(--color-float); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); box-shadow: var(--shadow-card); pointer-events: auto; animation: ctx-in var(--dur-micro) var(--ease-out); }
 @keyframes ctx-in { from { opacity: 0; transform: scale(0.96); } }
 .ctx-title { max-width: none; padding: var(--space-xs) var(--space-md); color: var(--color-muted); font-size: var(--text-sm); font-weight: 500; border-bottom: var(--rule-hair) solid var(--color-rule); overflow-wrap: anywhere; }
 .ctx-item { display: flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-md) 0 var(--space-xs); text-align: left; background: transparent; color: var(--color-ink); border: 0; border-radius: 0; font-size: var(--text-md); cursor: pointer; }

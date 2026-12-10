@@ -1,3 +1,5 @@
+import { Field } from '../ui'
+import { formatTime, parseClock } from './dates'
 import { useId, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 
 interface WrapProps {
@@ -26,6 +28,34 @@ function Wrap({ label, hint, error, id, children }: WrapProps) {
         </p>
       ) : null}
     </div>
+  )
+}
+
+/** "24:00" for a day's last minute: the plain "00:00" would read as its start. */
+export const clockText = (minutes: number): string => (minutes === 1440 ? '24:00' : formatTime(minutes))
+
+/** A 24-hour time typed as "9", "930" or "9:30"; up and down step a quarter hour. */
+export function TimeField({ label, value, onChange, hint }: { label: string; value: string; onChange: (value: string) => void; hint?: string }) {
+  const minutes = parseClock(value)
+  return (
+    <Field
+      label={label}
+      value={value}
+      inputMode="numeric"
+      autoComplete="off"
+      {...(hint ? { hint } : {})}
+      onChange={(e) => onChange(e.target.value)}
+      onFocus={(e) => e.currentTarget.select()}
+      onBlur={() => {
+        if (!Number.isNaN(minutes)) onChange(clockText(minutes))
+      }}
+      onKeyDown={(e) => {
+        const step = e.key === 'ArrowUp' ? 15 : e.key === 'ArrowDown' ? -15 : 0
+        if (step === 0 || Number.isNaN(minutes)) return
+        e.preventDefault()
+        onChange(clockText(Math.min(1440, Math.max(0, minutes + step))))
+      }}
+    />
   )
 }
 

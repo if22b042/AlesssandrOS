@@ -5,8 +5,8 @@ import { goalVar } from '../lib/dayLine'
 import type { Entities } from '../lib/useEntities'
 import { Button, EmptyState, ErrorState, Field, Meter, Skeleton } from '../ui'
 import { baseFields, deleteEntity, errorMessage, writeEntity } from './data'
-import { parseTime } from './dates'
-import { CheckField, SelectField } from './forms'
+import { formatTime, parseClock } from './dates'
+import { CheckField, SelectField, TimeField } from './forms'
 import { COLOUR_NAMES, formatLongDate, GOAL_TYPE_LABELS, weekdayShortName } from './format'
 import type { Progress } from './grids'
 
@@ -282,7 +282,7 @@ function ConstraintForm({ existing, onClose }: { existing: EntityFile<Constraint
   async function submit(e: FormEvent): Promise<void> {
     e.preventDefault()
     if (label.trim() === '') return setError('Give the window a label.')
-    if (Number.isNaN(parseTime(startTime)) || Number.isNaN(parseTime(endTime))) return setError('Set a start and an end time.')
+    if (Number.isNaN(parseClock(startTime)) || Number.isNaN(parseClock(endTime))) return setError('Set a start and an end time.')
     if (weekdays.length === 0) return setError('Pick at least one weekday.')
     setBusy(true)
     setError(null)
@@ -291,8 +291,8 @@ function ConstraintForm({ existing, onClose }: { existing: EntityFile<Constraint
         ...(current ?? { ...baseFields(), type: 'constraint' as const }),
         label: label.trim(),
         kind: kind as Constraint['kind'],
-        startTime,
-        endTime,
+        startTime: formatTime(parseClock(startTime)),
+        endTime: formatTime(parseClock(endTime)),
         weekdays,
       } as Constraint
       await writeEntity(next, existing?.body ?? '', existing?.path)
@@ -321,8 +321,8 @@ function ConstraintForm({ existing, onClose }: { existing: EntityFile<Constraint
       <Field label="Label" value={label} onChange={(e) => setLabel(e.target.value)} autoFocus required />
       <SelectField label="Kind" value={kind} options={CONSTRAINT_KINDS} onChange={setKind} />
       <div className="editor-row">
-        <Field label="From" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required />
-        <Field label="To" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} required hint="If earlier than From, the window runs past midnight." />
+        <TimeField label="From" value={startTime} onChange={setStartTime} />
+        <TimeField label="To" value={endTime} onChange={setEndTime} hint="If earlier than From, the window runs past midnight." />
       </div>
       <fieldset className="editor-days">
         <legend className="field-label">On these days</legend>

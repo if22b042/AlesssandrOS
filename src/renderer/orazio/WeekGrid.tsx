@@ -46,8 +46,10 @@ export interface WeekGridProps {
   selectedId: string | null
   /** Blocks in the multi-selection. */
   selection: ReadonlySet<string>
-  /** Span of the block being created in the editor, drawn as a draft. */
-  draft: DaySpan | null
+  /** Times being typed (editor or quick add), drawn as a draft and scrolled into view. */
+  draft: Draft | null
+  /** A block just created: scrolled into view. */
+  reveal: Times | null
   /** Bumped to scroll the grid to now (the T shortcut). */
   scrollKey: number
   notesOf: (block: Block) => string
@@ -78,6 +80,8 @@ export interface WeekGridProps {
   /** Where a task being dragged from the Tasks panel would land (FR-ORA-19). */
   taskGhost?: TaskGhost | null
 }
+
+export type Draft = Times & { title?: string }
 
 export interface TaskGhost {
   date: string
@@ -111,6 +115,11 @@ function shortRange(startMin: number, endMin: number): string {
   return `${formatTime(startMin)}–${formatTime(endMin === 1440 ? 1440 : endMin)}`
 }
 
+/** The block's own times, also on the day where only a part of it is drawn ("22:00–02:00"). */
+function clockRange(times: Times): string {
+  return `${formatTime(minutesOf(times.start))}–${formatTime(minutesOf(times.end))}`
+}
+
 function locate(root: HTMLElement, clientX: number): { date: string; index: number; top: number; height: number } | null {
   const cols = Array.from(root.querySelectorAll<HTMLElement>('[data-date]'))
   if (cols.length === 0) return null
@@ -136,12 +145,12 @@ interface Ghost {
   label: string
 }
 
-function ghostLabel(startMin: number, endMin: number, prefix = ''): string {
-  return `${prefix}${shortRange(startMin, endMin)} · ${durationLabel(endMin - startMin)}`
+function ghostLabel(startMin: number, endMin: number): string {
+  return `${shortRange(startMin, endMin)} · ${durationLabel(endMin - startMin)}`
 }
 
 export function WeekGrid(props: WeekGridProps) {
-  const { dates, today, nowMs, blocks, colours, goalNames, constraints, milestones, grid, density, selectedId, selection, draft, scrollKey, planGhosts, taskGhost } = props
+  const { dates, today, nowMs, blocks, colours, goalNames, constraints, milestones, grid, density, selectedId, selection, draft, reveal, scrollKey, planGhosts, taskGhost } = props
   const { onCreate, onOpen, onChange, onChangeMany, onCopy, onToggleDone, onToggleSelect, onPick, onHoverDay, onContext, onOpenDay, onOpenMilestone, notesOf, daySel, onDaySelect, onOpenAllDay, onDeleteAllDay } = props
   const [drag, setDrag] = useState<DragState | null>(null)
   const [hover, setHover] = useState<{ block: Block; rect: DOMRect } | null>(null)
@@ -184,15 +193,34 @@ export function WeekGrid(props: WeekGridProps) {
     else hideHover()
   }
 
+  // Only a new range, a new grid or "Today" may move the scroll: `dates` is a new array on every render.
   const first = dates[0] ?? ''
+  const showsNow = dates.includes(dateOf(nowMs))
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
     const nowMin = minutesOf(Date.now())
-    const target = dates.includes(dateOf(Date.now())) ? Math.max(grid.start, nowMin - 90) : Math.max(grid.start, 8 * 60)
+    const target = showsNow ? Math.max(grid.start, nowMin - 90) : Math.max(grid.start, 8 * 60)
     const body = el.firstElementChild
     el.scrollTop = body instanceof HTMLElement ? ((target - grid.start) / range) * body.offsetHeight : 0
-  }, [first, dates, grid.start, range, scrollKey, density])
+    // `showsNow` follows from `first` and the day count; it flipping at midnight must not move a grid in use.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [first, dates.length, grid.start, range, scrollKey, density])
+
+  const shown = draft ?? reveal
+  const shownStart = shown?.start
+  const shownEnd = shown?.end
+  useEffect(() => {
+    const el = scrollRef.current
+    const body = el?.firstElementChild
+    if (!el || !(body instanceof HTMLElement) || shownStart === undefined || shownEnd === undefined) return
+    const px = (min: number): number => ((Math.min(Math.max(min, grid.start), grid.end) - grid.start) / range) * body.offsetHeight
+    const top = px(minutesOf(shownStart))
+    // Past midnight the end belongs to the next column: show down to the bottom of this one.
+    const bottom = px(dateOf(Date.parse(shownEnd) - 1000) === dateOf(shownStart) ? endMinutes(shownStart, shownEnd) : grid.end)
+    if (top < el.scrollTop) el.scrollTop = top - 8
+    else if (bottom > el.scrollTop + el.clientHeight) el.scrollTop = Math.min(top - 8, bottom - el.clientHeight + 24)
+  }, [shownStart, shownEnd, grid.start, grid.end, range])
 
   useEffect(() => {
     if (!dragging) return
@@ -223,7 +251,8 @@ export function WeekGrid(props: WeekGridProps) {
     if (drag) return
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-block-id]')
     const block = el ? columns.byId.get(el.dataset['blockId'] ?? '') : undefined
-    if (el && block) showHoverSoon(block, el)
+    // No card over the block already open in the editor: it would cover its neighbours.
+    if (el && block && block.id !== selectedId) showHoverSoon(block, el)
     else hideHover()
     const col = (e.target as HTMLElement).closest<HTMLElement>('[data-date]')
     onHoverDay(col?.dataset['date'] ?? null)
@@ -343,6 +372,10 @@ export function WeekGrid(props: WeekGridProps) {
     onContext(e, { kind: 'slot', date: col.dataset['date'] ?? '', startMin: minutesAtOffset(e.clientY - rect.top, rect.height, grid) })
   }
 
+  // A draft equal to the block being edited would only print a second time and title on top of it.
+  const edited = selectedId === null ? undefined : columns.byId.get(selectedId)
+  const unchanged = draft !== null && edited !== undefined && Date.parse(draft.start) === Date.parse(edited.start) && Date.parse(draft.end) === Date.parse(edited.end)
+
   function ghostsOn(date: string): Ghost[] {
     const out: Ghost[] = []
     if (drag?.mode === 'create') {
@@ -350,10 +383,12 @@ export function WeekGrid(props: WeekGridProps) {
     } else if (drag?.moved) {
       drag.items.forEach(({ block, times }, i) => {
         const span = spanOnDay({ id: block.id, ...times }, date)
-        if (span) out.push({ ...span, label: ghostLabel(span.startMin, span.endMin, i === 0 && drag.mode === 'copy' ? 'Copy · ' : '') })
+        if (span) out.push({ ...span, label: `${i === 0 && drag.mode === 'copy' ? 'Copy of ' : ''}${block.title} · ${ghostLabel(span.startMin, span.endMin)}` })
       })
-    } else if (draft && draft.date === date) {
-      out.push({ ...draft, label: shortRange(draft.startMin, draft.endMin) })
+    } else if (draft && !unchanged) {
+      const span = spanOnDay({ id: 'draft', start: draft.start, end: draft.end }, date)
+      const title = draft.title ?? edited?.title
+      if (span && span.endMin > grid.start && span.startMin < grid.end) out.push({ ...span, label: `${title ? `${title} · ` : ''}${clockRange(draft)}` })
     }
     return out
   }
@@ -510,6 +545,7 @@ export function WeekGrid(props: WeekGridProps) {
                         data-status={block.status}
                         data-selected={picked || undefined}
                         data-dragging={movingIds?.has(block.id) || undefined}
+                        data-drafted={(draft !== null && !unchanged && selectedId === block.id) || undefined}
                         aria-pressed={picked}
                         aria-label={`${block.title}, ${timeRange(block)}${block.taskId ? ', task' : ''}${away ? `, ${away}` : ''}${status ? `, ${status}` : ''}. Enter to edit, X to mark ${done ? 'planned' : 'done'}, Alt and arrow keys to move, Shift Alt and up or down to resize.`}
                         style={{ top: `${p.top}%`, height: `${p.height}%`, '--col': p.col, '--cols': p.cols, '--block-colour': goalVar(colour) } as CSSProperties}
@@ -527,7 +563,7 @@ export function WeekGrid(props: WeekGridProps) {
                         </span>
                         {away ? <span className="wk-block-away">{away}</span> : null}
                         <span className="wk-block-meta num">
-                          {shortRange(p.startMin, p.endMin)}
+                          {clockRange(block)}
                           {status ? <span className="wk-block-status" data-status={block.status}>{`, ${status}`}</span> : null}
                         </span>
                         <span className="wk-tick" data-tick data-done={done || undefined} aria-hidden="true">
@@ -535,7 +571,7 @@ export function WeekGrid(props: WeekGridProps) {
                             <polyline points="3.5,8.5 6.5,11.5 12.5,4.5" fill="none" stroke="currentColor" strokeWidth="2" />
                           </svg>
                         </span>
-                        <span className="wk-resize" data-resize="end" aria-hidden="true" />
+                        {dateOf(Math.max(Date.parse(block.end) - 1000, Date.parse(block.start))) === date ? <span className="wk-resize" data-resize="end" aria-hidden="true" /> : null}
                       </div>
                     )
                   })}

@@ -127,6 +127,21 @@ export function parseTime(value: string): number {
   return match ? Number(match[1]) * 60 + Number(match[2]) : Number.NaN
 }
 
+/** A typed clock time ("9", "930", "21.15", "9pm", "24:00") -> minutes; NaN when it is not one. */
+export function parseClock(value: string): number {
+  const m = /^(\d{1,2}?)(?:[:.h]?(\d{2}))?\s*(am|pm)?$/i.exec(value.trim())
+  if (!m) return Number.NaN
+  let hour = Number(m[1])
+  const minute = Number(m[2] ?? 0)
+  const suffix = m[3]?.toLowerCase()
+  if (suffix) {
+    if (hour < 1 || hour > 12) return Number.NaN
+    hour = (hour % 12) + (suffix === 'pm' ? 12 : 0)
+  }
+  if (minute > 59 || hour > 24 || (hour === 24 && minute > 0)) return Number.NaN
+  return hour * 60 + minute
+}
+
 /** First day of the month, shifted by `n` months. */
 export function addMonths(date: string, n: number): string {
   const y = Number(date.slice(0, 4))

@@ -17,6 +17,11 @@ const WEEKDAYS: Record<string, number> = {
   montag: 1, dienstag: 2, mittwoch: 3, donnerstag: 4, freitag: 5, samstag: 6, sonnabend: 6, sonntag: 7,
   lunedi: 1, martedi: 2, mercoledi: 3, giovedi: 4, venerdi: 5, sabato: 6, domenica: 7,
 }
+const MONTH_NAMES = [
+  'jan january januar janner gennaio', 'feb february februar febbraio', 'mar march marz maerz marzo', 'apr april aprile', 'may mai maggio', 'jun june juni giugno',
+  'jul july juli luglio', 'aug august agosto', 'sep sept september settembre', 'oct october okt oktober ottobre', 'nov november novembre', 'dec december dez dezember dicembre',
+]
+const MONTHS = new Map(MONTH_NAMES.flatMap((names, i) => names.split(' ').map((name) => [name, i + 1] as const)))
 const NEXT_WORDS = new Set(['next', 'nachsten', 'nachster', 'nachste', 'naechsten', 'prossimo', 'prossima'])
 const POST_NEXT_WORDS = new Set(['prossimo', 'prossima'])
 const TODAY = new Set(['today', 'heute', 'oggi'])
@@ -69,6 +74,31 @@ function weekdayDate(today: ViennaNow, target: number, nextWeek: boolean): strin
   return addDays(today.date, 7 - (today.weekday - 1) + (target - 1))
 }
 
+/** "15 dec", "dec 15th", "15. dezember 2027". Without a year, a day already past means next year. */
+function monthDateAt(tokens: string[], i: number, today: ViennaNow, state: State): number {
+  const dayOf = (token: string | undefined): number | null => {
+    const m = /^(\d{1,2})(?:\.|st|nd|rd|th)?$/.exec(token ?? '')
+    return m ? Number(m[1]) : null
+  }
+  const first = tokens[i] ?? ''
+  const second = tokens[i + 1] ?? ''
+  const day = MONTHS.has(second) ? dayOf(first) : dayOf(second)
+  const month = MONTHS.get(MONTHS.has(second) ? second : first)
+  if (day === null || month === undefined) return 0
+  const written = /^20\d\d$/.test(tokens[i + 2] ?? '') ? Number(tokens[i + 2]) : undefined
+  let year = written ?? Number(today.date.slice(0, 4))
+  if (!isRealDate(year, month, day)) return 0
+  let date = `${pad(year, 4)}-${pad(month)}-${pad(day)}`
+  if (written === undefined && date < today.date) {
+    year += 1
+    if (!isRealDate(year, month, day)) return 0
+    date = `${pad(year, 4)}-${pad(month)}-${pad(day)}`
+    state.yearRolled = true
+  }
+  state.date = date
+  return written === undefined ? 2 : 3
+}
+
 /** Parse a date at token i; returns the number of tokens used (0 = none). */
 function parseDateAt(tokens: string[], i: number, today: ViennaNow, state: State): number {
   const t = tokens[i]
@@ -119,6 +149,9 @@ function parseDateAt(tokens: string[], i: number, today: ViennaNow, state: State
     }
     return 3
   }
+
+  const named = monthDateAt(tokens, i, today, state)
+  if (named > 0) return named
 
   const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t)
   if (iso) {
@@ -249,6 +282,11 @@ function hasDateWord(tokens: string[], today: ViennaNow): boolean {
     if (parseDateAt(tokens, i, today, probe) > 0) return true
   }
   return false
+}
+
+/** True when the phrase names a day (not only a time of day). */
+export function namesDate(phrase: string, now: string | Date): boolean {
+  return hasDateWord(tokenise(phrase), viennaNow(now))
 }
 
 export interface ExtractedWhen extends ResolvedWhen {

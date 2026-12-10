@@ -6,7 +6,7 @@ import { useEntities } from '../lib/useEntities'
 import { useNow } from '../lib/useNow'
 import { Button, EmptyState, ErrorState, Segmented, Skeleton } from '../ui'
 import { currentContextMenu, openContextMenu, separator } from '../ui/contextMenu'
-import { BlockEditor, type EditorSeed } from './BlockEditor'
+import { BlockEditor, type EditorSeed, type Pending } from './BlockEditor'
 import { copyOf, duplicateTimes, onDate, atTime, planMany, setLength, shiftTimes, toggledDone, changeVerb, withGoal, withKind, withStatus, withTimes } from './blockActions'
 import { CheatSheet, GoToDate } from './Dialogs'
 import { applyPlan, baseFields, errorMessage, newId, replay, writeEntity, type Stored } from './data'
@@ -35,7 +35,7 @@ import { emptyStack, record, redo, undo, type UndoStack } from './undo'
 import { ViewOptions } from './ViewOptions'
 import { ghostBlocks, PlansPanel, usePlanPreviews } from '../plans'
 import { MonthView } from './MonthView'
-import { WeekGrid, type BlockChange, type CtxTarget } from './WeekGrid'
+import { WeekGrid, type BlockChange, type CtxTarget, type Draft } from './WeekGrid'
 import { YearView } from './YearView'
 import './orazio.css'
 
@@ -101,7 +101,9 @@ export function Orazio() {
 
   const [panel, setPanel] = useState<PanelId>('goals')
   const [aside, setAside] = useState<Aside | null>(null)
-  const [draft, setDraft] = useState<DaySpan | null>(null)
+  const [draft, setDraft] = useState<Times | null>(null)
+  const [quickDraft, setQuickDraft] = useState<Draft | null>(null)
+  const [revealed, setRevealed] = useState<Times | null>(null)
   const [stack, setStack] = useState<UndoStack<Stored>>(emptyStack)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -122,6 +124,7 @@ export function Orazio() {
   const toastCount = useRef(0)
   const hoverDay = useRef<string | null>(null)
   const quickRef = useRef<HTMLInputElement>(null)
+  const pending = useRef<(() => Pending | null) | null>(null)
 
   const blockList = useMemo(() => blocks.items.map((f) => f.frontmatter), [blocks.items])
   const files = useMemo(() => new Map<string, Stored>(blocks.items.map((f) => [f.frontmatter.id, f as Stored])), [blocks.items])
@@ -145,10 +148,14 @@ export function Orazio() {
   const go = useCallback((next: OrazioRoute) => {
     setSelection([])
     setDaySel(null)
+    setRevealed(null)
     window.location.hash = formatOrazioHash(next)
   }, [])
 
   const dismissToast = useCallback(() => setToast(null), [])
+  const setPending = useCallback((read: (() => Pending | null) | null) => {
+    pending.current = read
+  }, [])
 
   useEffect(() => {
     window.aos.invoke('shell:get-settings').then(
@@ -365,21 +372,73 @@ export function Orazio() {
 
   // ---- opening panels ---------------------------------------------------------------------------
 
-  function openBlock(block: Block): void {
+  function editorFor(block: Block): Aside {
     const series = seriesOf(block)
     const fields = fieldsOf(block)
     if (series?.recurrence) fields.recurrence = series.recurrence
+    return { kind: 'block', key: `${block.id}@${block.updated}@${block.start}@${block.end}@${block.status}`, seed: { target: block, fields, notes: notesOf(block) } }
+  }
+
+  /** Saves what was typed in the editor being left (undoable, like every change). */
+  function keepTyped(left: Pending): void {
+    if (aside?.kind !== 'block') return
+    const target = aside.seed.target
+    void save(target, left.fields, left.notes, 'Change', { label: target ? `Saved “${left.fields.title}”` : `Added “${left.fields.title}”` }).then((ok) => {
+      // Not written (the series question was cancelled, or saving failed): bring the typed block back.
+      if (!ok) setAside({ kind: 'block', key: `back-${Date.now()}`, seed: { target, fields: left.fields, notes: left.notes, unsaved: true } })
+    })
+  }
+
+  /** Every way out of the editor that is not Cancel or Delete goes through here. */
+  function openAside(next: Aside): void {
+    const left = pending.current?.()
+    if (left) keepTyped(left)
+    setAside(next)
+  }
+
+  function openBlock(block: Block): void {
     setError(null)
-    setAside({ kind: 'block', key: block.id, seed: { target: block, fields, notes: notesOf(block) } })
+    // Opening the open block again goes into its title instead of starting over.
+    if (aside?.kind === 'block' && aside.seed.target?.id === block.id) {
+      document.querySelector<HTMLInputElement>('.orazio-aside .editor input')?.focus()
+      return
+    }
+    openAside(editorFor(block))
   }
 
   function openNew(span: DaySpan, title = ''): void {
     const times = timesOfSpan(span)
-    const fields: BlockFields = { title, kind: 'other', outdoor: false, status: 'planned', ...times }
+    const left = pending.current?.()
+    // A draft that was never saved just moves to the new time, with everything written in it.
+    const carried = left && aside?.kind === 'block' && aside.seed.target === null && title === '' ? left : null
+    if (left && !carried) keepTyped(left)
+    const fields: BlockFields = carried ? { ...carried.fields, ...times } : { title, kind: 'other', outdoor: false, status: 'planned', ...times }
     setError(null)
     setCounter((n) => n + 1)
-    setAside({ kind: 'block', key: `new-${counter}`, seed: { target: null, fields, notes: '' } })
+    setAside({ kind: 'block', key: `new-${counter}`, seed: { target: null, fields, notes: carried?.notes ?? '', ...(carried || title !== '' ? { unsaved: true } : {}) } })
   }
+
+  // The open block was changed from outside the editor (dragged, ticked, undone): show the new values,
+  // or Save would put the old ones back. Typed input that is not saved yet stays, on top of them.
+  useEffect(() => {
+    if (aside?.kind !== 'block' || !aside.seed.target) return
+    const fresh = concrete.find((b) => b.id === aside.seed.target?.id)
+    if (!fresh) return
+    const seen = aside.seed.target
+    if (fresh.start === seen.start && fresh.end === seen.end && fresh.status === seen.status && fresh.updated === seen.updated) return
+    const next = editorFor(fresh)
+    const left = pending.current?.()
+    if (left && next.kind === 'block') {
+      const times = fresh.start !== seen.start || fresh.end !== seen.end ? { start: fresh.start, end: fresh.end } : {}
+      const status = fresh.status !== seen.status ? { status: fresh.status } : {}
+      next.seed = { target: fresh, fields: { ...left.fields, ...times, ...status }, notes: left.notes, unsaved: true }
+    }
+    // The new data arrives from outside React state (files on disk), so this has to happen after the render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAside(next)
+    // `editorFor` only reads what `concrete` was built from.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [concrete, aside])
 
   /** Next full hour, kept inside the shown hours. */
   function nextHour(): number {
@@ -396,12 +455,29 @@ export function Orazio() {
   }
 
   function feedbackOnBlock(block: Block): void {
-    setAside({ kind: 'feedback', target: block.seriesId ?? block.id, about: `"${block.title}"` })
+    openAside({ kind: 'feedback', target: block.seriesId ?? block.id, about: `"${block.title}"` })
   }
 
   /** Brings a date into view when it lies outside what is shown. */
   function reveal(date: string): void {
     if (date < range.from || date > range.to || route.view === 'year') go({ view: route.view === 'day' ? 'day' : 'week', date })
+  }
+
+  function quickCreate(fields: BlockFields): void {
+    const when = `${weekdayName(dateOf(fields.start))} ${formatDayMonth(dateOf(fields.start))}, ${formatTime(minutesOf(fields.start))}`
+    void save(null, fields, undefined, 'Create', { label: `Added “${fields.title}”, ${when}` }).then((ok) => {
+      if (!ok) return
+      reveal(dateOf(fields.start))
+      setRevealed({ start: fields.start, end: fields.end })
+    })
+  }
+
+  /** A quick add line with no time or no title: the editor takes over with what was understood. */
+  function quickEdit(title: string, date: string | undefined, startMin: number | undefined): void {
+    const day = date ?? (route.view === 'day' ? route.date : today)
+    reveal(day)
+    if (startMin === undefined) newBlockOn(day, title)
+    else openNew({ date: day, startMin, endMin: Math.min(1440, startMin + 60) }, title)
   }
 
   function jumpTo(date: string): void {
@@ -499,7 +575,26 @@ export function Orazio() {
 
   function openMilestone(m: Milestone): void {
     const file = milestones.items.find((f) => f.frontmatter.id === m.id)
-    if (file) setAside({ kind: 'milestone', existing: file })
+    if (file) openAside({ kind: 'milestone', existing: file })
+  }
+
+  /** What is used now and then; every item also has its shortcut or its place in the side panel. */
+  function moreMenu() {
+    return {
+      title: 'Calendar',
+      subject: `The calendar, ${labels.title}`,
+      items: [
+        { id: 'goto', label: 'Go to date…', shortcut: 'G', onSelect: () => setGotoOpen(true) },
+        { id: 'undo', label: 'Undo', shortcut: 'Ctrl+Z', disabled: stack.past.length === 0, onSelect: () => void step('undo') },
+        { id: 'redo', label: 'Redo', shortcut: 'Ctrl+Y', disabled: stack.future.length === 0, onSelect: () => void step('redo') },
+        separator,
+        { id: 'milestone', label: 'New milestone…', onSelect: () => openAside({ kind: 'milestone', existing: null }) },
+        { id: 'import', label: 'Import CIS timetable…', onSelect: () => openAside({ kind: 'import' }) },
+        { id: 'feedback', label: 'Feedback on the schedule…', onSelect: () => openAside({ kind: 'feedback', target: 'schedule', about: 'the schedule' }) },
+        separator,
+        { id: 'keys', label: 'Keyboard shortcuts', shortcut: '?', onSelect: () => setHelpOpen(true) },
+      ],
+    }
   }
 
   // ---- keyboard ---------------------------------------------------------------------------------
@@ -589,10 +684,9 @@ export function Orazio() {
         }
         case 'escape':
           if (daySel !== null) setDaySel(null)
-          else if (selection.length > 0 || picked !== null) {
-            setSelection([])
-            setPicked(null)
-          } else if (aside) setAside(null)
+          else if (selection.length > 0) setSelection([])
+          else if (aside) setAside(null)
+          else if (picked !== null) setPicked(null)
           else if (toast) setToast(null)
           return
       }
@@ -631,7 +725,8 @@ export function Orazio() {
             taskGhost={taskGhost}
             selectedId={selectedId}
             selection={new Set(selection)}
-            draft={draft}
+            draft={draft ?? quickDraft}
+            reveal={revealed}
             scrollKey={scrollKey}
             notesOf={notesOf}
             onCreate={openNew}
@@ -706,6 +801,7 @@ export function Orazio() {
       return (
         <BlockEditor
           key={aside.key}
+          onPending={setPending}
           seed={aside.seed}
           goals={goalList}
           blocks={blockList}
@@ -755,31 +851,11 @@ export function Orazio() {
 
   return (
     <section className="screen-body orazio">
-      <header className="orazio-head">
-        <div className="screen-head">
-          <h1>Orazio</h1>
-          <p className="screen-sub">Calendar</p>
-        </div>
-        <div className="orazio-actions">
-          <Button variant="quiet" onClick={() => setAside({ kind: 'import' })}>
-            Import CIS timetable
-          </Button>
-          <Button variant="quiet" onClick={() => setAside({ kind: 'feedback', target: 'schedule', about: 'the schedule' })}>
-            Feedback on the schedule
-          </Button>
-          <Button variant="secondary" onClick={() => setAside({ kind: 'milestone', existing: null })}>
-            New milestone
-          </Button>
-          <Button variant={editing ? 'secondary' : 'primary'} onClick={newBlock} title="N">
-            New block
-          </Button>
-        </div>
-      </header>
-
-      <div className="orazio-bar">
+      <header className="orazio-bar">
+        <h1>Orazio</h1>
         <div className="orazio-nav" role="group" aria-label="Move through time">
-          <Button variant="secondary" onClick={() => go(shiftRoute(route, -1))} title="J or Left arrow">
-            Previous
+          <Button variant="secondary" onClick={() => go(shiftRoute(route, -1))} title="Previous (J or Left arrow)" aria-label="Previous">
+            ‹
           </Button>
           <Button
             variant="secondary"
@@ -791,11 +867,8 @@ export function Orazio() {
           >
             Today
           </Button>
-          <Button variant="secondary" onClick={() => go(shiftRoute(route, 1))} title="K or Right arrow">
-            Next
-          </Button>
-          <Button variant="quiet" onClick={() => setGotoOpen(true)} title="G">
-            Go to date
+          <Button variant="secondary" onClick={() => go(shiftRoute(route, 1))} title="Next (K or Right arrow)" aria-label="Next">
+            ›
           </Button>
         </div>
         <div className="orazio-range">
@@ -803,30 +876,23 @@ export function Orazio() {
           <p className="screen-sub">{labels.sub}</p>
         </div>
         <Segmented label="View (D, W, M, Y)" options={VIEW_OPTIONS} value={route.view} onChange={(view) => go({ view, date: route.date })} />
-        <div className="orazio-undo" role="group" aria-label="History">
-          <Button variant="quiet" disabled={stack.past.length === 0} onClick={() => void step('undo')} title="Ctrl+Z">
-            Undo
-          </Button>
-          <Button variant="quiet" disabled={stack.future.length === 0} onClick={() => void step('redo')} title="Ctrl+Y">
-            Redo
-          </Button>
-          <Button variant="quiet" onClick={() => setHelpOpen(true)} title="?" aria-label="Keyboard shortcuts">
-            Shortcuts
-          </Button>
-        </div>
-      </div>
+        <Button variant="quiet" aria-haspopup="menu" onClick={(e) => openContextMenu(e, moreMenu())}>
+          More ▾
+        </Button>
+        <Button variant={editing ? 'secondary' : 'primary'} onClick={newBlock} title="N">
+          New block
+        </Button>
+      </header>
 
       <div className="orazio-bar">
         <QuickAdd
           inputRef={quickRef}
           seed={quickSeed}
           now={now}
-          onCreate={(fields) => {
-            void save(null, fields, undefined, 'Create').then((ok) => {
-              if (ok) reveal(dateOf(fields.start))
-            })
-          }}
-          onTitle={(title) => newBlockOn(route.view === 'day' ? route.date : today, title)}
+          {...(route.view === 'day' ? { defaultDate: route.date } : {})}
+          onPreview={setQuickDraft}
+          onCreate={quickCreate}
+          onTitle={quickEdit}
           onLeave={() => quickRef.current?.blur()}
         />
         <ViewOptions prefs={prefs} onChange={changePrefs} />

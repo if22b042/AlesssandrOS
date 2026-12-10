@@ -6,8 +6,8 @@ import { useNow } from '../lib/useNow'
 import { Button, EmptyState, ErrorState, Field, Skeleton } from '../ui'
 import { openContextMenu } from '../ui/contextMenu'
 import { baseFields, deleteEntity, errorMessage, writeEntity } from './data'
-import { nowIso, parseTime } from './dates'
-import { SelectField } from './forms'
+import { nowIso, parseClock } from './dates'
+import { SelectField, TimeField } from './forms'
 import { statusText, taskMinutes } from './tasks'
 
 export interface TasksPanelProps {
@@ -196,7 +196,7 @@ function SchedulePicker({ task, today, onSchedule, onClose }: { task: RecurringT
 
   async function submit(e: FormEvent): Promise<void> {
     e.preventDefault()
-    const startMin = parseTime(time)
+    const startMin = parseClock(time)
     if (date === '' || Number.isNaN(startMin)) return setNote('Set a day and a start time.')
     setBusy(true)
     const result = await onSchedule(task, date, startMin)
@@ -209,7 +209,7 @@ function SchedulePicker({ task, today, onSchedule, onClose }: { task: RecurringT
     <form className="oz-picker" onSubmit={(e) => void submit(e)} aria-label={`Schedule ${task.title}`}>
       <div className="editor-row">
         <Field label="Day" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-        <Field label="Start" type="time" step={900} value={time} onChange={(e) => setTime(e.target.value)} required />
+        <TimeField label="Start" value={time} onChange={setTime} />
       </div>
       <FormError message={note} />
       <div className="editor-actions">
@@ -290,7 +290,7 @@ function TaskForm({ existing, groups, onClose }: { existing: EntityFile<Recurrin
           onChange={setUnit}
         />
       </div>
-      <Field label="Duration" type="number" min={1} max={1440} step={5} inputMode="numeric" value={duration} onChange={(e) => setDuration(e.target.value)} hint="Minutes. Empty means 30 when you put it in the calendar." />
+      <Field label="Duration" type="number" min={1} max={1440} inputMode="numeric" value={duration} onChange={(e) => setDuration(e.target.value)} hint="Minutes. Empty means 30 when you put it in the calendar." />
       <Field label="Group" list="task-groups" value={group} onChange={(e) => setGroup(e.target.value)} hint="For example Home, Uni, Car. Optional. Tasks freeze while you are away from their group." />
       <datalist id="task-groups">
         {groups.map((g) => (
