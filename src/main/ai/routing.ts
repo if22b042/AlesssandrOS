@@ -26,6 +26,8 @@ export const ROUTING: Record<AiTaskType, Provider> = {
   'umberto-lesson': 'claude',
   'umberto-brief': 'claude',
   'umberto-chat-summary': 'claude',
+  'umberto-topic': 'claude',
+  'umberto-sheet': 'claude',
 }
 
 /** Umberto study tasks: their 'uni-study' input goes to Claude in full (user decision 2026-12-10). */
@@ -35,6 +37,8 @@ export const UMBERTO_TASKS: ReadonlySet<AiTaskType> = new Set<AiTaskType>([
   'umberto-lesson',
   'umberto-brief',
   'umberto-chat-summary',
+  'umberto-topic',
+  'umberto-sheet',
   'quiz-generation',
 ])
 

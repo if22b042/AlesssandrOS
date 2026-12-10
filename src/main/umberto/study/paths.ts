@@ -63,3 +63,14 @@ export function examInfoPathFor(courseId: string): string {
 export function examFilesDirFor(courseId: string): string {
   return [studyDirFor(courseId), 'exam-info'].join('/')
 }
+
+/** `study/<semester>/<course>/topics/<topic-id>.md`; the id is a plain token (letters, digits, `_`, `-`). */
+export function topicPathFor(courseId: string, topicId: string): string {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(topicId)) throw new UmbertoError('Unknown topic')
+  return [studyDirFor(courseId), 'topics', `${topicId}.md`].join('/')
+}
+
+/** `study/<semester>/<course>/sheet.md` */
+export function sheetPathFor(courseId: string): string {
+  return [studyDirFor(courseId), 'sheet.md'].join('/')
+}

@@ -59,7 +59,7 @@ async function readDigestOf(env: StudyEnv, rel: string): Promise<Digest | null> 
 }
 
 /** All lecture PDFs of a course (paths relative to `uni/`). */
-async function coursePdfs(env: StudyEnv, course: string): Promise<string[]> {
+export async function coursePdfs(env: StudyEnv, course: string): Promise<string[]> {
   const { semester, name } = parseCourseId(course)
   try {
     const entries = await readdir(join(uniRoot(env.dataRoot), semester, name), { withFileTypes: true })

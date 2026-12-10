@@ -1,4 +1,5 @@
 /** Pure types of the Umberto IPC contract (no runtime imports; the renderer imports them type-only). */
+import type { TopicStateName } from '../../shared/umberto'
 
 export type FileKind = 'pdf' | 'image' | 'text' | 'other'
 
@@ -79,4 +80,44 @@ export interface ExamInfo {
   /** ISO time of the last change; null when nothing was saved yet. */
   updated: string | null
   files: ExamFile[]
+}
+
+/** Subject page (Umberto step 2). */
+export interface ExamView {
+  milestoneId: string
+  title: string
+  /** `YYYY-MM-DD`. */
+  date: string
+  daysLeft: number
+}
+
+export interface SubjectSummary {
+  course: string
+  name: string
+  semester: string
+  exams: ExamView[]
+}
+
+export interface TopicView {
+  id: string
+  title: string
+  summary: string
+  pages: { file: string; pages: number[] }[]
+  state: TopicStateName
+  refresh: boolean
+}
+
+export interface SubjectView {
+  course: string
+  name: string
+  semester: string
+  exams: ExamView[]
+  brief: { made: string; connections: string; topics: TopicView[] } | null
+  lectures: { path: string; name: string; digest: 'current' | 'missing' | 'stale' | 'text-only' }[]
+  /** Lectures of this course still queued for a digest. */
+  reading: number
+  examInfoEmpty: boolean
+  sheet: { made: string; markdown: string; provider: string } | null
+  /** Some topic is can-explain/exam-ready and not in the stored sheet. */
+  sheetCanUpdate: boolean
 }

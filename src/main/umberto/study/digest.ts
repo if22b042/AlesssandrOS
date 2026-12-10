@@ -26,7 +26,7 @@ export interface StudyEnv {
   now: () => Date
   pdfText: PlansEnv['pdfText']
   /** Exam dates per course (`course` is a course id `WS2026/name` or its folder name; `date` is `YYYY-MM-DD`). */
-  exams: () => Promise<{ course: string; date: string }[]>
+  exams: () => Promise<{ course: string; date: string; milestoneId?: string; title?: string }[]>
   /** Stages pages `from`..`to` (1-based, inclusive) of a PDF as a file of its own; Claude reads whole files only. */
   splitPdf: (absPath: string, from: number, to: number) => Promise<StagedPdf>
   /** True while Umberto tasks run on the OpenCode fallback (Claude credits out); text-only digests are redone only when false. */

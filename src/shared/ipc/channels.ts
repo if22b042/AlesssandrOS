@@ -48,7 +48,7 @@ import type {
   SuggestResult,
   WeeklyData,
 } from '../../main/rituals/types'
-import type { ChatTurn, CoursesResponse, Depth, ExamInfo, PdfNote, PdfPosition, UniFile } from '../../main/umberto/types'
+import type { ChatTurn, CoursesResponse, Depth, ExamInfo, ExamView, PdfNote, PdfPosition, SubjectSummary, SubjectView, UniFile } from '../../main/umberto/types'
 import type { FilippoEntry, FilippoHit, FilippoLinks, FilippoRoot } from '../filippo'
 import type { TitoSample, TitoState } from '../../tito/TitoRecorder'
 import type { CategoriesResponse, NudgeAction, NudgeView, RecategoriseRequest, TitoCurrent, TitoSummary } from '../tito'
@@ -189,6 +189,11 @@ export const CHANNELS = {
     examInfoAdd: 'umberto:exam-info-add',
     examInfoMark: 'umberto:exam-info-mark',
     examInfoRemove: 'umberto:exam-info-remove',
+    subjects: 'umberto:subjects',
+    subject: 'umberto:subject',
+    topic: 'umberto:topic',
+    sheet: 'umberto:sheet',
+    examAdd: 'umberto:exam-add',
   },
   rituals: {
     dayReview: 'rituals:day-review',
@@ -376,6 +381,12 @@ export interface IpcContract {
   'umberto:exam-info-add': { request: { course: string; name: string; base64: string }; response: ExamInfo }
   'umberto:exam-info-mark': { request: { course: string; name: string; oldExam: boolean }; response: ExamInfo }
   'umberto:exam-info-remove': { request: { course: string; name: string }; response: ExamInfo }
+  /** Subject page (Umberto step 2): the current semester's subjects, one subject, a topic explanation, the cheat sheet, a new exam date. */
+  'umberto:subjects': { request: undefined; response: SubjectSummary[] }
+  'umberto:subject': { request: { course: string }; response: SubjectView }
+  'umberto:topic': { request: { course: string; topic: string; regenerate?: boolean }; response: { markdown: string; made: string; provider: string } }
+  'umberto:sheet': { request: { course: string }; response: { made: string; markdown: string; provider: string } }
+  'umberto:exam-add': { request: { course: string; date: string }; response: ExamView }
 
   'rituals:day-review': { request: { date: string; refresh?: boolean }; response: DayReview }
   'rituals:suggest': { request: { date: string }; response: SuggestResult }
