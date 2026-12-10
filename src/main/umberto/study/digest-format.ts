@@ -55,21 +55,52 @@ function toPage(page: number, lines: string[]): DigestPage {
   const text: string[] = []
   const topics: string[] = []
   let section: 'text' | 'Formulas' | 'Figures' | 'Topics' = 'text'
+  // Open multi-line `$$ ... $$` formula: its fragments, joined into one formula when the block closes.
+  let block: string[] | null = null
+  const pushFormula = (f: string): void => {
+    const t = f.replace(/\s+/g, ' ').trim()
+    if (t !== '') out.formulas.push(t)
+  }
+  const closeBlock = (): void => {
+    if (block) pushFormula(block.join(' '))
+    block = null
+  }
+  const formulaLine = (line: string): void => {
+    if (block) {
+      if (line.endsWith('$$')) {
+        block.push(line.slice(0, -2))
+        closeBlock()
+      } else block.push(line)
+    } else if (line === '') return
+    else if (line.startsWith('$$')) {
+      const rest = line.slice(2)
+      if (rest.endsWith('$$')) pushFormula(rest.slice(0, -2))
+      else block = [rest]
+    } else pushFormula(line)
+  }
   for (const raw of lines) {
     const heading = SECTION_HEADING.exec(raw)
     if (heading) {
+      closeBlock()
       section = heading[1] as typeof section
       continue
     }
     const line = raw.trim()
-    if (section === 'text') text.push(raw)
-    else if (line === '') continue
-    else if (section === 'Formulas') {
-      if (line.length >= 4 && line.startsWith('$$') && line.endsWith('$$')) out.formulas.push(line.slice(2, -2).trim())
-    } else if (section === 'Figures') {
-      if (line.startsWith('- ')) out.figures.push(line.slice(2).trim())
+    if (section === 'text') {
+      text.push(raw)
+      continue
+    }
+    if (section === 'Formulas') {
+      formulaLine(line)
+      continue
+    }
+    if (line === '') continue
+    if (section === 'Figures') {
+      const figure = line.replace(/^-\s+/, '').trim()
+      if (figure !== '') out.figures.push(figure)
     } else topics.push(line)
   }
+  closeBlock()
   out.text = text.join('\n').trim()
   out.topics = topics
     .join(',')

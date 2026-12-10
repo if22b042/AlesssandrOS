@@ -136,6 +136,25 @@ describe('parseChunkAnswer', () => {
     expect(second?.figures).toEqual([])
   })
 
+  it('accepts a bare formula line, joins a multi-line $$ block, and accepts a bare figure line', () => {
+    const md = [
+      '## Page 1',
+      '### Formulas',
+      'e^{i\\pi} + 1 = 0',
+      '$$',
+      'a &= b',
+      'c &= d',
+      '$$',
+      '$$ f = g $$',
+      '### Figures',
+      'Figure 2: bare figure line',
+      '- dashed figure',
+    ].join('\n')
+    const [p] = parseChunkAnswer(md, 1, 1)
+    expect(p?.formulas).toEqual(['e^{i\\pi} + 1 = 0', 'a &= b c &= d', 'f = g'])
+    expect(p?.figures).toEqual(['Figure 2: bare figure line', 'dashed figure'])
+  })
+
   it('returns [] for garbage', () => {
     expect(parseChunkAnswer('no pages here at all', 1, 5)).toEqual([])
     expect(parseChunkAnswer('', 1, 5)).toEqual([])

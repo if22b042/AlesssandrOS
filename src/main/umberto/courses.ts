@@ -5,7 +5,7 @@ import type { UmbertoState } from './store'
 import type { CourseInfo, CoursesResponse, SemesterInfo, UniFile } from './types'
 
 const NEW_WINDOW_MS = 14 * 24 * 60 * 60 * 1000
-const RESERVED = new Set(['notes', 'quiz', 'collections'])
+const RESERVED = new Set(['notes', 'quiz', 'study', 'collections'])
 
 interface ManifestEntry {
   name: string
