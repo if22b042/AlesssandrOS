@@ -25,7 +25,13 @@ export type { PlansEnv } from './env'
 
 const id = z.string().min(1).max(80)
 const previewSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('study'), goalId: id, milestoneId: id, courseId: z.string().min(1).max(200).optional() }),
+  z.strictObject({
+    kind: z.literal('study'),
+    goalId: id.optional(),
+    milestoneId: id,
+    courseId: z.string().min(1).max(200).optional(),
+    guide: z.strictObject({ hours: z.number().positive().max(500), weak: z.array(z.string().max(120)).max(10), toughness: z.enum(['easy', 'medium', 'hard']) }).optional(),
+  }),
   z.strictObject({
     kind: z.literal('training'),
     goalId: id,

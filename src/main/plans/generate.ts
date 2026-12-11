@@ -61,9 +61,10 @@ const STUDY_INSTRUCTION = [
 ].join('\n')
 
 export async function previewStudy(env: PlansEnv, req: Extract<PlanPreviewRequest, { kind: 'study' }>): Promise<PlanPreviewResponse> {
-  const goal = (await env.store.read('goal', req.goalId))?.frontmatter
   const milestone = (await env.store.read('milestone', req.milestoneId))?.frontmatter
-  if (!goal || !milestone) return bad('The goal or the exam no longer exists.')
+  const goalId = req.goalId ?? milestone?.goal
+  const goal = goalId === undefined ? undefined : (await env.store.read('goal', goalId))?.frontmatter
+  if (!milestone || (req.goalId !== undefined && !goal)) return bad('The goal or the exam no longer exists.')
   const today = viennaDate(env.now().getTime())
   const examDate = milestone.date
   if (examDate <= today) return bad('The exam date has passed, so there is nothing left to plan.')
@@ -75,7 +76,11 @@ export async function previewStudy(env: PlansEnv, req: Extract<PlanPreviewReques
   const rate = await completionRate(env, 'study')
   const input: AiInputPart[] = [
     { source: 'instruction', text: `${STUDY_INSTRUCTION}\nToday is ${today}.` },
-    { source: 'goal', text: `Goal: ${goal.title}` },
+    ...(goal ? [{ source: 'goal' as const, text: `Goal: ${goal.title}` }] : []),
+    // The study guide's judgement (Umberto): how much to plan and what needs the extra time.
+    ...(req.guide
+      ? [{ source: 'uni-study' as const, text: `Plan about ${req.guide.hours} hours in total for this ${req.guide.toughness} exam.${req.guide.weak.length > 0 ? ` Give extra time to: ${req.guide.weak.join(', ')}.` : ''}` }]
+      : []),
     { source: 'milestone', text: `Exam: ${milestone.title} on ${examDate}` },
     { source: 'course-material', text: `Course material (PDF files):\n${files.map((f) => `- ${f.name}`).join('\n') || '(none listed)'}` },
     { source: 'block', text: `Free slots:\n${describeSlots(slots)}` },
@@ -85,12 +90,12 @@ export async function previewStudy(env: PlansEnv, req: Extract<PlanPreviewReques
   const result = await env.ai.run({ task: 'plan-generation', input })
   if (!result.ok) return AWAY
 
-  const checked = validateStudySessions(parseStudyDrafts(result.output), { slots, examDate, maxTotalMinutes: maxTotalMinutes(today, examDate) })
+  const checked = validateStudySessions(parseStudyDrafts(result.output), { slots, examDate, maxTotalMinutes: Math.min(maxTotalMinutes(today, examDate), req.guide ? Math.round(req.guide.hours * 60) : Infinity) })
   const revision = spacedRevision({ examDate, fromDate: today, slots: checked.remaining })
   const sessions = [...checked.accepted, ...revision.drafts]
   if (sessions.length === 0) return bad('No usable sessions came back. Try again.')
   const notes = checked.rejected.length > 0 ? [`${checked.rejected.length} proposed session(s) were left out: ${[...new Set(checked.rejected.map((r) => r.reason))].join(', ')}.`] : []
-  return { ok: true, plan: await savePreview(env, { kind: 'study', goalId: goal.id, milestoneId: milestone.id, blocks: toDrafts(sessions, goal.id), notes }) }
+  return { ok: true, plan: await savePreview(env, { kind: 'study', goalId: goal?.id ?? milestone.id, milestoneId: milestone.id, blocks: toDrafts(sessions, goal?.id), notes }) }
 }
 
 const TRAINING_INSTRUCTION = [

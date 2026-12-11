@@ -151,6 +151,7 @@ export function registerUmberto(deps: UmbertoDeps): void {
     const position = validPosition(page, zoom)
     return state.update((s) => {
       s.positions[rel] = position
+      s.lastOpened = { path: rel, page: position.page }
       return position
     })
   })

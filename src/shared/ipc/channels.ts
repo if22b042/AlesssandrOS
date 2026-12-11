@@ -48,7 +48,8 @@ import type {
   SuggestResult,
   WeeklyData,
 } from '../../main/rituals/types'
-import type { Scope } from '../umberto'
+import type { GradeSetup, Scope, StudySurface } from '../umberto'
+import type { GradesView, Guide, HomeView, ReviewView } from '../../main/umberto/types'
 import type { MockRecord, PracticeGoResult, PracticeList, QuizRecord, TeachRecord, ChatTurn, CoursesResponse, Depth, ExamInfo, ExamView, PdfNote, PdfPosition, SubjectSummary, SubjectView, UniFile } from '../../main/umberto/types'
 import type { FilippoEntry, FilippoHit, FilippoLinks, FilippoRoot } from '../filippo'
 import type { TitoSample, TitoState } from '../../tito/TitoRecorder'
@@ -195,6 +196,13 @@ export const CHANNELS = {
     topic: 'umberto:topic',
     sheet: 'umberto:sheet',
     examAdd: 'umberto:exam-add',
+    studyTick: 'umberto:study-tick',
+    grades: 'umberto:grades',
+    gradesSave: 'umberto:grades-save',
+    guide: 'umberto:guide',
+    guideRefresh: 'umberto:guide-refresh',
+    review: 'umberto:review',
+    home: 'umberto:home',
     practiceChat: 'umberto:practice-chat',
     practiceScope: 'umberto:practice-scope',
     practiceGo: 'umberto:practice-go',
@@ -403,6 +411,13 @@ export interface IpcContract {
   'umberto:teach-get': { request: { course: string; id: string }; response: TeachRecord | null }
   'umberto:teach-start': { request: { course: string; topic: string }; response: TeachRecord }
   'umberto:teach-turn': { request: { course: string; id: string; text: string }; response: TeachRecord }
+  'umberto:study-tick': { request: { course: string; surface: StudySurface }; response: void }
+  'umberto:grades': { request: { course: string }; response: GradesView }
+  'umberto:grades-save': { request: { course: string; setup: GradeSetup }; response: GradesView }
+  'umberto:guide': { request: void; response: Guide }
+  'umberto:guide-refresh': { request: void; response: Guide }
+  'umberto:review': { request: { course: string; milestoneId: string }; response: ReviewView }
+  'umberto:home': { request: void; response: HomeView }
   'umberto:page-seen': { request: { path: string; page: number }; response: void }
   /** Exam info of a course: the student's text and files; `name` is a bare file name inside the course's exam-info folder. */
   'umberto:exam-info': { request: { course: string }; response: ExamInfo }

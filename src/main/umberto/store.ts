@@ -7,6 +7,8 @@ export interface UmbertoState {
   positions: Record<string, PdfPosition>
   /** File path -> modification time (ms) of the version the user last opened. */
   seen: Record<string, number>
+  /** Where the reader was last, for "Continue" on the home screen. */
+  lastOpened?: { path: string; page: number }
 }
 
 const EMPTY = (): UmbertoState => ({ positions: {}, seen: {} })
@@ -22,7 +24,7 @@ export class StateStore {
   async read(): Promise<UmbertoState> {
     try {
       const parsed = JSON.parse(await readFile(this.file, 'utf8')) as Partial<UmbertoState>
-      return { positions: parsed.positions ?? {}, seen: parsed.seen ?? {} }
+      return { positions: parsed.positions ?? {}, seen: parsed.seen ?? {}, ...(parsed.lastOpened ? { lastOpened: parsed.lastOpened } : {}) }
     } catch {
       return EMPTY()
     }

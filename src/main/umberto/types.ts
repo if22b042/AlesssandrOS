@@ -1,3 +1,4 @@
+import type { GradePosition, GradeSetup, Toughness } from '../../shared/umberto'
 /** Pure types of the Umberto IPC contract (no runtime imports; the renderer imports them type-only). */
 import type { MistakeType, Scope, TopicStateName } from '../../shared/umberto'
 
@@ -202,3 +203,45 @@ export interface PracticeList {
 }
 
 export type PracticeGoResult = { kind: 'cards'; created: number; provider: string } | { kind: 'quiz'; quiz: QuizRecord } | { kind: 'mock'; mock: MockRecord }
+
+export interface GradesView {
+  setup: GradeSetup
+  position: GradePosition
+}
+
+export interface GuideExam {
+  course: string
+  name: string
+  milestoneId: string
+  title: string
+  date: string
+  daysLeft: number
+  toughness: Toughness
+  /** Total hours the exam deserves. */
+  hours: number
+  doneHours: number
+  weak: string[]
+  reason: string
+  grade: GradePosition | null
+  estimated: boolean
+}
+
+export interface Guide {
+  made: string | null
+  exams: GuideExam[]
+  toughest: string | null
+  /** True when "Refresh guide" would ask Claude again. */
+  stale: boolean
+  backup: boolean
+}
+
+export interface ReviewView {
+  exam: ExamView
+  down: { topics: TopicView[]; mocks: { made: string; grade: number; percent: number }[]; sheet: string | null }
+  repeat: { topic: TopicView; cards: number; weak: boolean }[]
+}
+
+export interface HomeView {
+  continue: { path: string; name: string; page: number } | null
+  due: number
+}
