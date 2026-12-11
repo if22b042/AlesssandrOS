@@ -7,6 +7,9 @@ import { ExamInfoBox } from './ExamInfoBox'
 import { FileList } from './FileList'
 import { errorMessage, useSubject, useSubjects } from './hooks'
 import { digestWord, examCountdown, fileFromPath, nextExam, recalledSubject, rememberSubject, shortDate, stateChip, examLabel } from './subjectModel'
+import { ActivityView } from './practice/ActivityView'
+import { PracticeSection } from './practice/PracticeSection'
+import type { Activity } from './practice/practiceModel'
 import './subject.css'
 
 export interface SubjectPageProps {
@@ -79,6 +82,7 @@ export function SubjectsHome({ onOpenFile, onShowLibrary, refreshKey }: Pick<Sub
 export function SubjectPage({ course, onOpenFile, onChanged, refreshKey = 0 }: SubjectPageProps) {
   const [nonce, setNonce] = useState(0)
   const { load, reload } = useSubject(course, nonce + refreshKey)
+  const [activity, setActivity] = useState<Activity | null>(null)
 
   if (load.state === 'loading') {
     return (
@@ -95,10 +99,27 @@ export function SubjectPage({ course, onOpenFile, onChanged, refreshKey = 0 }: S
   const open = (path: string, page?: number): void => onOpenFile(fileFromPath(path), page)
   const changed = (): void => setNonce((n) => n + 1)
 
+  if (activity !== null) {
+    return (
+      <article className="sj-page" aria-label={subject.name}>
+        <ActivityView
+          course={course}
+          activity={activity}
+          onOpen={open}
+          onExit={() => {
+            setActivity(null)
+            changed()
+          }}
+        />
+      </article>
+    )
+  }
+
   return (
     <article className="sj-page" aria-label={subject.name}>
       <Header subject={subject} onAdded={() => { changed(); onChanged?.() }} />
-      <Topics subject={subject} onOpen={open} />
+      <Topics subject={subject} onOpen={open} onStart={setActivity} />
+      <PracticeSection subject={subject} onStart={setActivity} onChanged={changed} />
       <Lectures subject={subject} onOpen={open} />
       <section className="sj-section" aria-labelledby="sj-exam-h">
         <h2 id="sj-exam-h">Exam info</h2>
@@ -177,7 +198,7 @@ function Header({ subject, onAdded }: { subject: SubjectView; onAdded: () => voi
   )
 }
 
-function Topics({ subject, onOpen }: { subject: SubjectView; onOpen: (path: string, page?: number) => void }) {
+function Topics({ subject, onOpen, onStart }: { subject: SubjectView; onOpen: (path: string, page?: number) => void; onStart: (activity: Activity) => void }) {
   const [openId, setOpenId] = useState<string | null>(null)
   const brief = subject.brief
   return (
@@ -199,7 +220,7 @@ function Topics({ subject, onOpen }: { subject: SubjectView; onOpen: (path: stri
                 course={subject.course}
                 open={openId === t.id}
                 onToggle={() => setOpenId(openId === t.id ? null : t.id)}
-               
+                onStart={onStart}
                 onOpen={onOpen}
               />
             ))}
@@ -210,7 +231,7 @@ function Topics({ subject, onOpen }: { subject: SubjectView; onOpen: (path: stri
   )
 }
 
-function TopicRow({ topic, course, open, onToggle, onOpen }: { topic: TopicView; course: string; open: boolean; onToggle: () => void; onOpen: (path: string, page?: number) => void }) {
+function TopicRow({ topic, course, open, onToggle, onOpen, onStart }: { onStart: (activity: Activity) => void; topic: TopicView; course: string; open: boolean; onToggle: () => void; onOpen: (path: string, page?: number) => void }) {
   const chip = stateChip(topic.state, topic.refresh)
   const panel = useId()
   return (
@@ -230,12 +251,12 @@ function TopicRow({ topic, course, open, onToggle, onOpen }: { topic: TopicView;
           <span className="sj-caret" aria-hidden="true" />
         </button>
       </h3>
-      {open ? <TopicDetail id={panel} topic={topic} course={course} onOpen={onOpen} /> : null}
+      {open ? <TopicDetail id={panel} topic={topic} course={course} onOpen={onOpen} onStart={onStart} /> : null}
     </li>
   )
 }
 
-function TopicDetail({ id, topic, course, onOpen }: { id: string; topic: TopicView; course: string; onOpen: (path: string, page?: number) => void }) {
+function TopicDetail({ id, topic, course, onOpen, onStart }: { onStart: (activity: Activity) => void; id: string; topic: TopicView; course: string; onOpen: (path: string, page?: number) => void }) {
   const [state, setState] = useState<{ status: 'loading' } | { status: 'error' } | { status: 'ready'; markdown: string; provider: string }>({ status: 'loading' })
   const [tick, setTick] = useState(0)
   const [regenerate, setRegenerate] = useState(false)
@@ -280,6 +301,16 @@ function TopicDetail({ id, topic, course, onOpen }: { id: string; topic: TopicVi
           )}
         </ul>
       ) : null}
+      <div className="umb-row">
+        <Button variant="secondary" onClick={() => onStart({ kind: 'teach', topic: topic.id })}>
+          Teach it to Umberto
+        </Button>
+        {topic.cards > 0 ? (
+          <Button variant="secondary" onClick={() => onStart({ kind: 'cards', topic: topic.id })}>
+            Review its cards
+          </Button>
+        ) : null}
+      </div>
       <Button
         variant="quiet"
         disabled={state.status === 'loading'}

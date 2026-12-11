@@ -1,22 +1,15 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { UniFile } from '../../main/umberto/types'
 import { Button, ErrorState } from '../ui'
 import { useCourses, useMoodle } from './hooks'
 import { Library } from './Library'
 import { lastSyncText } from './model'
-import { isQuizHash, Quiz, QUIZ_HASH } from './quiz'
 import { Reader } from './Reader'
 import { SignIn } from './SignIn'
 import { SubjectsHome } from './SubjectPage'
 import './umberto.css'
 
-function subscribeHash(callback: () => void): () => void {
-  window.addEventListener('hashchange', callback)
-  return () => window.removeEventListener('hashchange', callback)
-}
-
 export function Umberto() {
-  const hash = useSyncExternalStore(subscribeHash, () => window.location.hash)
   const [open, setOpen] = useState<{ file: UniFile; page?: number } | null>(null)
   const [library, setLibrary] = useState(false)
   const courses = useCourses()
@@ -51,8 +44,6 @@ export function Umberto() {
     }
   }
 
-  if (isQuizHash(hash)) return <Quiz />
-
   if (open !== null) {
     return (
       <div className="screen-body umberto">
@@ -81,9 +72,6 @@ export function Umberto() {
           <p className="screen-sub">{status === null ? 'University' : status.signedIn ? lastSyncText(status.lastRun, new Date()) : 'Not signed in to Moodle'}</p>
         </div>
         <div className="umb-row">
-          <Button variant="secondary" onClick={() => (window.location.hash = QUIZ_HASH)}>
-            Quiz
-          </Button>
           <Button variant="secondary" busy={syncing} disabled={status === null || !status.signedIn} onClick={() => void syncNow()}>
             Sync now
           </Button>

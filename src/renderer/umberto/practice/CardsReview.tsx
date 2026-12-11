@@ -3,11 +3,12 @@ import type { QuizCardView, QuizSession } from '../../../shared/plans'
 import { ANSWER_BUTTONS, dueIn, pdfTitle, shuffledChoices } from '../../plans/model'
 import { messageOf } from '../../plans/hooks'
 import { Button, EmptyState, ErrorState, Skeleton } from '../../ui'
-import './quiz.css'
+import './practice.css'
 
-export interface ReviewProps {
-  /** Limit the session to one PDF. */
-  path?: string
+export interface CardsReviewProps {
+  course: string
+  /** Limit the session to one topic. */
+  topic?: string
   onExit: () => void
 }
 
@@ -18,7 +19,7 @@ function daysUntil(due: string, today: string): number {
 }
 
 /** One review session (FR-UMB-11): question, answer, then how well it went; the card is rescheduled by main (SM-2-like). */
-export function Review({ path, onExit }: ReviewProps) {
+export function CardsReview({ course, topic, onExit }: CardsReviewProps) {
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const [tick, setTick] = useState(0)
   const [index, setIndex] = useState(0)
@@ -30,14 +31,14 @@ export function Review({ path, onExit }: ReviewProps) {
 
   useEffect(() => {
     let active = true
-    window.aos.invoke('plans:quiz-session', path === undefined ? { limit: 30 } : { path, limit: 30 }).then(
+    window.aos.invoke('plans:quiz-session', { course, ...(topic === undefined ? {} : { topic }), limit: 30 }).then(
       (session) => active && setLoad({ state: 'ready', session }),
       (e: unknown) => active && setLoad({ state: 'error', error: messageOf(e) }),
     )
     return () => {
       active = false
     }
-  }, [path, tick])
+  }, [course, topic, tick])
 
   const cards = load.state === 'ready' ? load.session.cards : []
   const card = cards[index]
@@ -64,7 +65,7 @@ export function Review({ path, onExit }: ReviewProps) {
   if (load.state === 'loading') return <Skeleton height="14rem" />
   if (load.state === 'error') return <ErrorState title="The review did not load." detail={load.error} onRetry={() => setTick((n) => n + 1)} />
   if (cards.length === 0) {
-    return <EmptyState title="Nothing is due. Questions come back when their time is up." actionLabel="Back to the quiz" onAction={onExit} />
+    return <EmptyState title="Nothing is due. Questions come back when their time is up." actionLabel="Back to the subject" onAction={onExit} />
   }
 
   if (!card) {
@@ -91,7 +92,7 @@ export function Review({ path, onExit }: ReviewProps) {
             </Button>
           ) : null}
           <Button variant={load.session.dueCount > cards.length ? 'secondary' : 'primary'} onClick={onExit}>
-            Back to the quiz
+            Back to the subject
           </Button>
         </div>
       </section>

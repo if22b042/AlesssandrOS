@@ -2,16 +2,10 @@
  * nav: left dock · signature: the night clock and the day line · states: loading, empty, error, full
  * axes: dark/grotesk-sans/cool · posture: committed · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, the dock plus one huge numeral is a known night-instrument shape; scale of the clock and the real day line carry it instead of tiles */
-/* Umberto quiz: due count, review session, exam review blocks. Tokens only; transform and opacity only. */
+/* Umberto practice: cards, quiz, mock exam, teach-back. Tokens only; transform and opacity only. */
 
-.qz { gap: var(--space-xl); }
-.qz-hero { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-lg); padding: var(--space-lg) 0; border-top: var(--rule-hair) solid var(--color-rule); border-bottom: var(--rule-hair) solid var(--color-rule); }
-.qz-figure { font-size: clamp(4rem, 12vw, 9rem); font-stretch: var(--display-stretch); font-weight: var(--display-weight); letter-spacing: var(--tracking-display); line-height: 1; font-variant-numeric: tabular-nums; }
-.qz-hero-text { display: grid; gap: var(--space-3xs); flex: 1 1 10rem; }
 .qz-lead { font-size: var(--text-xl); }
 .qz-hint { font-size: var(--text-sm); color: var(--color-muted); }
-.qz-section { display: grid; gap: var(--space-md); align-content: start; min-width: 0; }
-.qz-h2 { font-size: var(--text-xl); font-stretch: var(--display-stretch); font-weight: var(--display-weight); letter-spacing: var(--tracking-display); }
 .qz-title { font-size: var(--text-2xl); font-stretch: var(--display-stretch); font-weight: var(--display-weight); letter-spacing: var(--tracking-display); }
 .qz-row { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
 
@@ -33,6 +27,22 @@
 .qz-choice:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .qz-reveal { display: grid; gap: var(--space-sm); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
 .qz-answer { font-size: var(--text-xl); overflow-wrap: anywhere; }
+
+/* Open answers, mock, teach-back, chat */
+.qz-answer-box { display: grid; gap: var(--space-xs); }
+.qz-textarea { width: 100%; min-height: 9rem; padding: var(--space-sm); background: var(--color-paper-2); color: var(--color-ink); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); font: inherit; line-height: 1.5; resize: vertical; }
+.qz-textarea:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.qz-textarea:read-only { color: var(--color-ink-2); }
+.qz-score { font-size: var(--text-xl); font-weight: 600; font-variant-numeric: tabular-nums; }
+.qz-bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); padding: var(--space-sm) 0; background: var(--color-paper); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.qz-clock { font-size: var(--text-2xl); font-weight: 600; font-variant-numeric: tabular-nums; }
+.qz-item { display: grid; gap: var(--space-sm); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
+.qz-item h3 { font-size: var(--text-section); overflow-wrap: anywhere; }
+.qz-turns { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-sm); }
+.qz-turn { max-width: 38rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.qz-turn[data-role="user"] { justify-self: end; padding: var(--space-xs) var(--space-md); background: var(--color-paper-3); border-radius: var(--radius-card); }
+.qz-scope { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); padding: var(--space-sm) var(--space-md); border: var(--rule-hair) solid var(--color-accent); border-radius: var(--radius-card); }
+.qz-scope p { flex: 1 1 16rem; margin: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .qz-choice:active:not(:disabled) { transform: none; }
