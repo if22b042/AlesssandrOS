@@ -79,7 +79,7 @@ export async function previewStudy(env: PlansEnv, req: Extract<PlanPreviewReques
     ...(goal ? [{ source: 'goal' as const, text: `Goal: ${goal.title}` }] : []),
     // The study guide's judgement (Umberto): how much to plan and what needs the extra time.
     ...(req.guide
-      ? [{ source: 'uni-study' as const, text: `Plan about ${req.guide.hours} hours in total for this ${req.guide.toughness} exam.${req.guide.weak.length > 0 ? ` Give extra time to: ${req.guide.weak.join(', ')}.` : ''}` }]
+      ? [{ source: 'course-material' as const, text: `Plan about ${req.guide.hours} hours in total for this ${req.guide.toughness} exam.${req.guide.weak.length > 0 ? ` Give extra time to: ${req.guide.weak.join(', ')}.` : ''}` }]
       : []),
     { source: 'milestone', text: `Exam: ${milestone.title} on ${examDate}` },
     { source: 'course-material', text: `Course material (PDF files):\n${files.map((f) => `- ${f.name}`).join('\n') || '(none listed)'}` },

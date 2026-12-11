@@ -1,0 +1,17 @@
+/* Umberto home, grade position and review page. Tokens only. */
+.hm { display: grid; gap: var(--space-xl); align-content: start; min-width: 0; }
+.hm-exams { list-style: none; margin: 0; padding: 0; }
+.hm-exam { display: grid; gap: var(--space-xs); padding: var(--space-md) 0; border-top: var(--rule-hair) solid var(--color-rule); }
+.hm-exam:last-child { border-bottom: var(--rule-hair) solid var(--color-rule); }
+.hm-exam-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-sm); }
+.hm-exam-head h3 { font-size: var(--text-section); font-weight: 600; overflow-wrap: anywhere; }
+.hm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); font-variant-numeric: tabular-nums; }
+.hm-bar progress { appearance: none; width: min(20rem, 100%); height: 8px; border: 0; border-radius: var(--radius-pill); overflow: hidden; background: var(--color-paper-3); }
+.hm-bar progress::-webkit-progress-bar { background: var(--color-paper-3); }
+.hm-bar progress::-webkit-progress-value { background: var(--color-accent); }
+.hm p { margin: 0; max-width: 70ch; }
+.hm-grid { display: grid; gap: var(--space-2xs); }
+.hm-comp { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-sm); padding: var(--space-xs) 0; border-top: var(--rule-hair) solid var(--color-rule); }
+.hm-comp label { display: grid; gap: var(--space-3xs); font-size: var(--text-sm); color: var(--color-ink-2); }
+.hm-comp input[type="number"] { width: 6rem; }
+.hm-comp select { min-height: 44px; }

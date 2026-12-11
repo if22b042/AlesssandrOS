@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import type { ExamView, SubjectSummary, SubjectView, TopicView, UniFile } from '../../main/umberto/types'
+import type { ExamView, GuideExam, SubjectSummary, SubjectView, TopicView, UniFile } from '../../main/umberto/types'
 import { viennaDate } from '../../shared/plans/clock'
 import { Button, EmptyState, ErrorState, Skeleton } from '../ui'
 import { Markdown } from './ClaudeColumn'
@@ -10,6 +10,9 @@ import { digestWord, examCountdown, fileFromPath, nextExam, recalledSubject, rem
 import { ActivityView } from './practice/ActivityView'
 import { PracticeSection } from './practice/PracticeSection'
 import type { Activity } from './practice/practiceModel'
+import { GradePosition } from './home/GradePosition'
+import { HoursBar } from './home/HoursBar'
+import { printSheet } from './printSheet'
 import './subject.css'
 
 export interface SubjectPageProps {
@@ -18,13 +21,14 @@ export interface SubjectPageProps {
   /** Called after something changed that the switcher shows (an exam date). */
   onChanged?: () => void
   refreshKey?: number
+  onReview?: (course: string, milestoneId: string) => void
 }
 
 const today = (): string => viennaDate(Date.now())
 const baseName = (path: string): string => path.split('/').pop() ?? path
 
 /** Current-semester subjects with a switcher; the last chosen one is remembered. */
-export function SubjectsHome({ onOpenFile, onShowLibrary, refreshKey }: Pick<SubjectPageProps, 'onOpenFile' | 'refreshKey'> & { onShowLibrary: () => void }) {
+export function SubjectsHome({ onOpenFile, onReview, onHome, refreshKey }: Pick<SubjectPageProps, 'onOpenFile' | 'onReview' | 'refreshKey'> & { onHome: () => void }) {
   const { load, reload } = useSubjects(refreshKey ?? 0)
   const [chosen, setChosen] = useState<string | null>(() => recalledSubject(localStorage))
 
@@ -46,7 +50,7 @@ export function SubjectsHome({ onOpenFile, onShowLibrary, refreshKey }: Pick<Sub
   return (
     <div className="sj">
       {current === null ? (
-        <EmptyState title="No subjects in this semester yet. Sync with Moodle, or look through the library." actionLabel="Open the library" onAction={onShowLibrary} />
+        <EmptyState title="No subjects in this semester yet." actionLabel="Back to home" onAction={onHome} />
       ) : (
         <nav className="sj-switch" aria-label="Subjects">
           {subjects.map((s) => {
@@ -69,17 +73,17 @@ export function SubjectsHome({ onOpenFile, onShowLibrary, refreshKey }: Pick<Sub
           })}
         </nav>
       )}
-      {current !== null ? <SubjectPage key={current.course} course={current.course} onOpenFile={onOpenFile} onChanged={reload} refreshKey={refreshKey} /> : null}
+      {current !== null ? <SubjectPage key={current.course} course={current.course} onOpenFile={onOpenFile} onChanged={reload} refreshKey={refreshKey} onReview={onReview} /> : null}
       <p className="sj-older">
-        <Button variant="quiet" onClick={onShowLibrary}>
-          Older semesters and collections
+        <Button variant="quiet" onClick={onHome}>
+          Back to home
         </Button>
       </p>
     </div>
   )
 }
 
-export function SubjectPage({ course, onOpenFile, onChanged, refreshKey = 0 }: SubjectPageProps) {
+export function SubjectPage({ course, onOpenFile, onChanged, onReview, refreshKey = 0 }: SubjectPageProps) {
   const [nonce, setNonce] = useState(0)
   const { load, reload } = useSubject(course, nonce + refreshKey)
   const [activity, setActivity] = useState<Activity | null>(null)
@@ -118,6 +122,11 @@ export function SubjectPage({ course, onOpenFile, onChanged, refreshKey = 0 }: S
   return (
     <article className="sj-page" aria-label={subject.name}>
       <Header subject={subject} onAdded={() => { changed(); onChanged?.() }} />
+      <ExamHours course={course} nonce={nonce} onReview={onReview} />
+      <section className="sj-section" aria-labelledby="sj-grade-h">
+        <h2 id="sj-grade-h">What you need</h2>
+        <GradePosition course={course} />
+      </section>
       <Topics subject={subject} onOpen={open} onStart={setActivity} />
       <PracticeSection subject={subject} onStart={setActivity} onChanged={changed} />
       <Lectures subject={subject} onOpen={open} />
@@ -349,13 +358,6 @@ function Lectures({ subject, onOpen }: { subject: SubjectView; onOpen: (path: st
   )
 }
 
-/** Marks the page for the print CSS, prints, and clears the mark when the dialog closes. */
-function printSheet(): void {
-  document.body.classList.add('printing-sheet')
-  window.addEventListener('afterprint', () => document.body.classList.remove('printing-sheet'), { once: true })
-  window.print()
-}
-
 function Sheet({ subject, onUpdated }: { subject: SubjectView; onUpdated: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -407,5 +409,31 @@ function Sheet({ subject, onUpdated }: { subject: SubjectView; onUpdated: () => 
         </div>
       )}
     </section>
+  )
+}
+
+/** Hours done against hours deserved for this subject's next exam, with its review page. */
+function ExamHours({ course, nonce, onReview }: { course: string; nonce: number; onReview?: SubjectPageProps['onReview'] }) {
+  const [exam, setExam] = useState<GuideExam | null>(null)
+  useEffect(() => {
+    let active = true
+    window.aos.invoke('umberto:guide').then(
+      (g) => active && setExam(g.exams.filter((e) => e.course === course).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null),
+      () => {},
+    )
+    return () => {
+      active = false
+    }
+  }, [course, nonce])
+  if (exam === null) return null
+  return (
+    <div className="umb-row">
+      <HoursBar done={exam.doneHours} deserved={exam.hours} />
+      {onReview ? (
+        <Button variant="secondary" onClick={() => onReview(course, exam.milestoneId)}>
+          Review page
+        </Button>
+      ) : null}
+    </div>
   )
 }

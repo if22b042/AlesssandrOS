@@ -3,6 +3,7 @@ import type { TeachRecord } from '../../../main/umberto/types'
 import { Button, Skeleton } from '../../ui'
 import { Markdown } from '../ClaudeColumn'
 import { errorMessage } from '../hooks'
+import { useStudyTicker } from '../studyTime'
 import './practice.css'
 
 export interface TeachRunProps {
@@ -13,6 +14,7 @@ export interface TeachRunProps {
 
 /** Teach it to Umberto: you explain, Claude plays a smart student who keeps asking. */
 export function TeachRun({ course, topic, onOpen }: TeachRunProps) {
+  useStudyTicker(course, 'teach')
   const [session, setSession] = useState<TeachRecord | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [text, setText] = useState('')

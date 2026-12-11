@@ -7,11 +7,20 @@ import { lastSyncText } from './model'
 import { Reader } from './Reader'
 import { SignIn } from './SignIn'
 import { SubjectsHome } from './SubjectPage'
+import { viennaDate } from '../../shared/plans/clock'
+import { Home } from './home/Home'
+import { ReviewPage } from './home/ReviewPage'
+import { CardsReview } from './practice/CardsReview'
+import { fileFromPath, rememberSubject } from './subjectModel'
 import './umberto.css'
+
+type View = { kind: 'home' } | { kind: 'subject' } | { kind: 'library' } | { kind: 'due' } | { kind: 'review'; course: string; milestoneId: string }
+
+const today = (): string => viennaDate(Date.now())
 
 export function Umberto() {
   const [open, setOpen] = useState<{ file: UniFile; page?: number } | null>(null)
-  const [library, setLibrary] = useState(false)
+  const [view, setView] = useState<View>({ kind: 'home' })
   const courses = useCourses()
   const moodle = useMoodle()
   const [syncBusy, setSyncBusy] = useState(false)
@@ -61,6 +70,9 @@ export function Umberto() {
     )
   }
 
+  const review = (course: string, milestoneId: string): void => setView({ kind: 'review', course, milestoneId })
+  const openPath = (path: string, page?: number): void => setOpen({ file: fileFromPath(path), page })
+
   const signedOut = status !== null && !status.signedIn
   const expired = status !== null && status.signedIn && /sign in again|not signed in/i.test(status.lastError ?? '')
 
@@ -93,15 +105,34 @@ export function Umberto() {
         </p>
       ) : null}
 
-      {library ? (
-        <>
-          <Button variant="quiet" onClick={() => setLibrary(false)}>
-            Back to subjects
+      {view.kind !== 'home' && view.kind !== 'subject' ? (
+        <p>
+          <Button variant="quiet" onClick={() => setView({ kind: 'home' })}>
+            Back to home
           </Button>
-          <Library courses={courses.load} onReloadCourses={courses.reload} refreshKey={refreshKey} onOpen={(file) => setOpen({ file })} onSync={() => void syncNow()} syncing={syncing} />
-        </>
+        </p>
+      ) : null}
+      {view.kind === 'library' ? (
+        <Library courses={courses.load} onReloadCourses={courses.reload} refreshKey={refreshKey} onOpen={(file) => setOpen({ file })} onSync={() => void syncNow()} syncing={syncing} />
+      ) : view.kind === 'subject' ? (
+        <SubjectsHome refreshKey={refreshKey} onOpenFile={(file, page) => setOpen({ file, page })} onReview={review} onHome={() => setView({ kind: 'home' })} />
+      ) : view.kind === 'review' ? (
+        <ReviewPage course={view.course} milestoneId={view.milestoneId} today={today()} onOpen={openPath} />
+      ) : view.kind === 'due' ? (
+        <CardsReview onExit={() => setView({ kind: 'home' })} />
       ) : (
-        <SubjectsHome refreshKey={refreshKey} onOpenFile={(file, page) => setOpen({ file, page })} onShowLibrary={() => setLibrary(true)} />
+        <Home
+          refreshKey={refreshKey}
+          today={today()}
+          onSubject={(course) => {
+            rememberSubject(localStorage, course)
+            setView({ kind: 'subject' })
+          }}
+          onReview={review}
+          onOpen={openPath}
+          onDue={() => setView({ kind: 'due' })}
+          onShowLibrary={() => setView({ kind: 'library' })}
+        />
       )}
     </section>
   )

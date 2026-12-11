@@ -3,6 +3,7 @@ import type { ChatTurn, PracticeGoResult } from '../../../main/umberto/types'
 import type { Scope } from '../../../shared/umberto'
 import { Button } from '../../ui'
 import { errorMessage } from '../hooks'
+import { useStudyTicker } from '../studyTime'
 import './practice.css'
 
 /** Say what you want; Umberto answers with one line saying what it will make, and nothing is made until Go. */
@@ -12,6 +13,9 @@ export function PracticeChat({ course, onMade }: { course: string; onMade: (resu
   const [pending, setPending] = useState<{ scope: Scope; line: string; text: string } | null>(null)
   const [busy, setBusy] = useState<'scope' | 'go' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Reading the subject page is not practice: time counts once something was asked.
+  const [used, setUsed] = useState(false)
+  useStudyTicker(used ? course : null, 'practice')
 
   const refresh = (): Promise<void> => window.aos.invoke('umberto:practice-chat', { course }).then(setTurns, () => {})
   useEffect(() => {
@@ -19,6 +23,7 @@ export function PracticeChat({ course, onMade }: { course: string; onMade: (resu
   }, [course]) // eslint-disable-line react-hooks/exhaustive-deps -- `refresh` only depends on the course
 
   async function plan(request: string, kind?: Scope['kind']): Promise<void> {
+    setUsed(true)
     setBusy('scope')
     setError(null)
     try {

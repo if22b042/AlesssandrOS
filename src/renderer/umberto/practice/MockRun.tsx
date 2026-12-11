@@ -6,6 +6,7 @@ import { Markdown } from '../ClaudeColumn'
 import { errorMessage } from '../hooks'
 import { Feedback } from './Feedback'
 import { clock } from './practiceModel'
+import { useStudyTicker } from '../studyTime'
 import './practice.css'
 
 export interface MockRunProps {
@@ -16,6 +17,7 @@ export interface MockRunProps {
 
 /** A timed mock exam: pause and resume, answers saved as you go, graded on the Austrian scale when finished. */
 export function MockRun({ course, id, onOpen }: MockRunProps) {
+  useStudyTicker(course, 'mock')
   const [mock, setMock] = useState<MockRecord | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [texts, setTexts] = useState<Record<string, string>>({})

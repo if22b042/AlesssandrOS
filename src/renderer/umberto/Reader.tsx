@@ -3,6 +3,8 @@ import type { PdfNote, UniFile } from '../../main/umberto/types'
 import { Button, ErrorState, Segmented, Skeleton } from '../ui'
 import { ClaudeColumn } from './ClaudeColumn'
 import { errorMessage, type Load } from './hooks'
+import { courseOf } from './claudeModel'
+import { useStudyTicker } from './studyTime'
 import { clampPage, matchPages, stepZoom, windowTitle } from './model'
 import { NotesColumn } from './NotesColumn'
 import { pdfjs, type PDFDocumentProxy } from './pdf'
@@ -17,6 +19,7 @@ export interface ReaderProps {
 }
 
 export function Reader({ file, startPage, onClose }: ReaderProps) {
+  useStudyTicker(courseOf(file.path), 'reader')
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)

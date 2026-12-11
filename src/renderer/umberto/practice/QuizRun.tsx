@@ -4,6 +4,7 @@ import { Button, ErrorState, Skeleton } from '../../ui'
 import { Markdown } from '../ClaudeColumn'
 import { errorMessage } from '../hooks'
 import { Feedback } from './Feedback'
+import { useStudyTicker } from '../studyTime'
 import './practice.css'
 
 export interface QuizRunProps {
@@ -15,6 +16,7 @@ export interface QuizRunProps {
 
 /** Open questions, one at a time: answer in your own words, then see what was right and what was missing. */
 export function QuizRun({ course, id, onOpen, onExit }: QuizRunProps) {
+  useStudyTicker(course, 'quiz')
   const [quiz, setQuiz] = useState<QuizRecord | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [index, setIndex] = useState(0)

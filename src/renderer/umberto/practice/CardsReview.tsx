@@ -3,10 +3,12 @@ import type { QuizCardView, QuizSession } from '../../../shared/plans'
 import { ANSWER_BUTTONS, dueIn, pdfTitle, shuffledChoices } from '../../plans/model'
 import { messageOf } from '../../plans/hooks'
 import { Button, EmptyState, ErrorState, Skeleton } from '../../ui'
+import { useStudyTicker } from '../studyTime'
 import './practice.css'
 
 export interface CardsReviewProps {
-  course: string
+  /** Without a course the session takes what is due across all subjects. */
+  course?: string
   /** Limit the session to one topic. */
   topic?: string
   onExit: () => void
@@ -31,7 +33,7 @@ export function CardsReview({ course, topic, onExit }: CardsReviewProps) {
 
   useEffect(() => {
     let active = true
-    window.aos.invoke('plans:quiz-session', { course, ...(topic === undefined ? {} : { topic }), limit: 30 }).then(
+    window.aos.invoke('plans:quiz-session', { ...(course === undefined ? {} : { course }), ...(topic === undefined ? {} : { topic }), limit: 30 }).then(
       (session) => active && setLoad({ state: 'ready', session }),
       (e: unknown) => active && setLoad({ state: 'error', error: messageOf(e) }),
     )
@@ -42,6 +44,7 @@ export function CardsReview({ course, topic, onExit }: CardsReviewProps) {
 
   const cards = load.state === 'ready' ? load.session.cards : []
   const card = cards[index]
+  useStudyTicker(course ?? (card ? card.pdfPath.split('/').slice(0, 2).join('/') : null), 'practice')
   const choices = useMemo(() => (card?.choices ? shuffledChoices(card.choices, card.id) : null), [card])
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date())
 
@@ -65,7 +68,7 @@ export function CardsReview({ course, topic, onExit }: CardsReviewProps) {
   if (load.state === 'loading') return <Skeleton height="14rem" />
   if (load.state === 'error') return <ErrorState title="The review did not load." detail={load.error} onRetry={() => setTick((n) => n + 1)} />
   if (cards.length === 0) {
-    return <EmptyState title="Nothing is due. Questions come back when their time is up." actionLabel="Back to the subject" onAction={onExit} />
+    return <EmptyState title="Nothing is due. Questions come back when their time is up." actionLabel="Done" onAction={onExit} />
   }
 
   if (!card) {
@@ -92,7 +95,7 @@ export function CardsReview({ course, topic, onExit }: CardsReviewProps) {
             </Button>
           ) : null}
           <Button variant={load.session.dueCount > cards.length ? 'secondary' : 'primary'} onClick={onExit}>
-            Back to the subject
+            Done
           </Button>
         </div>
       </section>
