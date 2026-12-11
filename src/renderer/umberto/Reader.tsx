@@ -3,6 +3,8 @@ import type { PdfNote, UniFile } from '../../main/umberto/types'
 import { Button, ErrorState, Segmented, Skeleton } from '../ui'
 import { ClaudeColumn } from './ClaudeColumn'
 import { errorMessage, type Load } from './hooks'
+import { courseOf } from './claudeModel'
+import { useStudyTicker } from './studyTime'
 import { clampPage, matchPages, stepZoom, windowTitle } from './model'
 import { NotesColumn } from './NotesColumn'
 import { pdfjs, type PDFDocumentProxy } from './pdf'
@@ -11,10 +13,13 @@ type Outline = Awaited<ReturnType<PDFDocumentProxy['getOutline']>>
 
 export interface ReaderProps {
   file: UniFile
+  /** Opens at this page instead of the remembered one. */
+  startPage?: number
   onClose: () => void
 }
 
-export function Reader({ file, onClose }: ReaderProps) {
+export function Reader({ file, startPage, onClose }: ReaderProps) {
+  useStudyTicker(courseOf(file.path), 'reader')
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -39,6 +44,9 @@ export function Reader({ file, onClose }: ReaderProps) {
   const texts = useRef<string[] | null>(null)
   const positionReady = useRef(false)
   const activeQuery = useRef('')
+  const firstPage = useRef(startPage)
+  // Opening at a given page must not replace the remembered position until the user moves.
+  const moved = useRef(startPage === undefined)
 
   const count = doc?.numPages ?? 0
 
@@ -68,7 +76,7 @@ export function Reader({ file, onClose }: ReaderProps) {
           return
         }
         opened = loaded
-        const start = clampPage(pos.page, loaded.numPages)
+        const start = clampPage(firstPage.current ?? pos.page, loaded.numPages)
         setPage(start)
         setPageInput(String(start))
         if (pos.zoom !== undefined) setZoom(pos.zoom)
@@ -107,10 +115,17 @@ export function Reader({ file, onClose }: ReaderProps) {
 
   // Remember the last page and zoom.
   useEffect(() => {
-    if (!positionReady.current || doc === null) return
+    if (!positionReady.current || doc === null || !moved.current) return
     const t = window.setTimeout(() => void window.aos.invoke('umberto:position', { path: file.path, page, zoom }).catch(() => undefined), 400)
     return () => window.clearTimeout(t)
   }, [doc, page, zoom, file.path])
+
+  // A page that stays shown for 3 s counts as seen (evidence for the subject page).
+  useEffect(() => {
+    if (!positionReady.current || doc === null) return
+    const t = window.setTimeout(() => void window.aos.invoke('umberto:page-seen', { path: file.path, page }).catch(() => undefined), 3000)
+    return () => window.clearTimeout(t)
+  }, [doc, page, file.path])
 
   // Draw the page and its text layer.
   useEffect(() => {
@@ -159,6 +174,7 @@ export function Reader({ file, onClose }: ReaderProps) {
   const goTo = useCallback(
     (n: number) => {
       const next = clampPage(n, count)
+      moved.current = true
       setPage(next)
       setPageInput(String(next))
       setSelection('')

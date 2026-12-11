@@ -25,7 +25,13 @@ export type { PlansEnv } from './env'
 
 const id = z.string().min(1).max(80)
 const previewSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('study'), goalId: id, milestoneId: id, courseId: z.string().min(1).max(200).optional() }),
+  z.strictObject({
+    kind: z.literal('study'),
+    goalId: id.optional(),
+    milestoneId: id,
+    courseId: z.string().min(1).max(200).optional(),
+    guide: z.strictObject({ hours: z.number().positive().max(500), weak: z.array(z.string().max(120)).max(10), toughness: z.enum(['easy', 'medium', 'hard']) }).optional(),
+  }),
   z.strictObject({
     kind: z.literal('training'),
     goalId: id,
@@ -42,7 +48,7 @@ const videosSchema = z.strictObject({ goalId: id.optional() }).optional()
 const refreshSchema = z.strictObject({ goalId: id, count: z.number().int().min(1).max(10).optional() })
 const feedbackSchema = z.strictObject({ id, feedback: z.enum(['watched', 'too-easy', 'too-hard', 'not-useful']).nullable() })
 const pathSchema = z.strictObject({ path: z.string().min(1).max(500) })
-const sessionSchema = z.strictObject({ path: z.string().min(1).max(500).optional(), course: z.string().min(1).max(200).optional(), limit: z.number().int().min(1).max(100).optional() }).optional()
+const sessionSchema = z.strictObject({ path: z.string().min(1).max(500).optional(), course: z.string().min(1).max(200).optional(), topic: z.string().min(1).max(200).optional(), limit: z.number().int().min(1).max(100).optional() }).optional()
 const answerSchema = z.strictObject({ id, grade: z.number().int().min(0).max(5) })
 const milestoneSchema = z.strictObject({ milestoneId: id })
 const weekSchema = z.strictObject({ weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).optional()

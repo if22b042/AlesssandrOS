@@ -10,6 +10,7 @@ import type { StudyEnv } from './digest'
 import { parseDigest } from './digest-format'
 import { briefPathFor, studyDirFor } from './paths'
 import { BRIEF_INSTRUCTION } from './prompts'
+import { readExamText } from './records'
 
 export interface Topic {
   id: string
@@ -26,6 +27,8 @@ export interface Brief {
   /** Filled in step 2. */
   examInfo: string
   topics: Topic[]
+  /** Old topic id -> the id it merged into (evidence logged against the old id still counts). */
+  aliases: Record<string, string>
   connections: string
   weak: string[]
   mistakes: string
@@ -45,8 +48,9 @@ const newId = (): string => 't_' + Array.from({ length: 8 }, () => ID_CHARS[rand
 /**
  * Maps the new topic list onto the old one so ids stay stable: an answer item keeps its own old `id`, else takes the
  * first unused old id of `from`, else (new topic, or the second part of a split) gets a fresh id.
+ * `merged` maps every old id that an item lists in `from` but that no item claimed to the id that item got.
  */
-export function applyTopicMap(old: Topic[], answer: TopicAnswer[]): Topic[] {
+export function applyTopicMap(old: Topic[], answer: TopicAnswer[]): { topics: Topic[]; merged: Record<string, string> } {
   const known = new Set(old.map((t) => t.id))
   const used = new Set<string>()
   const claim = (id: string | undefined): string | undefined => {
@@ -54,7 +58,7 @@ export function applyTopicMap(old: Topic[], answer: TopicAnswer[]): Topic[] {
     used.add(id)
     return id
   }
-  return answer.map((a) => {
+  const topics = answer.map((a) => {
     let id = claim(a.id)
     for (const f of a.from ?? []) {
       if (id !== undefined) break
@@ -67,6 +71,13 @@ export function applyTopicMap(old: Topic[], answer: TopicAnswer[]): Topic[] {
     }
     return { id, title: a.title, summary: a.summary, pages: a.pages }
   })
+  const merged: Record<string, string> = {}
+  answer.forEach((a, i) => {
+    const id = topics[i]?.id
+    if (id === undefined) return
+    for (const f of a.from ?? []) if (known.has(f) && !used.has(f) && f !== id) merged[f] = id
+  })
+  return { topics, merged }
 }
 
 const topicSchema = z.object({
@@ -78,6 +89,7 @@ const topicSchema = z.object({
 const dataSchema = z.object({
   examInfo: z.string(),
   topics: z.array(topicSchema),
+  aliases: z.record(z.string(), z.string()).default({}),
   connections: z.string(),
   weak: z.array(z.string()),
   mistakes: z.string(),
@@ -229,7 +241,7 @@ async function corruptPath(abs: string, now: Date): Promise<string> {
   }
 }
 
-const emptyBrief = (course: string, made: string): Brief => ({ course, made, examInfo: '', topics: [], connections: '', weak: [], mistakes: '' })
+const emptyBrief = (course: string, made: string): Brief => ({ course, made, examInfo: '', topics: [], aliases: {}, connections: '', weak: [], mistakes: '' })
 
 /**
  * Rebuilds the topic list from all lecture digests of the course (one `umberto-brief` call) and stores `brief.md`.
@@ -258,7 +270,17 @@ export async function updateBrief(env: StudyEnv, courseId: string): Promise<Brie
   const answer = parseAnswer(res.output ?? '', new Set(lecs.map((l) => l.file)))
   if (answer.topics.length === 0) return base
 
-  const next: Brief = { ...base, made, topics: applyTopicMap(base.topics, answer.topics), connections: answer.connections ?? base.connections }
+  const mapped = applyTopicMap(base.topics, answer.topics)
+  const examText = await readExamText(env.dataRoot, courseId)
+  const next: Brief = {
+    ...base,
+    made,
+    topics: mapped.topics,
+    aliases: { ...base.aliases, ...mapped.merged },
+    connections: answer.connections ?? base.connections,
+    // A mirror of exam-info.md (its own file), refreshed here; the brief is never the place the text is saved.
+    examInfo: examText ?? base.examInfo,
+  }
   if (exam === undefined) delete next.exam
   else next.exam = exam
   const abs = resolveInUni(env.dataRoot, briefPathFor(courseId))
@@ -273,6 +295,8 @@ export interface BriefUpdaterOptions {
   delayMs?: number
   setTimer?: (fn: () => void, ms: number) => unknown
   clearTimer?: (handle: unknown) => void
+  /** Called after each finished update with the course and its brief, inside the course's chain (runs never overlap); errors (sync or async) are swallowed. */
+  onUpdated?: (course: string, brief: Brief) => void | Promise<void>
 }
 
 /** Updates a course's brief once its digests have been quiet for `delayMs` (default 2 minutes). Failures are swallowed. */
@@ -298,7 +322,16 @@ export function createBriefUpdater(env: StudyEnv, opts: BriefUpdaterOptions = {}
         setTimer(() => {
           timers.delete(course)
           const prev = running.get(course) ?? Promise.resolve()
-          const run = prev.then(() => updateBrief(env, course)).catch(() => undefined)
+          const run = prev
+            .then(async () => {
+              const brief = await updateBrief(env, course)
+              try {
+                await opts.onUpdated?.(course, brief)
+              } catch {
+                /* a hook never breaks the updater */
+              }
+            })
+            .catch(() => undefined)
           running.set(course, run)
           void run.finally(() => {
             if (running.get(course) === run) running.delete(course)

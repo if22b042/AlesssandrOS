@@ -1,22 +1,26 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { UniFile } from '../../main/umberto/types'
 import { Button, ErrorState } from '../ui'
 import { useCourses, useMoodle } from './hooks'
 import { Library } from './Library'
 import { lastSyncText } from './model'
-import { isQuizHash, Quiz, QUIZ_HASH } from './quiz'
 import { Reader } from './Reader'
 import { SignIn } from './SignIn'
+import { SubjectsHome } from './SubjectPage'
+import { viennaDate } from '../../shared/plans/clock'
+import { Home } from './home/Home'
+import { ReviewPage } from './home/ReviewPage'
+import { CardsReview } from './practice/CardsReview'
+import { fileFromPath, rememberSubject } from './subjectModel'
 import './umberto.css'
 
-function subscribeHash(callback: () => void): () => void {
-  window.addEventListener('hashchange', callback)
-  return () => window.removeEventListener('hashchange', callback)
-}
+type View = { kind: 'home' } | { kind: 'subject' } | { kind: 'library' } | { kind: 'due' } | { kind: 'review'; course: string; milestoneId: string }
+
+const today = (): string => viennaDate(Date.now())
 
 export function Umberto() {
-  const hash = useSyncExternalStore(subscribeHash, () => window.location.hash)
-  const [open, setOpen] = useState<UniFile | null>(null)
+  const [open, setOpen] = useState<{ file: UniFile; page?: number } | null>(null)
+  const [view, setView] = useState<View>({ kind: 'home' })
   const courses = useCourses()
   const moodle = useMoodle()
   const [syncBusy, setSyncBusy] = useState(false)
@@ -49,14 +53,13 @@ export function Umberto() {
     }
   }
 
-  if (isQuizHash(hash)) return <Quiz />
-
   if (open !== null) {
     return (
       <div className="screen-body umberto">
         <Reader
-          key={open.path}
-          file={open}
+          key={open.file.path}
+          file={open.file}
+          startPage={open.page}
           onClose={() => {
             setOpen(null)
             courses.reload()
@@ -66,6 +69,9 @@ export function Umberto() {
       </div>
     )
   }
+
+  const review = (course: string, milestoneId: string): void => setView({ kind: 'review', course, milestoneId })
+  const openPath = (path: string, page?: number): void => setOpen({ file: fileFromPath(path), page })
 
   const signedOut = status !== null && !status.signedIn
   const expired = status !== null && status.signedIn && /sign in again|not signed in/i.test(status.lastError ?? '')
@@ -78,9 +84,6 @@ export function Umberto() {
           <p className="screen-sub">{status === null ? 'University' : status.signedIn ? lastSyncText(status.lastRun, new Date()) : 'Not signed in to Moodle'}</p>
         </div>
         <div className="umb-row">
-          <Button variant="secondary" onClick={() => (window.location.hash = QUIZ_HASH)}>
-            Quiz
-          </Button>
           <Button variant="secondary" busy={syncing} disabled={status === null || !status.signedIn} onClick={() => void syncNow()}>
             Sync now
           </Button>
@@ -102,7 +105,35 @@ export function Umberto() {
         </p>
       ) : null}
 
-      <Library courses={courses.load} onReloadCourses={courses.reload} refreshKey={refreshKey} onOpen={setOpen} onSync={() => void syncNow()} syncing={syncing} />
+      {view.kind !== 'home' && view.kind !== 'subject' ? (
+        <p>
+          <Button variant="quiet" onClick={() => setView({ kind: 'home' })}>
+            Back to home
+          </Button>
+        </p>
+      ) : null}
+      {view.kind === 'library' ? (
+        <Library courses={courses.load} onReloadCourses={courses.reload} refreshKey={refreshKey} onOpen={(file) => setOpen({ file })} onSync={() => void syncNow()} syncing={syncing} />
+      ) : view.kind === 'subject' ? (
+        <SubjectsHome refreshKey={refreshKey} onOpenFile={(file, page) => setOpen({ file, page })} onReview={review} onHome={() => setView({ kind: 'home' })} />
+      ) : view.kind === 'review' ? (
+        <ReviewPage course={view.course} milestoneId={view.milestoneId} today={today()} onOpen={openPath} />
+      ) : view.kind === 'due' ? (
+        <CardsReview onExit={() => setView({ kind: 'home' })} />
+      ) : (
+        <Home
+          refreshKey={refreshKey}
+          today={today()}
+          onSubject={(course) => {
+            rememberSubject(localStorage, course)
+            setView({ kind: 'subject' })
+          }}
+          onReview={review}
+          onOpen={openPath}
+          onDue={() => setView({ kind: 'due' })}
+          onShowLibrary={() => setView({ kind: 'library' })}
+        />
+      )}
     </section>
   )
 }

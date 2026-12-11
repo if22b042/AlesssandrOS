@@ -31,7 +31,7 @@ export interface PlanPreviewData {
 }
 
 export type PlanPreviewRequest =
-  | { kind: 'study'; goalId: string; milestoneId: string; courseId?: string }
+  | { kind: 'study'; goalId?: string; milestoneId: string; courseId?: string; guide?: { hours: number; weak: string[]; toughness: string } }
   | { kind: 'training'; goalId: string; raceDate?: string; targetSeconds?: number; distanceKm?: number }
 
 export type PlanPreviewResponse = { ok: true; plan: PlanPreviewData } | { ok: false; message: string; modelAway?: boolean }

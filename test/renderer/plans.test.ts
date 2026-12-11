@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import type { PlanBlockDraft, PlanPreviewData } from '../../src/shared/plans'
-import { isQuizHash } from '../../src/renderer/umberto/quiz/route'
 import { chartGeometry, dueIn, ghostBlocks, gapToTarget, groupByDay, hostOf, lengthLabel, pdfTitle, planHeading, shuffledChoices } from '../../src/renderer/plans/model'
 
 const draft = (id: string, start: string, end: string, title = 'Study'): PlanBlockDraft => ({ id, title, start, end, kind: 'study', outdoor: false, goal: 'g1' })
@@ -71,12 +70,5 @@ describe('videos and quiz helpers', () => {
     expect(shuffledChoices(choices, 'card-1')).toEqual(one)
     expect([...one].sort()).toEqual(choices)
     expect(choices).toEqual(['a', 'b', 'c', 'd'])
-  })
-
-  it('recognises the quiz route', () => {
-    expect(isQuizHash('#umberto/quiz')).toBe(true)
-    expect(isQuizHash('#/umberto/quiz?x=1')).toBe(true)
-    expect(isQuizHash('#umberto')).toBe(false)
-    expect(isQuizHash('#umberto/quizzes')).toBe(false)
   })
 })

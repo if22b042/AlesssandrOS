@@ -48,7 +48,9 @@ import type {
   SuggestResult,
   WeeklyData,
 } from '../../main/rituals/types'
-import type { ChatTurn, CoursesResponse, Depth, PdfNote, PdfPosition, UniFile } from '../../main/umberto/types'
+import type { GradeSetup, Scope, StudySurface } from '../umberto'
+import type { GradesView, Guide, HomeView, ReviewView } from '../../main/umberto/types'
+import type { MockRecord, PracticeGoResult, PracticeList, QuizRecord, TeachRecord, ChatTurn, CoursesResponse, Depth, ExamInfo, ExamView, PdfNote, PdfPosition, SubjectSummary, SubjectView, UniFile } from '../../main/umberto/types'
 import type { FilippoEntry, FilippoHit, FilippoLinks, FilippoRoot } from '../filippo'
 import type { TitoSample, TitoState } from '../../tito/TitoRecorder'
 import type { CategoriesResponse, NudgeAction, NudgeView, RecategoriseRequest, TitoCurrent, TitoSummary } from '../tito'
@@ -183,6 +185,38 @@ export const CHANNELS = {
     lesson: 'umberto:lesson',
     chat: 'umberto:chat',
     studyStatus: 'umberto:study-status',
+    pageSeen: 'umberto:page-seen',
+    examInfo: 'umberto:exam-info',
+    examInfoSave: 'umberto:exam-info-save',
+    examInfoAdd: 'umberto:exam-info-add',
+    examInfoMark: 'umberto:exam-info-mark',
+    examInfoRemove: 'umberto:exam-info-remove',
+    subjects: 'umberto:subjects',
+    subject: 'umberto:subject',
+    topic: 'umberto:topic',
+    sheet: 'umberto:sheet',
+    examAdd: 'umberto:exam-add',
+    studyTick: 'umberto:study-tick',
+    grades: 'umberto:grades',
+    gradesSave: 'umberto:grades-save',
+    guide: 'umberto:guide',
+    guideRefresh: 'umberto:guide-refresh',
+    review: 'umberto:review',
+    home: 'umberto:home',
+    practiceChat: 'umberto:practice-chat',
+    practiceScope: 'umberto:practice-scope',
+    practiceGo: 'umberto:practice-go',
+    practiceList: 'umberto:practice-list',
+    quizGet: 'umberto:quiz-get',
+    quizAnswer: 'umberto:quiz-answer',
+    mockGet: 'umberto:mock-get',
+    mockAnswer: 'umberto:mock-answer',
+    mockPause: 'umberto:mock-pause',
+    mockFinish: 'umberto:mock-finish',
+    gradePending: 'umberto:grade-pending',
+    teachGet: 'umberto:teach-get',
+    teachStart: 'umberto:teach-start',
+    teachTurn: 'umberto:teach-turn',
   },
   rituals: {
     dayReview: 'rituals:day-review',
@@ -362,6 +396,41 @@ export interface IpcContract {
   'umberto:lesson': { request: { path: string; regenerate?: boolean }; response: { markdown: string; made: string; provider: string } }
   'umberto:chat': { request: { course: string }; response: ChatTurn[] }
   'umberto:study-status': { request: undefined; response: { fallback: boolean; digesting: string[] } }
+  /** A PDF page was shown (PDFs only). */
+  'umberto:practice-chat': { request: { course: string }; response: ChatTurn[] }
+  'umberto:practice-scope': { request: { course: string; text: string; kind?: Scope['kind'] }; response: { scope: Scope; line: string } }
+  'umberto:practice-go': { request: { course: string; scope: Scope }; response: PracticeGoResult }
+  'umberto:practice-list': { request: { course: string }; response: PracticeList }
+  'umberto:quiz-get': { request: { course: string; id: string }; response: QuizRecord | null }
+  'umberto:quiz-answer': { request: { course: string; id: string; itemId: string; text: string }; response: QuizRecord }
+  'umberto:mock-get': { request: { course: string; id: string }; response: MockRecord | null }
+  'umberto:mock-answer': { request: { course: string; id: string; itemId: string; text: string; elapsedSec: number }; response: MockRecord }
+  'umberto:mock-pause': { request: { course: string; id: string; elapsedSec: number; paused: boolean }; response: MockRecord }
+  'umberto:mock-finish': { request: { course: string; id: string; elapsedSec: number }; response: MockRecord }
+  'umberto:grade-pending': { request: { course: string; kind: 'quiz' | 'mock'; id: string }; response: QuizRecord | MockRecord }
+  'umberto:teach-get': { request: { course: string; id: string }; response: TeachRecord | null }
+  'umberto:teach-start': { request: { course: string; topic: string }; response: TeachRecord }
+  'umberto:teach-turn': { request: { course: string; id: string; text: string }; response: TeachRecord }
+  'umberto:study-tick': { request: { course: string; surface: StudySurface }; response: void }
+  'umberto:grades': { request: { course: string }; response: GradesView }
+  'umberto:grades-save': { request: { course: string; setup: GradeSetup }; response: GradesView }
+  'umberto:guide': { request: void; response: Guide }
+  'umberto:guide-refresh': { request: void; response: Guide }
+  'umberto:review': { request: { course: string; milestoneId: string }; response: ReviewView }
+  'umberto:home': { request: void; response: HomeView }
+  'umberto:page-seen': { request: { path: string; page: number }; response: void }
+  /** Exam info of a course: the student's text and files; `name` is a bare file name inside the course's exam-info folder. */
+  'umberto:exam-info': { request: { course: string }; response: ExamInfo }
+  'umberto:exam-info-save': { request: { course: string; text: string }; response: ExamInfo }
+  'umberto:exam-info-add': { request: { course: string; name: string; base64: string }; response: ExamInfo }
+  'umberto:exam-info-mark': { request: { course: string; name: string; oldExam: boolean }; response: ExamInfo }
+  'umberto:exam-info-remove': { request: { course: string; name: string }; response: ExamInfo }
+  /** Subject page (Umberto step 2): the current semester's subjects, one subject, a topic explanation, the cheat sheet, a new exam date. */
+  'umberto:subjects': { request: undefined; response: SubjectSummary[] }
+  'umberto:subject': { request: { course: string }; response: SubjectView }
+  'umberto:topic': { request: { course: string; topic: string; regenerate?: boolean }; response: { markdown: string; made: string; provider: string } }
+  'umberto:sheet': { request: { course: string }; response: { made: string; markdown: string; provider: string } }
+  'umberto:exam-add': { request: { course: string; date: string }; response: ExamView }
 
   'rituals:day-review': { request: { date: string; refresh?: boolean }; response: DayReview }
   'rituals:suggest': { request: { date: string }; response: SuggestResult }
@@ -420,7 +489,7 @@ export interface IpcContract {
   'plans:open-video': { request: { id: string }; response: void }
   'plans:quiz-generate': { request: { path: string }; response: QuizGenerateResult }
   /** Due cards (oldest first), optionally of one PDF or course; limit default 20. */
-  'plans:quiz-session': { request: { path?: string; course?: string; limit?: number } | undefined; response: QuizSession }
+  'plans:quiz-session': { request: { path?: string; course?: string; topic?: string; limit?: number } | undefined; response: QuizSession }
   /** grade: 1 again, 3 hard, 4 good, 5 easy (SM-2 quality). */
   'plans:quiz-answer': { request: { id: string; grade: number }; response: QuizCardView | null }
   'plans:quiz-stats': { request: undefined; response: QuizStats }

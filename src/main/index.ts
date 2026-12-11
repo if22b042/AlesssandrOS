@@ -12,7 +12,7 @@ import { handle } from './ipc'
 import { registerRituals } from './rituals'
 import { migrateSettings, registerWiring, type WiringHandle } from './wiring'
 import { startCommand, type CommandHandle } from './command'
-import { createBriefUpdater, createDigestQueue, createStudyEnv, registerStudy, registerUmberto } from './umberto'
+import { createBriefUpdater, createDigestQueue, createStudyEnv, tagCourseCards, makeStarterCards, registerPractice, registerRecords, registerStudy, registerSubject, registerUmberto, withPractice, createGuide, readGrades, registerGuide } from './umberto'
 import { registerPlans } from './plans'
 import { listRegisteredProjects, registerFilippo } from './filippo'
 import { registerShell, startShell, type ShellHandle } from './shell'
@@ -97,8 +97,16 @@ async function start(): Promise<void> {
   })
   registerDataEvents(store, () => shell?.window)
   const studyEnv = createStudyEnv({ dataRoot: root, store, ai, fallbackActive: () => ai.status().fallback.active })
-  const briefs = createBriefUpdater(studyEnv)
+  const practice = { env: studyEnv, store, device }
+  // After a brief update: tag older cards with their topics, then make starter cards for new lectures.
+  const briefs = createBriefUpdater(studyEnv, {
+    onUpdated: async (course, brief) => {
+      await tagCourseCards(store, course, brief)
+      await makeStarterCards(practice, course)
+    },
+  })
   briefUpdater = briefs
+  const guide = createGuide(studyEnv, store)
   const digestQueue = createDigestQueue(studyEnv, { onDone: (pdf) => briefs.digestDone(pdf) })
   wiring = registerWiring({
     handle,
@@ -112,10 +120,17 @@ async function start(): Promise<void> {
     ...(history ? { history } : {}),
     safeStorage,
     openExternal: (url) => electronShell.openExternal(url),
-    afterSync: () => digestQueue.scan(),
+    afterSync: async () => {
+      await digestQueue.scan()
+      guide.afterSync()
+    },
   })
   registerUmberto({ handle, dataRoot: root, openPath: (p) => electronShell.openPath(p) })
-  registerStudy({ handle, env: studyEnv, queue: digestQueue, aiStatus: () => ai.status() })
+  registerStudy({ handle, env: studyEnv, queue: digestQueue, aiStatus: () => ai.status(), overlay: (course, brief) => withPractice(studyEnv, store, course, brief) })
+  registerPractice({ handle, ...practice, thresholds: async (course) => (await readGrades(root, course)).thresholds, onDone: () => guide.afterPractice() })
+  registerGuide({ handle, env: studyEnv, store, guide })
+  registerRecords({ handle, dataRoot: root })
+  registerSubject({ handle, env: studyEnv, queue: digestQueue, store, device })
   registerPlans({ handle, store, dataRoot: root, device, ai, openExternal: (url) => electronShell.openExternal(url) })
   registerFilippo({ handle, dataRoot: root, projects: () => listRegisteredProjects(root), openPath: (p) => electronShell.openPath(p) })
   titoInsights = registerTitoInsights({

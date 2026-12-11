@@ -9,7 +9,7 @@ import { parsePayload, readFileOrNull, writeFileAtomic, type Handle } from '../.
 import { parseNotes } from '../notes'
 import { kindOf, notesPathFor, parseCourseId, resolveExistingInUni, resolveInUni, UmbertoError, uniRoot } from '../paths'
 import type { PdfNote } from '../types'
-import { readBrief, serializeBrief } from './brief'
+import { readBrief, serializeBrief, type Brief } from './brief'
 import { appendTurn, historyForPrompt, needsSummary, readChat, writeChat, type ChatLog, type ChatTurn, type Depth } from './chats'
 import { buildAskRequest, capText, wantsAttachment, type AskAttachment } from './context'
 import { CHUNK_PAGES, digestStatus, type createDigestQueue, type DigestStatus, type StudyEnv } from './digest'
@@ -33,6 +33,8 @@ export interface StudyDeps {
   queue: ReturnType<typeof createDigestQueue>
   aiStatus: () => { fallback: { active: boolean } }
   now?: () => Date
+  /** Adds weak topics and the mistake pattern to the brief before it is sent with a question. */
+  overlay?: (course: string, brief: Brief) => Promise<Brief>
 }
 
 const pad = (n: number): string => String(n).padStart(2, '0')
@@ -59,7 +61,7 @@ async function readDigestOf(env: StudyEnv, rel: string): Promise<Digest | null> 
 }
 
 /** All lecture PDFs of a course (paths relative to `uni/`). */
-async function coursePdfs(env: StudyEnv, course: string): Promise<string[]> {
+export async function coursePdfs(env: StudyEnv, course: string): Promise<string[]> {
   const { semester, name } = parseCourseId(course)
   try {
     const entries = await readdir(join(uniRoot(env.dataRoot), semester, name), { withFileTypes: true })
@@ -93,6 +95,12 @@ export function registerStudy(deps: StudyDeps): void {
   const { handle, env, queue, aiStatus } = deps
   const now = deps.now ?? env.now
   const chatChains = new Map<string, Promise<unknown>>()
+
+  async function briefFor(course: string): Promise<Brief | null> {
+    const brief = await readBrief(env.dataRoot, course)
+    if (!brief || !deps.overlay) return brief
+    return deps.overlay(course, brief).catch(() => brief)
+  }
 
   /** Serialises chat edits per course so two quick questions cannot overwrite each other. */
   function editChat<T>(course: string, fn: () => Promise<T>): Promise<T> {
@@ -164,7 +172,7 @@ export function registerStudy(deps: StudyDeps): void {
       if (wantsAttachment(depth, current, page)) staged = await stageAttachment(abs, page, count)
       const req: AiRequest = buildAskRequest({
         depth,
-        brief: await readBrief(env.dataRoot, course),
+        brief: await briefFor(course),
         digests,
         file: rel,
         page,

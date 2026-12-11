@@ -35,6 +35,6 @@ describe('study wiring', () => {
       env.store.write({ frontmatter: { ...base, id, type: 'milestone', title, date } as never, body: '' })
     await ms('Algorithms exam', '2027-01-20', '01JFAKE0000000000000000001')
     await ms('Physics exam', '2026-11-01', '01JFAKE0000000000000000002')
-    expect(await studyEnvFor(root, env.store).exams()).toEqual([{ course: 'WS2026/algorithms', date: '2027-01-20' }])
+    expect(await studyEnvFor(root, env.store).exams()).toEqual([{ course: 'WS2026/algorithms', date: '2027-01-20', milestoneId: '01JFAKE0000000000000000001', title: 'Algorithms exam' }])
   })
 })

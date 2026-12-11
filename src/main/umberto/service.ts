@@ -58,7 +58,7 @@ async function exists(path: string): Promise<boolean> {
   )
 }
 
-async function freeName(dir: string, name: string): Promise<string> {
+export async function freeName(dir: string, name: string): Promise<string> {
   if (!(await exists(join(dir, name)))) return name
   const ext = extname(name)
   const stem = name.slice(0, name.length - ext.length)
@@ -155,6 +155,7 @@ export function registerUmberto(deps: UmbertoDeps): void {
     const position = validPosition(page, zoom)
     return state.update((s) => {
       s.positions[rel] = position
+      s.lastOpened = { path: rel, page: position.page }
       return position
     })
   })

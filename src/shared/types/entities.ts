@@ -323,6 +323,11 @@ export const quizCardSchema = z.object({
   intervalDays: z.number().int().min(0),
   due: isoDateSchema,
   history: z.array(z.object({ date: isoDateSchema, grade: z.number().int().min(0).max(5) })),
+  /** Umberto step 3: brief topic ids; cards made before that carry none until the brief tags them. */
+  topics: z.array(z.string().min(1)).optional(),
+  source: z.enum(['starter', 'chat', 'own', 'legacy']).optional(),
+  /** Course id (`WS2026/algorithms`); absent on old cards (then derived from `pdfPath`). */
+  course: z.string().min(1).optional(),
 })
 export type QuizCard = z.infer<typeof quizCardSchema>
 

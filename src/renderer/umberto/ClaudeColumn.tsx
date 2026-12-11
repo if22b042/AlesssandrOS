@@ -12,7 +12,8 @@ const lessons = createLessonCache(invoke)
 const STATUS_POLL_MS = 10_000
 
 /** Text with `[p. N]` turned into buttons that jump to the page. */
-function cited(text: string, onJump: (page: number) => void): ReactNode {
+function cited(text: string, onJump?: (page: number) => void): ReactNode {
+  if (!onJump) return text
   return splitCitations(text).map((piece, i) =>
     piece.kind === 'text' ? (
       piece.text
@@ -25,7 +26,7 @@ function cited(text: string, onJump: (page: number) => void): ReactNode {
 }
 
 /** Model output as Markdown, built from React elements only: nothing is ever injected as HTML. Links are shown, not followed. */
-export function Markdown({ text, onJump }: { text: string; onJump: (page: number) => void }) {
+export function Markdown({ text, onJump }: { text: string; onJump?: (page: number) => void }) {
   const inline = (items: Inline[]): ReactNode =>
     items.map((item, i) => {
       switch (item.t) {

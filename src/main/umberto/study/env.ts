@@ -23,7 +23,7 @@ export function createStudyEnv(deps: StudyEnvDeps): StudyEnv {
   const pdfText: StudyEnv['pdfText'] = (pdfPath, pages) => readPdfText(dataRoot, pdfPath, pages)
 
   /** Milestones of the current semester's courses, matched like the quiz exams (course name in the milestone or goal title). */
-  async function exams(): Promise<{ course: string; date: string }[]> {
+  async function exams(): Promise<{ course: string; date: string; milestoneId: string; title: string }[]> {
     const semester = semesterOf(now())
     let names: string[]
     try {
@@ -33,13 +33,15 @@ export function createStudyEnv(deps: StudyEnvDeps): StudyEnv {
     }
     const [milestones, goals] = await Promise.all([store.list('milestone'), store.list('goal')])
     const today = viennaDate(now().getTime())
-    const out: { course: string; date: string }[] = []
+    const out: { course: string; date: string; milestoneId: string; title: string }[] = []
     for (const { frontmatter: m } of milestones) {
       if (m.date < today) continue
       const goalTitle = goals.find((g) => g.frontmatter.id === m.goal)?.frontmatter.title ?? ''
       for (const name of names) {
         const course = courseNameOfPdf(`${semester}/${name}/x`)
-        if (titleMentionsCourse(m.title, course) || titleMentionsCourse(goalTitle, course)) out.push({ course: `${semester}/${name}`, date: m.date })
+        // `titleMentionsCourse` needs 3+ characters; the milestone "Add exam date" writes (`<name> exam`) also matches for shorter names.
+        const own = m.title.trim().toLowerCase() === `${course.trim()} exam`.toLowerCase()
+        if (own || titleMentionsCourse(m.title, course) || titleMentionsCourse(goalTitle, course)) out.push({ course: `${semester}/${name}`, date: m.date, milestoneId: m.id, title: m.title })
       }
     }
     return out
