@@ -101,9 +101,10 @@ export async function upcomingExams(env: PlansEnv, today: string): Promise<{ mil
   return out.sort((a, b) => a.milestone.date.localeCompare(b.milestone.date))
 }
 
-export async function quizSession(env: PlansEnv, filter: { path?: string; course?: string; limit?: number } = {}): Promise<QuizSession> {
+export async function quizSession(env: PlansEnv, filter: { path?: string; course?: string; topic?: string; limit?: number } = {}): Promise<QuizSession> {
   const today = viennaDate(env.now().getTime())
   const all = (await env.store.list('quiz-card')).filter((f) => {
+    if (filter.topic !== undefined && !(f.frontmatter.topics ?? []).includes(filter.topic)) return false
     if (filter.path !== undefined) return f.frontmatter.pdfPath === filter.path
     if (filter.course !== undefined) return cardCourse(f.frontmatter) === filter.course
     return true

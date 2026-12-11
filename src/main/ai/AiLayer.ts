@@ -31,6 +31,10 @@ export type AiTaskType =
   | 'umberto-chat-summary'
   | 'umberto-topic'
   | 'umberto-sheet'
+  | 'umberto-practice'
+  | 'umberto-grade'
+  | 'umberto-teach'
+  | 'umberto-guide'
 
 /**
  * Where a piece of input came from. Privacy is derived from this by the gate, never declared by the caller:

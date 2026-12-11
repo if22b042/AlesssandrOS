@@ -29,6 +29,10 @@ const EXPECTED: Record<string, 'local' | 'claude'> = {
   'umberto-chat-summary': 'claude',
   'umberto-topic': 'claude',
   'umberto-sheet': 'claude',
+  'umberto-practice': 'claude',
+  'umberto-grade': 'claude',
+  'umberto-teach': 'claude',
+  'umberto-guide': 'claude',
 }
 
 describe('routing table', () => {
@@ -39,7 +43,7 @@ describe('routing table', () => {
   })
 
   it('umberto tasks route to claude', () => {
-    for (const t of ['umberto-digest', 'umberto-ask', 'umberto-lesson', 'umberto-brief', 'umberto-chat-summary', 'umberto-topic', 'umberto-sheet'] as const) {
+    for (const t of ['umberto-digest', 'umberto-ask', 'umberto-lesson', 'umberto-brief', 'umberto-chat-summary', 'umberto-topic', 'umberto-sheet', 'umberto-practice', 'umberto-grade', 'umberto-teach', 'umberto-guide'] as const) {
       expect(ROUTING[t]).toBe('claude')
       expect(UMBERTO_TASKS.has(t)).toBe(true)
     }

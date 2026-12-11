@@ -5,7 +5,7 @@ import { ulid } from 'ulid'
 import { z } from 'zod'
 import { daysBetween, viennaDate } from '../../../shared/plans'
 import { CHANNELS } from '../../../shared/ipc/channels'
-import { topicStates, type Evidence, type TopicState } from '../../../shared/umberto'
+import { mistakeLine, mistakePattern, type TopicState } from '../../../shared/umberto'
 import type { AiInputPart } from '../../ai/AiLayer'
 import type { DataStore } from '../../data/DataStore'
 import { parseFile, serializeFile } from '../../data/frontmatter'
@@ -13,13 +13,15 @@ import { semesterOf } from '../../moodle/sync'
 import { parsePayload, readFileOrNull, writeFileAtomic, type Handle } from '../../wiring/util'
 import { readManifest } from '../courses'
 import { isFolderName, parseCourseId, resolveInUni, UmbertoError, uniRoot } from '../paths'
-import type { ExamView, SubjectSummary, SubjectView, TopicView } from '../types'
-import { readBrief, serializeBrief, type Brief, type Topic } from './brief'
+import type { ExamView, SubjectSummary, SubjectView } from '../types'
+import { readBrief, serializeBrief } from './brief'
 import { capText } from './context'
 import { digestStatus, type DigestQueue, type DigestStatus, type StudyEnv } from './digest'
 import { parseDigest } from './digest-format'
 import { digestPathFor, sheetPathFor, topicPathFor } from './paths'
-import { readEvidence, readExamInfo, readExamText, readSeen } from './records'
+import { courseCards, listPractice, readMistakes, readPractice } from './practice-store'
+import { readExamInfo, readExamText } from './records'
+import { topicMaterial, topicViews } from './topic-views'
 import { SHEET_INSTRUCTION, TOPIC_INSTRUCTION } from './prompts'
 import { coursePdfs } from './service'
 
@@ -59,52 +61,6 @@ export function registerSubject(deps: SubjectDeps): void {
       .filter((e) => e.date >= t && (e.course.toLowerCase() === course.toLowerCase() || e.course.toLowerCase() === name.toLowerCase()))
       .map((e) => ({ milestoneId: e.milestoneId ?? '', title: e.title ?? '', date: e.date, daysLeft: daysBetween(t, e.date) }))
       .sort((a, b) => a.date.localeCompare(b.date))
-  }
-
-  /** The digest pages of a topic as text: only the pages the topic lists, per file; page text from the PDF when no digest exists. */
-  async function topicMaterial(topic: Topic): Promise<string> {
-    const blocks: string[] = []
-    for (const { file, pages } of topic.pages) {
-      let digest = null
-      try {
-        const raw = await readFileOrNull(resolveInUni(env.dataRoot, digestPathFor(file)))
-        digest = raw === null ? null : parseDigest(raw)
-      } catch {
-        /* invalid file name in the brief: no digest */
-      }
-      const lines: string[] = []
-      if (digest) {
-        for (const p of digest.items.filter((i) => pages.includes(i.page))) {
-          lines.push(`Page ${p.page}:\n${p.text}${p.formulas.length > 0 ? `\nFormulas: ${p.formulas.join('; ')}` : ''}${p.figures.length > 0 ? `\nFigures: ${p.figures.join('; ')}` : ''}`)
-        }
-      } else {
-        try {
-          const got = await env.pdfText(file, pages)
-          for (const n of [...got.texts.keys()].sort((a, b) => a - b)) lines.push(`Page ${n}:\n${got.texts.get(n) ?? ''}`)
-        } catch {
-          /* no text: the topic is explained from the brief alone */
-        }
-      }
-      if (lines.length > 0) blocks.push(`File ${file}:\n\n${lines.join('\n\n')}`)
-    }
-    return blocks.join('\n\n')
-  }
-
-  async function topicViews(course: string, brief: Brief): Promise<TopicView[]> {
-    const seen = await readSeen(env.dataRoot, course)
-    const at = now().toISOString()
-    const derived: Evidence[] = brief.topics
-      .filter((t) => t.pages.some((p) => (seen[p.file] ?? []).some((n) => p.pages.includes(n))))
-      .map((t) => ({ at, topic: t.id, kind: 'seen', ok: true }))
-    const evidence = [...(await readEvidence(env.dataRoot, course)), ...derived]
-    const states = topicStates(
-      brief.topics.map((t) => t.id),
-      evidence,
-      [],
-      today(),
-      brief.aliases,
-    )
-    return brief.topics.map((t) => ({ ...t, state: states[t.id]?.state ?? 'new', refresh: states[t.id]?.refresh ?? false }))
   }
 
   async function readStored(path: string): Promise<{ file: ReturnType<typeof parseFile> } | null> {
@@ -169,7 +125,7 @@ export function registerSubject(deps: SubjectDeps): void {
     const { course } = parsePayload(CHANNELS.umberto.subject, courseSchema, payload)
     const { semester, name } = parseCourseId(course)
     const brief = await readBrief(env.dataRoot, course)
-    const topics = brief ? await topicViews(course, brief) : []
+    const topics = brief ? await topicViews(env, store, course, brief) : []
     const lectures: SubjectView['lectures'] = []
     const manifest = await readManifest(join(uniRoot(env.dataRoot), semester, name))
     const pending = new Set(queue.pending().map((p) => p.replaceAll('\\', '/')))
@@ -186,6 +142,14 @@ export function registerSubject(deps: SubjectDeps): void {
     const info = await readExamInfo(env.dataRoot, course)
     const sheet = await readSheet(course)
     const covered = new Set(sheet?.topics ?? [])
+    const due = today()
+    const cards = await courseCards(store, course)
+    const pattern = mistakePattern((await readMistakes(env.dataRoot, course)).map((m) => m.type))
+    const mocks: SubjectView['practice']['mocks'] = []
+    for (const m of await listPractice(env.dataRoot, course, 'mock')) {
+      const rec = await readPractice(env.dataRoot, course, 'mock', m.id)
+      if (rec) mocks.push({ id: rec.id, made: rec.made, finished: rec.finished !== null, grade: rec.result?.grade ?? null, percent: rec.result?.percent ?? null })
+    }
     return {
       course,
       name,
@@ -198,6 +162,7 @@ export function registerSubject(deps: SubjectDeps): void {
       examInfoEmpty: info.text.trim() === '' && info.files.length === 0,
       sheet: sheet ? { made: sheet.made, markdown: sheet.markdown, provider: sheet.provider } : null,
       sheetCanUpdate: topics.some((t) => READY.has(t.state) && !covered.has(t.id)),
+      practice: { due: cards.filter((c) => c.frontmatter.due <= due).length, total: cards.length, mistakeLine: pattern ? mistakeLine(pattern) : null, mocks },
     }
   })
 
@@ -231,7 +196,7 @@ export function registerSubject(deps: SubjectDeps): void {
       const parts: AiInputPart[] = [
         { source: 'instruction', text: TOPIC_INSTRUCTION },
         { source: 'course-material', text: `Topic: ${topic.title}\n${topic.summary}\n\nSubject brief:\n${serializeBrief({ ...brief, topics: [topic], examInfo: '' })}` },
-        { source: 'course-material', text: capText(await topicMaterial(topic)) },
+        { source: 'course-material', text: capText(await topicMaterial(env, topic)) },
       ]
       if (exam !== null && exam.trim() !== '') parts.push({ source: 'uni-study', text: `Exam info:\n\n${capText(exam, 20_000)}` })
       const { markdown, provider } = await aiMarkdown('umberto-topic', parts)
@@ -245,12 +210,12 @@ export function registerSubject(deps: SubjectDeps): void {
     const { course } = parsePayload(CHANNELS.umberto.sheet, courseSchema, payload)
     parseCourseId(course)
     const brief = await readBrief(env.dataRoot, course)
-    const ready = brief ? (await topicViews(course, brief)).filter((t) => READY.has(t.state)) : []
+    const ready = brief ? (await topicViews(env, store, course, brief)).filter((t) => READY.has(t.state)) : []
     if (ready.length === 0) throw new UmbertoError('No topic can be explained yet')
     const target = resolveInUni(env.dataRoot, sheetPathFor(course))
     return once(target, async () => {
       const blocks: string[] = []
-      for (const t of ready) blocks.push(`## ${t.title}\n${t.summary}\n\n${await topicMaterial(t)}`)
+      for (const t of ready) blocks.push(`## ${t.title}\n${t.summary}\n\n${await topicMaterial(env, t)}`)
       const parts: AiInputPart[] = [
         { source: 'instruction', text: SHEET_INSTRUCTION },
         { source: 'course-material', text: capText(blocks.join('\n\n')) },

@@ -89,7 +89,7 @@ function setup(opts: { ai?: (req: AiRequest) => AiResult; fallback?: () => boole
     splitPdf: async (abs) => ({ absPath: abs, cleanup: async () => {} }),
   }
   const store = {
-    list: async () => milestones,
+    list: async (type: string) => (type === 'milestone' ? milestones : []),
     write: async (f: { frontmatter: Record<string, unknown> }) => {
       written.push(f)
       milestones.push(f)

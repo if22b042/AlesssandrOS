@@ -105,6 +105,8 @@ export interface TopicView {
   pages: { file: string; pages: number[] }[]
   state: TopicStateName
   refresh: boolean
+  /** Cards tagged to this topic. */
+  cards: number
 }
 
 export interface SubjectView {
@@ -123,6 +125,12 @@ export interface SubjectView {
   sheet: { made: string; markdown: string; provider: string } | null
   /** Some topic is can-explain/exam-ready and not in the stored sheet. */
   sheetCanUpdate: boolean
+  practice: {
+    due: number
+    total: number
+    mistakeLine: string | null
+    mocks: { id: string; made: string; finished: boolean; grade: number | null; percent: number | null }[]
+  }
 }
 
 /** Practice records (Umberto step 3), stored under `study/<sem>/<course>/practice/`. */
@@ -186,3 +194,11 @@ export interface TeachRecord {
   turns: ChatTurn[]
   outcome: { ok: boolean; page?: number; file?: string } | null
 }
+
+export interface PracticeList {
+  quizzes: { id: string; made: string }[]
+  mocks: { id: string; made: string; finished?: string | null; grade?: number | null }[]
+  teach: { id: string; made: string; topic?: string }[]
+}
+
+export type PracticeGoResult = { kind: 'cards'; created: number; provider: string } | { kind: 'quiz'; quiz: QuizRecord } | { kind: 'mock'; mock: MockRecord }

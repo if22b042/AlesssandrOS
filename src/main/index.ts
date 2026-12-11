@@ -12,7 +12,7 @@ import { handle } from './ipc'
 import { registerRituals } from './rituals'
 import { migrateSettings, registerWiring, type WiringHandle } from './wiring'
 import { startCommand, type CommandHandle } from './command'
-import { createBriefUpdater, createDigestQueue, createStudyEnv, tagCourseCards, registerRecords, registerStudy, registerSubject, registerUmberto } from './umberto'
+import { createBriefUpdater, createDigestQueue, createStudyEnv, tagCourseCards, makeStarterCards, registerPractice, registerRecords, registerStudy, registerSubject, registerUmberto, withPractice } from './umberto'
 import { registerPlans } from './plans'
 import { listRegisteredProjects, registerFilippo } from './filippo'
 import { registerShell, startShell, type ShellHandle } from './shell'
@@ -96,7 +96,14 @@ async function start(): Promise<void> {
   })
   registerDataEvents(store, () => shell?.window)
   const studyEnv = createStudyEnv({ dataRoot: root, store, ai, fallbackActive: () => ai.status().fallback.active })
-  const briefs = createBriefUpdater(studyEnv, { onUpdated: (course, brief) => tagCourseCards(store, course, brief).then(() => undefined, () => undefined) })
+  const practice = { env: studyEnv, store, device }
+  // After a brief update: tag older cards with their topics, then make starter cards for new lectures.
+  const briefs = createBriefUpdater(studyEnv, {
+    onUpdated: async (course, brief) => {
+      await tagCourseCards(store, course, brief)
+      await makeStarterCards(practice, course)
+    },
+  })
   briefUpdater = briefs
   const digestQueue = createDigestQueue(studyEnv, { onDone: (pdf) => briefs.digestDone(pdf) })
   wiring = registerWiring({
@@ -114,7 +121,8 @@ async function start(): Promise<void> {
     afterSync: () => digestQueue.scan(),
   })
   registerUmberto({ handle, dataRoot: root, openPath: (p) => electronShell.openPath(p) })
-  registerStudy({ handle, env: studyEnv, queue: digestQueue, aiStatus: () => ai.status() })
+  registerStudy({ handle, env: studyEnv, queue: digestQueue, aiStatus: () => ai.status(), overlay: (course, brief) => withPractice(studyEnv, store, course, brief) })
+  registerPractice({ handle, ...practice })
   registerRecords({ handle, dataRoot: root })
   registerSubject({ handle, env: studyEnv, queue: digestQueue, store, device })
   registerPlans({ handle, store, dataRoot: root, device, ai, openExternal: (url) => electronShell.openExternal(url) })

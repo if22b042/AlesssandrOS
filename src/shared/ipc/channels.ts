@@ -48,7 +48,8 @@ import type {
   SuggestResult,
   WeeklyData,
 } from '../../main/rituals/types'
-import type { ChatTurn, CoursesResponse, Depth, ExamInfo, ExamView, PdfNote, PdfPosition, SubjectSummary, SubjectView, UniFile } from '../../main/umberto/types'
+import type { Scope } from '../umberto'
+import type { MockRecord, PracticeGoResult, PracticeList, QuizRecord, TeachRecord, ChatTurn, CoursesResponse, Depth, ExamInfo, ExamView, PdfNote, PdfPosition, SubjectSummary, SubjectView, UniFile } from '../../main/umberto/types'
 import type { FilippoEntry, FilippoHit, FilippoLinks, FilippoRoot } from '../filippo'
 import type { TitoSample, TitoState } from '../../tito/TitoRecorder'
 import type { CategoriesResponse, NudgeAction, NudgeView, RecategoriseRequest, TitoCurrent, TitoSummary } from '../tito'
@@ -194,6 +195,20 @@ export const CHANNELS = {
     topic: 'umberto:topic',
     sheet: 'umberto:sheet',
     examAdd: 'umberto:exam-add',
+    practiceChat: 'umberto:practice-chat',
+    practiceScope: 'umberto:practice-scope',
+    practiceGo: 'umberto:practice-go',
+    practiceList: 'umberto:practice-list',
+    quizGet: 'umberto:quiz-get',
+    quizAnswer: 'umberto:quiz-answer',
+    mockGet: 'umberto:mock-get',
+    mockAnswer: 'umberto:mock-answer',
+    mockPause: 'umberto:mock-pause',
+    mockFinish: 'umberto:mock-finish',
+    gradePending: 'umberto:grade-pending',
+    teachGet: 'umberto:teach-get',
+    teachStart: 'umberto:teach-start',
+    teachTurn: 'umberto:teach-turn',
   },
   rituals: {
     dayReview: 'rituals:day-review',
@@ -374,6 +389,20 @@ export interface IpcContract {
   'umberto:chat': { request: { course: string }; response: ChatTurn[] }
   'umberto:study-status': { request: undefined; response: { fallback: boolean; digesting: string[] } }
   /** A PDF page was shown (PDFs only). */
+  'umberto:practice-chat': { request: { course: string }; response: ChatTurn[] }
+  'umberto:practice-scope': { request: { course: string; text: string; kind?: Scope['kind'] }; response: { scope: Scope; line: string } }
+  'umberto:practice-go': { request: { course: string; scope: Scope }; response: PracticeGoResult }
+  'umberto:practice-list': { request: { course: string }; response: PracticeList }
+  'umberto:quiz-get': { request: { course: string; id: string }; response: QuizRecord | null }
+  'umberto:quiz-answer': { request: { course: string; id: string; itemId: string; text: string }; response: QuizRecord }
+  'umberto:mock-get': { request: { course: string; id: string }; response: MockRecord | null }
+  'umberto:mock-answer': { request: { course: string; id: string; itemId: string; text: string; elapsedSec: number }; response: MockRecord }
+  'umberto:mock-pause': { request: { course: string; id: string; elapsedSec: number; paused: boolean }; response: MockRecord }
+  'umberto:mock-finish': { request: { course: string; id: string; elapsedSec: number }; response: MockRecord }
+  'umberto:grade-pending': { request: { course: string; kind: 'quiz' | 'mock'; id: string }; response: QuizRecord | MockRecord }
+  'umberto:teach-get': { request: { course: string; id: string }; response: TeachRecord | null }
+  'umberto:teach-start': { request: { course: string; topic: string }; response: TeachRecord }
+  'umberto:teach-turn': { request: { course: string; id: string; text: string }; response: TeachRecord }
   'umberto:page-seen': { request: { path: string; page: number }; response: void }
   /** Exam info of a course: the student's text and files; `name` is a bare file name inside the course's exam-info folder. */
   'umberto:exam-info': { request: { course: string }; response: ExamInfo }
@@ -445,7 +474,7 @@ export interface IpcContract {
   'plans:open-video': { request: { id: string }; response: void }
   'plans:quiz-generate': { request: { path: string }; response: QuizGenerateResult }
   /** Due cards (oldest first), optionally of one PDF or course; limit default 20. */
-  'plans:quiz-session': { request: { path?: string; course?: string; limit?: number } | undefined; response: QuizSession }
+  'plans:quiz-session': { request: { path?: string; course?: string; topic?: string; limit?: number } | undefined; response: QuizSession }
   /** grade: 1 again, 3 hard, 4 good, 5 easy (SM-2 quality). */
   'plans:quiz-answer': { request: { id: string; grade: number }; response: QuizCardView | null }
   'plans:quiz-stats': { request: undefined; response: QuizStats }
