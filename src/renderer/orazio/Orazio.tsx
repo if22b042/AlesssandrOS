@@ -15,6 +15,7 @@ import { snap, timesOfSpan, type DaySpan, type Times } from './drag'
 import { formatDayMonth, rangeLabels, weekdayName } from './format'
 import { goalProgress } from './grids'
 import { allDayMenu, blockMenu, daysMenu, moveMenu, type AllDayOps, type BlockOps } from './menus'
+import { applyPick, blockIdsInDays, selectionLabel, selectionSpan, type PickMode } from './multiSelect'
 import { allDayRange, dayCount, daysLabel, inRange, rangeLabel, timedInRange, type DayRange, type DaySelection } from './allDay'
 import { VacationDialog, type AllDayKind, type AllDaySeed } from './VacationDialog'
 import { DEFAULT_PREFS, gridOf, resolvePrefs, weekColumns, type CalendarPrefs } from './calendarPrefs'
@@ -144,6 +145,19 @@ export function Orazio() {
     const days = weekDates(today)
     return goalProgress(blockList, days[0] ?? today, days[6] ?? today)
   }, [blockList, today])
+
+  /** Choosing days also selects their timed blocks, so one selection drives move, duplicate and delete. */
+  function pickDays(next: DaySelection | null): void {
+    setDaySel(next)
+    if (next) setSelection(blockIdsInDays(concrete, next))
+  }
+
+  const pickMany = (ids: string[], mode: PickMode): void => setSelection((list) => applyPick(list, ids, mode))
+  const toggleDay = (date: string): void => pickMany(blockIdsInDays(concrete, { from: date, to: date }), 'toggle')
+  const clearSelection = (): void => {
+    setSelection([])
+    setDaySel(null)
+  }
 
   const go = useCallback((next: OrazioRoute) => {
     setSelection([])
@@ -524,7 +538,7 @@ export function Orazio() {
     edit: editAllDay,
     toggleBlocking,
     remove: (block) => void remove([block]),
-    clear: () => setDaySel(null),
+    clear: clearSelection,
   }
 
   // ---- context menus ----------------------------------------------------------------------------
@@ -682,8 +696,11 @@ export function Orazio() {
           pasteAt(hoverDay.current ?? (first ? dateOf(first.start) : today))
           break
         }
+        case 'select-all':
+          pickMany(blockIdsInDays(concrete, range), 'replace')
+          break
         case 'escape':
-          if (daySel !== null) setDaySel(null)
+          if (daySel !== null) clearSelection()
           else if (selection.length > 0) setSelection([])
           else if (aside) setAside(null)
           else if (picked !== null) setPicked(null)
@@ -736,6 +753,8 @@ export function Orazio() {
             onCopy={(block, times) => void copyBlocks(`Copied “${block.title}”`, [block], () => times)}
             onToggleDone={toggleDone}
             onToggleSelect={toggleSelect}
+            onSelectMany={pickMany}
+            onToggleDay={toggleDay}
             onPick={(block) => setPicked(block?.id ?? null)}
             onHoverDay={(date) => {
               hoverDay.current = date
@@ -744,7 +763,7 @@ export function Orazio() {
             onOpenDay={(date) => go({ view: 'day', date })}
             onOpenMilestone={openMilestone}
             daySel={daySel}
-            onDaySelect={setDaySel}
+            onDaySelect={pickDays}
             onOpenAllDay={(block) => editAllDay(block, false)}
             onDeleteAllDay={(block) => void remove([block])}
           />
@@ -760,8 +779,10 @@ export function Orazio() {
             onOpenWeek={(date) => go({ view: 'week', date })}
             onContext={onContext}
             daySel={daySel}
-            onDaySelect={setDaySel}
+            onDaySelect={pickDays}
             onOpenAllDay={(block) => editAllDay(block, false)}
+            onToggleDay={toggleDay}
+            selection={new Set(selection)}
           />
         ) : null}
         {route.view === 'year' ? yearView() : null}
@@ -898,41 +919,48 @@ export function Orazio() {
         <ViewOptions prefs={prefs} onChange={changePrefs} />
       </div>
 
-      {selectedBlocks.length > 0 ? (
-        <div className="oz-selbar" role="region" aria-label="Selection">
-          <span className="oz-selbar-count num">{`${selectedBlocks.length} selected`}</span>
-          <Button variant="quiet" aria-haspopup="menu" onClick={(e) => openContextMenu(e, moveMenu(selectedBlocks, ops))}>
-            Change time ▾
-          </Button>
-          <Button variant="quiet" onClick={() => ops.status(selectedBlocks, 'done')}>
-            Mark done
-          </Button>
-          <Button variant="quiet" onClick={() => ops.remove(selectedBlocks)}>
-            Delete
-          </Button>
-          <Button variant="quiet" onClick={() => setSelection([])}>
-            Clear
-          </Button>
-        </div>
-      ) : null}
-
       {error && aside?.kind !== 'block' ? (
         <p className="field-error" role="alert">
           {error}
         </p>
       ) : null}
 
-      {daySel !== null ? (
-        // Floats like the block selection bar, so selecting days never shifts the headers under the pointer.
-        <div className="oz-selbar" role="region" aria-label="Selected days" onContextMenu={(e) => openContextMenu(e, daysMenu(daySel, allDayOps, true))}>
-          <span className="oz-selbar-count num" role="status">{`${rangeLabel(daySel)} selected`}</span>
-          <Button variant="quiet" onClick={() => allDayOps.add('vacation', daySel)}>
-            Add vacation…
-          </Button>
-          <Button variant="quiet" onClick={() => allDayOps.add('event', daySel)}>
-            Add all-day event…
-          </Button>
-          <Button variant="quiet" onClick={() => setDaySel(null)} title="Esc">
+      {selectedBlocks.length > 0 || daySel !== null ? (
+        // One floating bar for days and blocks, so selecting never shifts the headers under the pointer.
+        <div className="oz-selbar" role="region" aria-label="Selection" onContextMenu={daySel ? (e) => openContextMenu(e, daysMenu(daySel, allDayOps, true)) : undefined}>
+          <span className="oz-selbar-count num" role="status">
+            {selectedBlocks.length > 0 ? selectionLabel(selectedBlocks.length, selectionSpan(selectedBlocks)) : `${daySel ? rangeLabel(daySel) : ''} selected`}
+          </span>
+          {daySel ? (
+            <>
+              <Button variant="quiet" onClick={() => allDayOps.add('vacation', daySel)}>
+                Add vacation…
+              </Button>
+              <Button variant="quiet" onClick={() => allDayOps.add('event', daySel)}>
+                Add all-day event…
+              </Button>
+            </>
+          ) : null}
+          {selectedBlocks.length > 0 ? (
+            <>
+              <Button variant="quiet" onClick={() => pickMany(blockIdsInDays(concrete, range), 'replace')}>
+                Select all
+              </Button>
+              <Button variant="quiet" onClick={() => ops.duplicate(selectedBlocks)}>
+                Duplicate
+              </Button>
+              <Button variant="quiet" aria-haspopup="menu" onClick={(e) => openContextMenu(e, moveMenu(selectedBlocks, ops))}>
+                Change time ▾
+              </Button>
+              <Button variant="quiet" onClick={() => ops.status(selectedBlocks, 'done')}>
+                Mark done
+              </Button>
+              <Button variant="quiet" onClick={() => ops.remove(selectedBlocks)}>
+                Delete
+              </Button>
+            </>
+          ) : null}
+          <Button variant="quiet" onClick={clearSelection} title="Esc">
             Clear
           </Button>
         </div>

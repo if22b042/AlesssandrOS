@@ -20,6 +20,8 @@ export interface DaySpan {
   date: string
   startMin: number
   endMin: number
+  /** Day the span ends on, when it runs past midnight into a later day. */
+  endDate?: string
 }
 
 /**
@@ -88,6 +90,13 @@ export function editedTimes(original: Times, date: string, startMin: number, end
   return Date.parse(end) > Date.parse(start) ? { start, end } : null
 }
 
+/** Span of a drag on an empty column from one point to another, possibly on a later day (21:00 to 10:00 next day). */
+export function createSpanAcross(from: { date: string; min: number }, to: { date: string; min: number }): DaySpan {
+  if (from.date === to.date) return createSpan(from.date, from.min, to.min)
+  const [a, b] = from.date < to.date ? [from, to] : [to, from]
+  return { date: a.date, startMin: a.min, endMin: b.min, endDate: b.date }
+}
+
 export function timesOfSpan(span: DaySpan): Times {
-  return { start: isoAt(span.date, span.startMin), end: isoAt(span.date, span.endMin) }
+  return { start: isoAt(span.date, span.startMin), end: isoAt(span.endDate ?? span.date, span.endMin) }
 }

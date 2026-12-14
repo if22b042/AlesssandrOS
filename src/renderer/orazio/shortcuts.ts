@@ -21,6 +21,7 @@ export type ShortcutAction =
   | 'help'
   | 'undo'
   | 'redo'
+  | 'select-all'
 
 export interface KeyLike {
   key: string
@@ -65,6 +66,7 @@ export function shortcutFor(e: KeyLike, blockFocused = false): ShortcutAction | 
     if (key === 'd') return 'duplicate'
     if (key === 'c') return 'copy'
     if (key === 'v') return 'paste'
+    if (key === 'a') return 'select-all'
     return null
   }
   if (e.key === '?') return 'help'
@@ -121,7 +123,12 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: 'Hold Shift while dragging', does: 'Snap to 5 minutes' },
       { keys: 'Right-click', does: 'Menu for the block, the slot or the day' },
       { keys: 'Drag across day headers', does: 'Select days; right-click them to add a vacation or all-day event (month view: drag across the days)' },
-      { keys: 'Shift+click a day', does: 'Extend the selected days' },
+      { keys: 'Shift+click a day', does: 'Extend the selected days (their blocks are selected too)' },
+      { keys: 'Ctrl+drag on the week grid', does: 'Marquee: select the blocks it touches (Shift+Ctrl adds)' },
+      { keys: 'Ctrl+click a day header or month cell', does: 'Select or deselect that day\'s blocks' },
+      { keys: 'Shift+click or Ctrl+click a week number', does: 'Select the whole week (month view)' },
+      { keys: 'Ctrl+A', does: 'Select every block in view' },
+      { keys: 'Click empty space', does: 'With blocks selected: clear the selection (no new block)' },
       { keys: 'Shift+F10', does: 'Menu of the focused day header or bar' },
     ],
   },

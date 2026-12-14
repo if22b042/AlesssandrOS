@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import type { Block, Constraint, Milestone } from '../../shared/types'
 import { goalVar } from '../lib/dayLine'
 import { dateOf, formatTime, minutesOf } from './dates'
-import { createSpan, endMinutes, minutesAtOffset, movedTimes, resizedStart, resizedTimes, SNAP, type DaySpan, type Times } from './drag'
+import { createSpan, createSpanAcross, endMinutes, minutesAtOffset, movedTimes, resizedStart, resizedTimes, SNAP, timesOfSpan, type DaySpan, type Times } from './drag'
 import { dayNumber, durationLabel, durationSpoken, statusLabel, timeRange, weekdayLabel, weekdayName, formatDayMonth } from './format'
 import { dayTotal, hiddenOutside, layoutDay, spanOnDay, windowBox, windowsOnDay, type Grid, type Placement, type Span } from './layout'
 import { HoverCard } from './HoverCard'
@@ -12,6 +12,7 @@ import { awayLabel } from './tasks'
 import { PlanGhosts } from '../plans/PlanGhosts'
 import type { GhostBlock } from '../plans/model'
 import type { HourHeight } from './calendarPrefs'
+import { boxOf, idsInBox, pickMode, type Box, type PickMode } from './multiSelect'
 
 /** What a right-click landed on. */
 export type CtxTarget =
@@ -63,6 +64,10 @@ export interface WeekGridProps {
   onCopy: (block: Block, times: Times) => void
   onToggleDone: (block: Block) => void
   onToggleSelect: (block: Block) => void
+  /** Ctrl+drag marquee: the blocks it touched, and how to combine them with the selection. */
+  onSelectMany: (ids: string[], mode: PickMode) => void
+  /** Ctrl+click on a day header: select or deselect that day's blocks. */
+  onToggleDay: (date: string) => void
   /** The block last pointed at or focused (null: an empty slot was pressed). */
   onPick: (block: Block | null) => void
   onHoverDay: (date: string | null) => void
@@ -139,6 +144,32 @@ function locate(root: HTMLElement, clientX: number): { date: string; index: numb
   return { date: col.dataset['date'] ?? '', index: best, top: rect.top, height: rect.height }
 }
 
+/** The marquee box, with its start corner following the grid's scroll so it keeps covering what was under it. */
+function marqueeBox(m: { x0: number; y0: number; x1: number; y1: number; scroll0: number; scroll: number }): Box {
+  return boxOf(m.x0, m.y0 - (m.scroll - m.scroll0), m.x1, m.y1)
+}
+
+/** Ids of the blocks under the marquee right now. */
+function marqueeHits(root: HTMLElement, m: { x0: number; y0: number; x1: number; y1: number; scroll0: number; scroll: number }): string[] {
+  const items = Array.from(root.querySelectorAll<HTMLElement>('[data-block-id]')).map((el) => {
+    const r = el.getBoundingClientRect()
+    return { id: el.dataset['blockId'] ?? '', box: { left: r.left, top: r.top, right: r.right, bottom: r.bottom } }
+  })
+  return idsInBox(items, marqueeBox(m))
+}
+
+const EDGE = 48
+/** Pixels per frame to scroll while the pointer is near the top or bottom edge of the grid (negative: up). */
+function edgePullOf(clientY: number, scroller: HTMLElement | null): number {
+  if (!scroller) return 0
+  const r = scroller.getBoundingClientRect()
+  if (clientY < r.top + EDGE) return -Math.ceil(Math.min(1, (r.top + EDGE - clientY) / EDGE) * 18)
+  if (clientY > r.bottom - EDGE) return Math.ceil(Math.min(1, (clientY - (r.bottom - EDGE)) / EDGE) * 18)
+  return 0
+}
+
+const marqueeStyle = (b: Box): CSSProperties => ({ left: b.left, top: b.top, width: b.right - b.left, height: b.bottom - b.top })
+
 interface Ghost {
   startMin: number
   endMin: number
@@ -151,8 +182,10 @@ function ghostLabel(startMin: number, endMin: number): string {
 
 export function WeekGrid(props: WeekGridProps) {
   const { dates, today, nowMs, blocks, colours, goalNames, constraints, milestones, grid, density, selectedId, selection, draft, reveal, scrollKey, planGhosts, taskGhost } = props
-  const { onCreate, onOpen, onChange, onChangeMany, onCopy, onToggleDone, onToggleSelect, onPick, onHoverDay, onContext, onOpenDay, onOpenMilestone, notesOf, daySel, onDaySelect, onOpenAllDay, onDeleteAllDay } = props
+  const { onCreate, onOpen, onChange, onChangeMany, onCopy, onToggleDone, onToggleSelect, onSelectMany, onToggleDay, onPick, onHoverDay, onContext, onOpenDay, onOpenMilestone, notesOf, daySel, onDaySelect, onOpenAllDay, onDeleteAllDay } = props
   const [drag, setDrag] = useState<DragState | null>(null)
+  const [marquee, setMarquee] = useState<{ pointerId: number; x0: number; y0: number; x1: number; y1: number; scroll0: number; scroll: number; hits: ReadonlySet<string> } | null>(null)
+  const edgePull = useRef(0)
   const [hover, setHover] = useState<{ block: Block; rect: DOMRect } | null>(null)
   const hoverTimer = useRef<number | undefined>(undefined)
   const hoverId = useRef<string | null>(null)
@@ -206,6 +239,27 @@ export function WeekGrid(props: WeekGridProps) {
     // `showsNow` follows from `first` and the day count; it flipping at midnight must not move a grid in use.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [first, dates.length, grid.start, range, scrollKey, density])
+
+  // While a marquee is drawn near the top or bottom edge, keep scrolling so the box can reach further blocks.
+  const marqueeOn = marquee !== null
+  useEffect(() => {
+    if (!marqueeOn) return
+    let frame = 0
+    const tick = (): void => {
+      const el = scrollRef.current
+      if (el && edgePull.current !== 0) {
+        el.scrollTop += edgePull.current
+        setMarquee((m) => {
+          if (!m) return m
+          const next = { ...m, scroll: el.scrollTop }
+          return { ...next, hits: new Set(marqueeHits(el, next)) }
+        })
+      }
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [marqueeOn])
 
   const shown = draft ?? reveal
   const shownStart = shown?.start
@@ -291,6 +345,8 @@ export function WeekGrid(props: WeekGridProps) {
         group,
         items: group.map((b) => ({ block: b, times: { start: b.start, end: b.end } })),
       })
+    } else if (e.ctrlKey || e.metaKey) {
+      setMarquee({ pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, scroll0: scrollRef.current?.scrollTop ?? 0, scroll: scrollRef.current?.scrollTop ?? 0, hits: new Set() })
     } else {
       onPick(null)
       const date = col.dataset['date'] ?? ''
@@ -301,6 +357,11 @@ export function WeekGrid(props: WeekGridProps) {
   }
 
   function onPointerMove(e: PointerEvent<HTMLDivElement>): void {
+    if (marquee?.pointerId === e.pointerId) {
+      const next = { ...marquee, x1: e.clientX, y1: e.clientY, scroll: scrollRef.current?.scrollTop ?? marquee.scroll }
+      edgePull.current = edgePullOf(e.clientY, scrollRef.current)
+      return setMarquee({ ...next, hits: new Set(marqueeHits(e.currentTarget, next)) })
+    }
     if (!drag || drag.pointerId !== e.pointerId) return
     const moved = drag.moved || Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > DRAG_THRESHOLD
     if (!moved) return
@@ -310,7 +371,8 @@ export function WeekGrid(props: WeekGridProps) {
     const current = minutesAtOffset(e.clientY - where.top, where.height, grid, step)
     if (drag.mode === 'create') {
       const anchor = Math.round(drag.anchorMin / step) * step
-      setDrag({ ...drag, moved, span: createSpan(drag.anchorDate, anchor, current) })
+      // Dragging into another column keeps one block going, so 21:00 to 10:00 the next morning is one drag.
+      setDrag({ ...drag, moved, span: createSpanAcross({ date: drag.anchorDate, min: anchor }, { date: where.date || drag.anchorDate, min: current }) })
       return
     }
     const main = drag.group[0]
@@ -327,11 +389,24 @@ export function WeekGrid(props: WeekGridProps) {
   }
 
   function onPointerUp(e: PointerEvent<HTMLDivElement>): void {
+    if (marquee?.pointerId === e.pointerId) {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
+      setMarquee(null)
+      edgePull.current = 0
+      const grown = marqueeBox(marquee)
+      // A bare Ctrl+click on empty space (no box drawn) keeps the selection, like a click on nothing in Finder.
+      if (grown.right - grown.left <= DRAG_THRESHOLD && grown.bottom - grown.top <= DRAG_THRESHOLD) return
+      return onSelectMany([...marqueeHits(e.currentTarget, marquee)], pickMode(e, false))
+    }
     if (!drag || drag.pointerId !== e.pointerId) return
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
     const done = drag
     setDrag(null)
-    if (done.mode === 'create') return onCreate(done.span)
+    if (done.mode === 'create') {
+      // With blocks selected, a click on empty space just clears the selection instead of starting a new block.
+      if (!done.moved && selection.size > 0) return onSelectMany([], 'replace')
+      return onCreate(done.span)
+    }
     const main = done.items[0]
     if (!main) return
     if (!done.moved) return onOpen(main.block)
@@ -379,7 +454,8 @@ export function WeekGrid(props: WeekGridProps) {
   function ghostsOn(date: string): Ghost[] {
     const out: Ghost[] = []
     if (drag?.mode === 'create') {
-      if (drag.moved && drag.span.date === date) out.push({ ...drag.span, label: ghostLabel(drag.span.startMin, drag.span.endMin) })
+      const part = drag.moved ? spanOnDay({ id: 'new', ...timesOfSpan(drag.span) }, date) : null
+      if (part) out.push({ ...part, label: ghostLabel(part.startMin, part.endMin) })
     } else if (drag?.moved) {
       drag.items.forEach(({ block, times }, i) => {
         const span = spanOnDay({ id: block.id, ...times }, date)
@@ -410,9 +486,12 @@ export function WeekGrid(props: WeekGridProps) {
           return (
             <div key={date} className="wk-day" data-day={date} data-today={date === today || undefined} data-selected={(daySel !== null && inRange(date, daySel)) || undefined} onContextMenu={(e) => onContext(e, { kind: 'day', date })}>
               {onOpenDay && !single ? (
-                <button type="button" className="wk-day-button" onClick={() => onOpenDay(date)} aria-label={`${weekdayName(date)} ${formatDayMonth(date)}, open day`}>
+                <button type="button" className="wk-day-button" onClick={(e) => (e.ctrlKey || e.metaKey ? onToggleDay(date) : onOpenDay(date))} aria-label={`${weekdayName(date)} ${formatDayMonth(date)}, open day`}>
                   <span className="wk-day-name">{weekdayLabel(date)}</span>
                   <span className="wk-day-num num">{dayNumber(date)}</span>
+                  {(columns.placed.get(date) ?? []).filter((p) => selection.has(p.id)).length > 0 ? (
+                    <span className="wk-day-picked num" title="Selected blocks on this day">{`${(columns.placed.get(date) ?? []).filter((p) => selection.has(p.id)).length} selected`}</span>
+                  ) : null}
                 </button>
               ) : (
                 <p className="wk-day-button">
@@ -504,7 +583,10 @@ export function WeekGrid(props: WeekGridProps) {
               onHoverDay(null)
             }}
             onPointerUp={onPointerUp}
-            onPointerCancel={() => setDrag(null)}
+            onPointerCancel={() => {
+              setDrag(null)
+              setMarquee(null)
+            }}
             onContextMenu={onColsContext}
           >
             {dates.map((date) => {
@@ -534,6 +616,7 @@ export function WeekGrid(props: WeekGridProps) {
                     const status = statusLabel(block.status)
                     const away = awayLabel(block)
                     const picked = selectedId === block.id || selection.has(block.id)
+                    const hit = marquee?.hits.has(block.id) ?? false
                     const done = block.status === 'done' || block.status === 'auto-done'
                     return (
                       <div
@@ -544,6 +627,7 @@ export function WeekGrid(props: WeekGridProps) {
                         data-block-id={block.id}
                         data-status={block.status}
                         data-selected={picked || undefined}
+                        data-hit={hit || undefined}
                         data-dragging={movingIds?.has(block.id) || undefined}
                         data-drafted={(draft !== null && !unchanged && selectedId === block.id) || undefined}
                         aria-pressed={picked}
@@ -600,6 +684,7 @@ export function WeekGrid(props: WeekGridProps) {
           </div>
         </div>
       </div>
+      {marquee ? <div className="wk-marquee" aria-hidden="true" style={marqueeStyle(marqueeBox(marquee))} /> : null}
       {hover && !drag ? (
         <HoverCard
           block={hover.block}

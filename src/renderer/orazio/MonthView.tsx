@@ -7,6 +7,7 @@ import { dayNumber, formatDayMonth, weekdayLabel, weekdayName } from './format'
 import { monthGrid } from './grids'
 import type { CtxTarget } from './WeekGrid'
 import { useDaySelect } from './useDaySelect'
+import { weekRange } from './multiSelect'
 
 export interface MonthViewProps {
   /** Any date inside the month. */
@@ -24,12 +25,16 @@ export interface MonthViewProps {
   daySel: DaySelection | null
   onDaySelect: (next: DaySelection | null) => void
   onOpenAllDay: (block: Block) => void
+  /** Ctrl+click a cell: select or deselect that day's blocks. */
+  onToggleDay: (date: string) => void
+  /** Ids of the selected blocks, counted on each cell. */
+  selection: ReadonlySet<string>
 }
 
 const SHOWN = 3
 const HEADERS = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']
 
-export function MonthView({ date, today, blocks, colours, milestones, onOpenDay, onOpenWeek, onContext, daySel, onDaySelect, onOpenAllDay }: MonthViewProps) {
+export function MonthView({ date, today, blocks, colours, milestones, onOpenDay, onOpenWeek, onContext, daySel, onDaySelect, onOpenAllDay, onToggleDay, selection }: MonthViewProps) {
   const select = useDaySelect(daySel, onDaySelect)
   const weeks = useMemo(() => monthGrid(Number(date.slice(0, 4)), Number(date.slice(5, 7))), [date])
 
@@ -66,7 +71,11 @@ export function MonthView({ date, today, blocks, colours, milestones, onOpenDay,
           return (
           <tr key={week.days[0]?.date}>
             <th scope="row" className="mo-week">
-              <button type="button" className="mo-week-button num" onClick={() => onOpenWeek(week.days[0]?.date ?? date)} aria-label={`Open week ${week.week}`}>
+              <button type="button" className="mo-week-button num" onClick={(e) => {
+                  const range = weekRange(week.days.map((d) => d.date))
+                  if ((e.shiftKey || e.ctrlKey || e.metaKey) && range) onDaySelect({ ...range, anchor: range.from })
+                  else onOpenWeek(week.days[0]?.date ?? date)
+                }} aria-label={`Open week ${week.week}`}>
                 {week.week}
               </button>
             </th>
@@ -74,6 +83,7 @@ export function MonthView({ date, today, blocks, colours, milestones, onOpenDay,
               const items = byDay.get(day.date) ?? []
               const marks = milestones.filter((m) => m.date === day.date)
               const extra = items.length - SHOWN
+              const picked = items.filter((b) => selection.has(b.id)).length
               return (
                 <td
                   key={day.date}
@@ -87,7 +97,7 @@ export function MonthView({ date, today, blocks, colours, milestones, onOpenDay,
                   <button
                     type="button"
                     className="mo-button"
-                    onClick={() => onOpenDay(day.date)}
+                    onClick={(e) => (e.ctrlKey || e.metaKey ? onToggleDay(day.date) : onOpenDay(day.date))}
                     onContextMenu={(e) => onContext?.(e, { kind: 'day', date: day.date })}
                     aria-label={`${weekdayName(day.date)} ${formatDayMonth(day.date)}, ${items.length} blocks`}
                   >
@@ -109,6 +119,7 @@ export function MonthView({ date, today, blocks, colours, milestones, onOpenDay,
                         <span className="num mo-time">{formatTime(minutesOf(b.start))}</span> {b.title}
                       </span>
                     ))}
+                    {picked > 0 ? <span className="mo-more num">{`${picked} selected`}</span> : null}
                     {extra > 0 ? <span className="mo-more">{`${extra} more`}</span> : null}
                   </button>
                   {lanes > 0 ? <MonthBars bars={bars} col={col} colours={colours} onOpen={onOpenAllDay} onContext={(e, block) => onContext?.(e, { kind: 'allday', block })} /> : null}

@@ -10,7 +10,7 @@ const dayAt = (x: number, y: number): string | null => document.elementFromPoint
  * from the last day started from. A plain click is left alone (it still opens the day). Bars (`[data-bar]`) never start a drag.
  */
 export function useDaySelect(selection: DaySelection | null, onSelect: (next: DaySelection | null) => void) {
-  const press = useRef<{ id: number; date: string; x: number; y: number; dragging: boolean } | null>(null)
+  const press = useRef<{ id: number; date: string; last: string; x: number; y: number; dragging: boolean } | null>(null)
   const suppress = useRef(false)
 
   return {
@@ -18,7 +18,7 @@ export function useDaySelect(selection: DaySelection | null, onSelect: (next: Da
       const target = e.target as HTMLElement
       const date = target.closest<HTMLElement>('[data-day]')?.dataset['day']
       if (e.button !== 0 || e.shiftKey || !date || target.closest('[data-bar]')) return
-      press.current = { id: e.pointerId, date, x: e.clientX, y: e.clientY, dragging: false }
+      press.current = { id: e.pointerId, date, last: date, x: e.clientX, y: e.clientY, dragging: false }
     },
     onPointerMove(e: PointerEvent<HTMLElement>): void {
       const p = press.current
@@ -29,7 +29,10 @@ export function useDaySelect(selection: DaySelection | null, onSelect: (next: Da
         e.currentTarget.setPointerCapture(e.pointerId)
       }
       const date = dayAt(e.clientX, e.clientY)
-      if (date) onSelect(selectRange(p.date, date))
+      if (date) {
+        p.last = date
+        onSelect(selectRange(p.date, date))
+      }
     },
     onPointerUp(e: PointerEvent<HTMLElement>): void {
       const p = press.current
