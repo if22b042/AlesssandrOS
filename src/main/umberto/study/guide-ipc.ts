@@ -10,13 +10,17 @@ import type { GradesView, HomeView } from '../types'
 import type { StudyEnv } from './digest'
 import type { CardStore } from './practice-store'
 import type { createGuide } from './study-guide'
-import { createTimeKeeper, gradeSetupSchema, mockPercents, readGrades, saveGrades } from './study-records'
+import { createTimeKeeper, editChecklist, gradeSetupSchema, readChecklist, mockPercents, readGrades, saveGrades } from './study-records'
 
 const course = z.string().min(1).max(200)
 const S = {
   tick: z.strictObject({ course, surface: z.enum(['reader', 'practice', 'quiz', 'mock', 'teach', 'review']) }),
   course: z.strictObject({ course }),
   save: z.strictObject({ course, setup: gradeSetupSchema }),
+  edit: z.strictObject({
+    course,
+    op: z.union([z.strictObject({ kind: z.literal('add'), text: z.string().trim().min(1).max(200) }), z.strictObject({ kind: z.enum(['toggle', 'remove']), id: z.string().min(1).max(40) })]),
+  }),
   review: z.strictObject({ course, milestoneId: z.string().min(1).max(64) }),
 }
 
@@ -52,6 +56,11 @@ export function registerGuide({ handle, env, store, guide }: GuideDeps): void {
   handle(C.gradesSave, async (p) => {
     const i = read(C.gradesSave, S.save, p)
     return view(i.course, await saveGrades(env.dataRoot, i.course, i.setup as GradeSetup, env.now()))
+  })
+  handle(C.checklist, async (p) => readChecklist(env.dataRoot, read(C.checklist, S.course, p).course))
+  handle(C.checklistEdit, async (p) => {
+    const i = read(C.checklistEdit, S.edit, p)
+    return editChecklist(env.dataRoot, i.course, i.op, env.now())
   })
   handle(C.guide, () => guide.get())
   handle(C.guideRefresh, () => guide.refresh())

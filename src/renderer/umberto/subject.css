@@ -52,6 +52,8 @@
 .sj-row:last-child { border-bottom: var(--rule-hair) solid var(--color-rule); }
 .sj-row-name { flex: 1 1 14rem; font-weight: 500; overflow-wrap: anywhere; }
 .sj-check { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 44px; color: var(--color-ink-2); cursor: pointer; }
+.sj-check input { accent-color: var(--color-accent); }
+.sj-check[data-done] { color: var(--color-muted); text-decoration: line-through; }
 
 .sj-exam { display: grid; gap: var(--space-xs); max-width: 48rem; }
 .sj-saved { min-height: 1.4em; margin: 0; }
@@ -80,3 +82,5 @@
   body.printing-sheet [data-print-sheet] { max-width: none; padding: 0; background: #fff; color: #000; }
   body.printing-sheet [data-print-sheet] * { color: #000; background: transparent; }
 }
+
+.sj-check-input { flex: 1 1 16rem; }

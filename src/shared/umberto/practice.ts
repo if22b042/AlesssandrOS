@@ -265,6 +265,13 @@ export function mistakeLine(p: { type: MistakeType; share: number }): string {
   return 'Points went mostly to misread questions.'
 }
 
+/** Multiple-choice options only when they are usable and the right one is not the longest (a tell); otherwise undefined and the card stays open. */
+export function fairChoices(choices: string[] | undefined, answer: string): string[] | undefined {
+  if (!choices || choices.length < 2 || choices.length > 6 || !choices.includes(answer)) return undefined
+  const longest = Math.max(...choices.filter((c) => c !== answer).map((c) => c.length))
+  return answer.length > longest ? undefined : choices
+}
+
 /** Own reader questions: at most 10% of a subject's cards, counting the one being added. */
 export function ownQuestionAllowed(ownCards: number, totalCards: number): boolean {
   return (ownCards + 1) / (totalCards + 1) <= 0.1

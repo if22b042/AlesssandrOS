@@ -26,7 +26,7 @@ const scopeSchema = z.strictObject({
 })
 const S = {
   course: z.strictObject({ course }),
-  scope: z.strictObject({ course, text: z.string().trim().min(1).max(2000), kind: kind.optional() }),
+  scope: z.strictObject({ course, text: z.string().trim().min(1).max(2000), kind: kind.optional(), only: z.array(z.string()).max(200).optional() }),
   go: z.strictObject({ course, scope: scopeSchema }),
   record: z.strictObject({ course, id }),
   answer: z.strictObject({ course, id, itemId: id, text: z.string().max(20_000) }),
@@ -71,7 +71,10 @@ export function registerPractice(deps: PracticeDeps): void {
     const input = read(C.practiceScope, S.scope, p)
     const topics = scopeTopics(await briefOrThrow(env, input.course))
     const lectures = (await coursePdfs(env, input.course)).map((f) => f.split('/').pop() ?? f)
-    const scope = parseScope(input.text, topics, lectures, input.kind)
+    const parsed = parseScope(input.text, topics, lectures, input.kind)
+    // Topics ticked in the picker win over topics guessed from the text.
+    const picked = (input.only ?? []).filter((t) => topics.some((x) => x.id === t))
+    const scope = picked.length > 0 ? { ...parsed, only: picked, weight: [] } : parsed
     await say(input.course, 'user', input.text)
     return { scope, line: scopeLine(scope, topics, lectures.length) }
   })

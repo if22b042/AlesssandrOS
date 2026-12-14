@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { StudyEnv } from '../../../../src/main/umberto/study/digest'
 import { createGuide } from '../../../../src/main/umberto/study/study-guide'
-import { createTimeKeeper, minutesDone, readGrades, saveGrades } from '../../../../src/main/umberto/study/study-records'
+import { createTimeKeeper, editChecklist, minutesDone, readChecklist, readGrades, saveGrades } from '../../../../src/main/umberto/study/study-records'
 
 let root: string
 let now: Date
@@ -64,5 +64,20 @@ describe('study records', () => {
   it('refuses thresholds that do not increase', async () => {
     await expect(saveGrades(root, 'WS2026/algo', { components: [], thresholds: [50, 40, 75, 87] })).rejects.toThrow()
     expect((await readGrades(root, 'WS2026/algo')).thresholds).toEqual([50, 62.5, 75, 87.5])
+  })
+})
+
+describe('two windows', () => {
+  it('refuses a grade save made from an old copy', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'umb-rev-'))
+    const a = await saveGrades(dir, 'WS2026/algo', { components: [], thresholds: [50, 62.5, 75, 87.5] })
+    await saveGrades(dir, 'WS2026/algo', { ...a, ects: 6 })
+    await expect(saveGrades(dir, 'WS2026/algo', { ...a, ects: 3 })).rejects.toThrow(/another window/)
+    expect((await readGrades(dir, 'WS2026/algo')).ects).toBe(6)
+  })
+  it('keeps both checklist edits made at once', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'umb-chk-'))
+    await Promise.all([editChecklist(dir, 'WS2026/algo', { kind: 'add', text: 'one' }), editChecklist(dir, 'WS2026/algo', { kind: 'add', text: 'two' })])
+    expect((await readChecklist(dir, 'WS2026/algo')).map((i) => i.text).sort()).toEqual(['one', 'two'])
   })
 })

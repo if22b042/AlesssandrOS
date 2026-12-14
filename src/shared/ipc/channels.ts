@@ -48,7 +48,7 @@ import type {
   SuggestResult,
   WeeklyData,
 } from '../../main/rituals/types'
-import type { GradeSetup, Scope, StudySurface } from '../umberto'
+import type { ChecklistItem, GradeSetup, Scope, StudySurface } from '../umberto'
 import type { GradesView, Guide, HomeView, ReviewView } from '../../main/umberto/types'
 import type { MockRecord, PracticeGoResult, PracticeList, QuizRecord, TeachRecord, ChatTurn, CoursesResponse, Depth, ExamInfo, ExamView, PdfNote, PdfPosition, SubjectSummary, SubjectView, UniFile } from '../../main/umberto/types'
 import type { FilippoEntry, FilippoHit, FilippoLinks, FilippoRoot } from '../filippo'
@@ -177,6 +177,7 @@ export const CHANNELS = {
     addFiles: 'umberto:add-files',
     readFile: 'umberto:read-file',
     openExternal: 'umberto:open-external',
+    openFolder: 'umberto:open-folder',
     position: 'umberto:position',
     notes: 'umberto:notes',
     noteSave: 'umberto:note-save',
@@ -199,6 +200,8 @@ export const CHANNELS = {
     studyTick: 'umberto:study-tick',
     grades: 'umberto:grades',
     gradesSave: 'umberto:grades-save',
+    checklist: 'umberto:checklist',
+    checklistEdit: 'umberto:checklist-edit',
     guide: 'umberto:guide',
     guideRefresh: 'umberto:guide-refresh',
     review: 'umberto:review',
@@ -382,6 +385,7 @@ export interface IpcContract {
   'umberto:add-files': { request: { course: string; name: string; base64: string }; response: { path: string; name: string } }
   'umberto:read-file': { request: { path: string }; response: Uint8Array }
   'umberto:open-external': { request: { path: string }; response: void }
+  'umberto:open-folder': { request: { course: string }; response: void }
   /** Without `page` it reads the remembered position, with `page` it stores it. */
   'umberto:position': { request: { path: string; page?: number; zoom?: number }; response: PdfPosition }
   'umberto:notes': { request: { path: string }; response: PdfNote[] }
@@ -398,7 +402,7 @@ export interface IpcContract {
   'umberto:study-status': { request: undefined; response: { fallback: boolean; digesting: string[] } }
   /** A PDF page was shown (PDFs only). */
   'umberto:practice-chat': { request: { course: string }; response: ChatTurn[] }
-  'umberto:practice-scope': { request: { course: string; text: string; kind?: Scope['kind'] }; response: { scope: Scope; line: string } }
+  'umberto:practice-scope': { request: { course: string; text: string; kind?: Scope['kind']; only?: string[] }; response: { scope: Scope; line: string } }
   'umberto:practice-go': { request: { course: string; scope: Scope }; response: PracticeGoResult }
   'umberto:practice-list': { request: { course: string }; response: PracticeList }
   'umberto:quiz-get': { request: { course: string; id: string }; response: QuizRecord | null }
@@ -414,6 +418,8 @@ export interface IpcContract {
   'umberto:study-tick': { request: { course: string; surface: StudySurface }; response: void }
   'umberto:grades': { request: { course: string }; response: GradesView }
   'umberto:grades-save': { request: { course: string; setup: GradeSetup }; response: GradesView }
+  'umberto:checklist': { request: { course: string }; response: ChecklistItem[] }
+  'umberto:checklist-edit': { request: { course: string; op: { kind: 'add'; text: string } | { kind: 'toggle' | 'remove'; id: string } }; response: ChecklistItem[] }
   'umberto:guide': { request: void; response: Guide }
   'umberto:guide-refresh': { request: void; response: Guide }
   'umberto:review': { request: { course: string; milestoneId: string }; response: ReviewView }

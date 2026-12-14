@@ -10,14 +10,17 @@ export function FileList({ course, refreshKey, onOpen, onChanged, compact = fals
     <section className="umb-files" data-compact={compact || undefined} aria-label={`Files of ${course.name}`}>
       <header className="umb-files-head">
         {compact ? <h2>Files</h2> : <h2>{course.name}</h2>}
-        <AddFiles
-          target={course.id}
-          compact={compact}
-          onDone={() => {
-            reload()
-            onChanged()
-          }}
-        />
+        <span className="umb-row">
+          <OpenFolder course={course.id} />
+          <AddFiles
+            target={course.id}
+            compact={compact}
+            onDone={() => {
+              reload()
+              onChanged()
+            }}
+          />
+        </span>
       </header>
       {load.state === 'loading' ? (
         <div className="umb-skeleton" aria-busy="true" aria-label="Loading files">
@@ -56,6 +59,25 @@ export function FileList({ course, refreshKey, onOpen, onChanged, compact = fals
   )
 }
 
+/** Opens the course folder in the system file manager. */
+function OpenFolder({ course }: { course: string }) {
+  const [error, setError] = useState(false)
+  return (
+    <>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setError(false)
+          window.aos.invoke('umberto:open-folder', { course }).catch(() => setError(true))
+        }}
+      >
+        Open folder
+      </Button>
+      {error ? <span className="umb-row-error"> Could not open the folder</span> : null}
+    </>
+  )
+}
+
 function FileRow({ file, onOpen }: { file: UniFile; onOpen: (f: UniFile) => void }) {
   const [error, setError] = useState<string | null>(null)
   async function external(): Promise<void> {
@@ -78,9 +100,14 @@ function FileRow({ file, onOpen }: { file: UniFile; onOpen: (f: UniFile) => void
       <td className="umb-status">{status}</td>
       <td className="umb-actions">
         {file.kind === 'pdf' ? (
-          <Button variant="secondary" onClick={() => onOpen(file)} aria-label={`Read ${file.name}`}>
-            Read
-          </Button>
+          <span className="umb-row umb-row-end">
+            <Button variant="secondary" onClick={() => onOpen(file)} aria-label={`Read ${file.name}`}>
+              Read
+            </Button>
+            <Button variant="quiet" onClick={() => void external()} aria-label={`Open ${file.name} externally`}>
+              Open externally
+            </Button>
+          </span>
         ) : (
           <Button variant="quiet" onClick={() => void external()} aria-label={`Open ${file.name} externally`}>
             Open externally

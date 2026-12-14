@@ -148,6 +148,14 @@ export function registerUmberto(deps: UmbertoDeps): void {
     if (error !== '') throw new UmbertoError('Could not open the file')
   })
 
+  handle(CHANNELS.umberto.openFolder, async (payload) => {
+    const { course } = parsePayload(CHANNELS.umberto.openFolder, courseSchema, payload)
+    const { semester, name } = parseCourseId(course)
+    const dir = join(uniRoot(dataRoot), semester, name)
+    if (!(await exists(dir))) throw new UmbertoError('Folder not found')
+    if ((await deps.openPath(dir)) !== '') throw new UmbertoError('Could not open the folder')
+  })
+
   handle(CHANNELS.umberto.position, async (payload): Promise<PdfPosition> => {
     const { path, page, zoom } = parsePayload(CHANNELS.umberto.position, positionSchema, payload)
     const rel = await pdfPathOf(path)

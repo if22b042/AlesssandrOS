@@ -4,6 +4,7 @@ import { viennaDate } from '../../shared/plans/clock'
 import { Button, EmptyState, ErrorState, Skeleton } from '../ui'
 import { Markdown } from './ClaudeColumn'
 import { ExamInfoBox } from './ExamInfoBox'
+import { Checklist } from './Checklist'
 import { FileList } from './FileList'
 import { errorMessage, useSubject, useSubjects } from './hooks'
 import { digestWord, examCountdown, fileFromPath, nextExam, recalledSubject, rememberSubject, shortDate, stateChip, examLabel } from './subjectModel'
@@ -14,6 +15,14 @@ import { GradePosition } from './home/GradePosition'
 import { HoursBar } from './home/HoursBar'
 import { printSheet } from './printSheet'
 import './subject.css'
+
+type Mode = 'explain' | 'work' | 'study' | 'test'
+const MODES: { id: Mode; label: string }[] = [
+  { id: 'explain', label: 'Explain' },
+  { id: 'work', label: 'Work' },
+  { id: 'study', label: 'Study' },
+  { id: 'test', label: 'Test' },
+]
 
 export interface SubjectPageProps {
   course: string
@@ -87,6 +96,7 @@ export function SubjectPage({ course, onOpenFile, onChanged, onReview, refreshKe
   const [nonce, setNonce] = useState(0)
   const { load, reload } = useSubject(course, nonce + refreshKey)
   const [activity, setActivity] = useState<Activity | null>(null)
+  const [mode, setMode] = useState<Mode>('explain')
 
   if (load.state === 'loading') {
     return (
@@ -122,20 +132,45 @@ export function SubjectPage({ course, onOpenFile, onChanged, onReview, refreshKe
   return (
     <article className="sj-page" aria-label={subject.name}>
       <Header subject={subject} onAdded={() => { changed(); onChanged?.() }} />
-      <ExamHours course={course} nonce={nonce} onReview={onReview} />
-      <section className="sj-section" aria-labelledby="sj-grade-h">
-        <h2 id="sj-grade-h">What you need</h2>
-        <GradePosition course={course} />
-      </section>
-      <Topics subject={subject} onOpen={open} onStart={setActivity} />
-      <PracticeSection subject={subject} onStart={setActivity} onChanged={changed} />
-      <Lectures subject={subject} onOpen={open} />
-      <section className="sj-section" aria-labelledby="sj-exam-h">
-        <h2 id="sj-exam-h">Exam info</h2>
-        <ExamInfoBox course={course} onChanged={changed} />
-      </section>
-      <Sheet subject={subject} onUpdated={changed} />
-      <FileList course={{ id: course, name: subject.name }} refreshKey={nonce + refreshKey} onOpen={(f) => onOpenFile(f)} onChanged={changed} compact />
+      <nav className="sj-switch" aria-label="Mode">
+        {MODES.map((m) => (
+          <button key={m.id} type="button" className="sj-tab" aria-current={m.id === mode ? 'true' : undefined} onClick={() => setMode(m.id)}>
+            <span className="sj-tab-name">{m.label}</span>
+          </button>
+        ))}
+      </nav>
+      {mode === 'explain' ? (
+        <>
+          <Topics subject={subject} onOpen={open} onStart={setActivity} />
+          <Lectures subject={subject} onOpen={open} />
+        </>
+      ) : null}
+      {mode === 'work' ? (
+        <>
+          <section className="sj-section" aria-labelledby="sj-exam-h">
+            <h2 id="sj-exam-h">Exam info</h2>
+            <ExamInfoBox course={course} onChanged={changed} />
+          </section>
+          <Checklist course={course} />
+          <FileList course={{ id: course, name: subject.name }} refreshKey={nonce + refreshKey} onOpen={(f) => onOpenFile(f)} onChanged={changed} compact />
+        </>
+      ) : null}
+      {mode === 'study' ? (
+        <>
+          <ExamHours course={course} nonce={nonce} onReview={onReview} />
+          <PracticeSection subject={subject} part="cards" onStart={setActivity} onChanged={changed} />
+          <Sheet subject={subject} onUpdated={changed} />
+        </>
+      ) : null}
+      {mode === 'test' ? (
+        <>
+          <PracticeSection subject={subject} part="tests" onStart={setActivity} onChanged={changed} />
+          <section className="sj-section" aria-labelledby="sj-grade-h">
+            <h2 id="sj-grade-h">What you need</h2>
+            <GradePosition course={course} />
+          </section>
+        </>
+      ) : null}
     </article>
   )
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { GradesView } from '../../../main/umberto/types'
-import { RESULT_STATUS_LABELS, type GradeComponent, type GradeSetup, type ResultStatus } from '../../../shared/umberto'
+import { gradedAverage, RESULT_STATUS_LABELS, type GradeComponent, type GradeSetup, type ResultStatus } from '../../../shared/umberto'
 import { Button, Skeleton } from '../../ui'
 import { errorMessage } from '../hooks'
 import { needLine, visibleNeeds } from './homeModel'
@@ -43,8 +43,13 @@ export function GradePosition({ course }: { course: string }) {
     try {
       setView(await window.aos.invoke('umberto:grades-save', { course, setup }))
       setDraft(null)
-    } catch {
-      setError('Not saved. Give every part a name, and make each grade threshold higher than the one before.')
+    } catch (e) {
+      if (/another window/.test(errorMessage(e))) {
+        // Show what the other window saved instead of overwriting it.
+        setDraft(null)
+        setView(await window.aos.invoke('umberto:grades', { course }))
+        setError(errorMessage(e))
+      } else setError('Not saved. Give every part a name, and make each grade threshold higher than the one before.')
     } finally {
       setBusy(false)
     }
@@ -61,6 +66,7 @@ export function GradePosition({ course }: { course: string }) {
           <p className="umb-note">Add the parts of the course grade to see what you need on the final.</p>
         ) : (
           <>
+            {gradedAverage(view.setup) !== null ? <span>Graded so far: {gradedAverage(view.setup)}% (only the parts already graded)</span> : null}
             {visibleNeeds(view.position).map((n) => (
               <span key={n.grade}>{needLine(n)}</span>
             ))}
@@ -142,6 +148,24 @@ export function GradePosition({ course }: { course: string }) {
         <Button variant="secondary" disabled={draft.components.length >= 10} onClick={() => setDraft({ ...draft, components: [...draft.components, { id: `c${Date.now()}`, name: '', weight: 0, final: true }] })}>
           Add a part
         </Button>
+      </div>
+      <div className="hm-comp">
+        <label>
+          ECTS credits
+          <input
+            className="field-input"
+            type="number"
+            min={0}
+            max={60}
+            step="0.5"
+            value={draft.ects ?? ''}
+            onChange={(e) => {
+              const { ects, ...rest } = draft
+              void ects
+              setDraft(Number(e.target.value) > 0 ? { ...rest, ects: Math.min(60, Number(e.target.value)) } : rest)
+            }}
+          />
+        </label>
       </div>
       <div className="hm-comp">
         {[4, 3, 2, 1].map((grade, i) => (

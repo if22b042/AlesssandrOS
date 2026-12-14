@@ -25,6 +25,16 @@ export interface GradeComponent {
 export interface GradeSetup {
   components: GradeComponent[]
   thresholds: number[]
+  /** Credits of the course; weights the overview across courses. */
+  ects?: number
+  /** Counts every save; a save made from an older copy is refused so two windows never overwrite each other. */
+  rev?: number
+}
+
+export interface ChecklistItem {
+  id: string
+  text: string
+  done: boolean
 }
 export type GradeValue = 1 | 2 | 3 | 4 | 5
 export interface GradeNeed {
@@ -87,6 +97,28 @@ export function gradePosition(setup: GradeSetup, mockPercents: number[] = []): G
     range: untold ? { min: round(sure + lo), max: round(Math.min(100, sure + hi + remaining)) } : null,
     remainingWeight: remaining,
   }
+}
+
+/** Average of the parts graded so far, weighted by their weights; ahead, guessed and untold parts are left out. null when nothing is graded. */
+export function gradedAverage(setup: GradeSetup): number | null {
+  const done = setup.components.filter((c) => !c.final && c.result?.status === 'known' && c.weight > 0)
+  const weight = done.reduce((a, c) => a + c.weight, 0)
+  return weight === 0 ? null : round(done.reduce((a, c) => a + c.weight * (c.result?.percent ?? 0), 0) / weight)
+}
+
+export interface OverviewRow {
+  course: string
+  name: string
+  percent: number | null
+  grade: GradeValue | null
+  ects: number | null
+}
+
+/** ECTS-weighted mean of the course grades; courses with nothing graded or no ECTS are listed but not counted. */
+export function gradeOverview(rows: OverviewRow[]): { average: number | null; counted: number; ects: number } {
+  const used = rows.filter((r): r is OverviewRow & { grade: GradeValue; ects: number } => r.grade !== null && r.ects !== null && r.ects > 0)
+  const ects = used.reduce((a, r) => a + r.ects, 0)
+  return { average: ects === 0 ? null : round(used.reduce((a, r) => a + r.grade * r.ects, 0) / ects), counted: used.length, ects }
 }
 
 /** Hours still to put in: at least one, at most four per remaining day. */

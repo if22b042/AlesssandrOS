@@ -3,12 +3,16 @@ import {
   GRADE_NAMES,
   GRADE_THRESHOLDS,
   allocate,
+  fairChoices,
+  gradedAverage,
+  gradeOverview,
   gradeFromPercent,
   mistakeLine,
   mistakePattern,
   ownQuestionAllowed,
   parseScope,
   scopeLine,
+  type GradeSetup,
   type ScopeTopic,
 } from '../../../src/shared/umberto'
 
@@ -274,5 +278,35 @@ describe('scopeLine grammar', () => {
   it('uses singular nouns for one lecture, card and question', () => {
     expect(scopeLine({ ...base, kind: 'cards', count: 1 }, topics, 1)).toBe('All 1 lecture, normal, 1 card')
     expect(scopeLine({ ...base, kind: 'quiz', count: 1 }, topics, 1)).toBe('All 1 lecture, normal, 1 question')
+  })
+})
+
+describe('fairChoices', () => {
+  it('drops choices when the right one is the longest, keeps them otherwise', () => {
+    expect(fairChoices(['a long correct answer', 'short', 'also short'], 'a long correct answer')).toBeUndefined()
+    expect(fairChoices(['right one', 'a wrong but longer one', 'meh'], 'right one')).toHaveLength(3)
+    expect(fairChoices(['x', 'y'], 'z')).toBeUndefined()
+  })
+})
+
+describe('grade overview', () => {
+  const setup = (components: GradeSetup['components']): GradeSetup => ({ components, thresholds: [50, 62.5, 75, 87.5] })
+  it('averages only the parts graded as known', () => {
+    const s = setup([
+      { id: 'a', name: 'A', weight: 20, result: { percent: 80, status: 'known' } },
+      { id: 'b', name: 'B', weight: 20, result: { percent: 60, status: 'guess' } },
+      { id: 'c', name: 'C', weight: 60, final: true },
+    ])
+    expect(gradedAverage(s)).toBe(80)
+    expect(gradedAverage(setup([]))).toBeNull()
+  })
+  it('weights grades by ECTS and skips courses without credits or results', () => {
+    const rows = [
+      { course: 'a', name: 'A', percent: 90, grade: 1 as const, ects: 6 },
+      { course: 'b', name: 'B', percent: 60, grade: 4 as const, ects: 3 },
+      { course: 'c', name: 'C', percent: null, grade: null, ects: 5 },
+      { course: 'd', name: 'D', percent: 70, grade: 3 as const, ects: null },
+    ]
+    expect(gradeOverview(rows)).toEqual({ average: 2, counted: 2, ects: 9 })
   })
 })

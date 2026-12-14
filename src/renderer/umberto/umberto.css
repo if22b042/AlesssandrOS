@@ -44,7 +44,8 @@
 .umb-file-name { font-weight: 500; overflow-wrap: anywhere; }
 .umb-num { text-align: right !important; white-space: nowrap; }
 .umb-status { font-size: var(--text-sm); color: var(--color-ink-2); }
-.umb-actions { text-align: right !important; white-space: nowrap; }
+.umb-actions { text-align: right !important; }
+.umb-row-end { justify-content: flex-end; }
 .umb-row-error { font-weight: 400; color: var(--color-error); }
 
 .umb-reader { display: grid; gap: var(--space-md); align-content: start; }

@@ -55,7 +55,7 @@ function ReviewBlocks({ milestoneId }: { milestoneId: string }) {
   )
 }
 
-export function PracticeSection({ subject, onStart, onChanged }: { subject: SubjectView; onStart: (activity: Activity) => void; onChanged: () => void }) {
+export function PracticeSection({ subject, part, onStart, onChanged }: { subject: SubjectView; part: 'cards' | 'tests'; onStart: (activity: Activity) => void; onChanged: () => void }) {
   const [list, setList] = useState<PracticeList | null>(null)
   const { due, total, mistakeLine, mocks } = subject.practice
   const exam = subject.exams.filter((e) => e.daysLeft >= 0).sort((a, b) => a.date.localeCompare(b.date))[0]
@@ -80,15 +80,18 @@ export function PracticeSection({ subject, onStart, onChanged }: { subject: Subj
   return (
     <section className="sj-section" aria-labelledby="sj-practice-h">
       <div className="sj-section-head">
-        <h2 id="sj-practice-h">Practice</h2>
-        <Button variant={due > 0 ? 'primary' : 'secondary'} disabled={due === 0} onClick={() => onStart({ kind: 'cards' })}>
-          {due > 0 ? `Review ${due} due` : 'Nothing due'}
-        </Button>
+        <h2 id="sj-practice-h">{part === 'cards' ? 'Cards' : 'Quizzes and mock exams'}</h2>
+        {part === 'cards' ? (
+          <Button variant={due > 0 ? 'primary' : 'secondary'} disabled={due === 0} onClick={() => onStart({ kind: 'cards' })}>
+            {due > 0 ? `Review ${due} due` : 'Nothing due'}
+          </Button>
+        ) : null}
       </div>
-      <p className="umb-note">{total === 0 ? 'A few starter cards appear once Umberto has read the lectures.' : `${total} card${total === 1 ? '' : 's'} in this subject.`}</p>
+      {part === 'cards' ? <p className="umb-note">{total === 0 ? 'A few starter cards appear once Umberto has read the lectures.' : `${total} card${total === 1 ? '' : 's'} in this subject.`}</p> : null}
       {mistakeLine !== null ? <p>{mistakeLine}</p> : null}
-      {subject.brief !== null && subject.brief.topics.length > 0 ? <PracticeChat course={subject.course} onMade={made} /> : null}
-      {mocks.length > 0 || (list?.quizzes.length ?? 0) > 0 ? (
+      {subject.brief !== null && subject.brief.topics.length > 0 ? <PracticeChat course={subject.course} topics={subject.brief.topics} part={part} onMade={made} /> : null}
+      {part === 'tests' && !(subject.brief !== null && subject.brief.topics.length > 0) ? <p className="umb-note">Quizzes and mock exams appear once Umberto has read the lectures.</p> : null}
+      {part === 'tests' && (mocks.length > 0 || (list?.quizzes.length ?? 0) > 0) ? (
         <ul className="sj-list">
           {mocks.slice(0, 3).map((m) => (
             <li key={m.id} className="sj-row">
@@ -109,7 +112,7 @@ export function PracticeSection({ subject, onStart, onChanged }: { subject: Subj
           ))}
         </ul>
       ) : null}
-      {exam !== undefined && total > 0 ? <ReviewBlocks milestoneId={exam.milestoneId} /> : null}
+      {part === 'cards' && exam !== undefined && total > 0 ? <ReviewBlocks milestoneId={exam.milestoneId} /> : null}
     </section>
   )
 }

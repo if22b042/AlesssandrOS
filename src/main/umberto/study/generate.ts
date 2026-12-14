@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { newCardState, viennaDate } from '../../../shared/plans'
 import { extractJson } from '../../../shared/plans/json'
 import { quizCardSchema } from '../../../shared/types'
-import { allocate, ownQuestionAllowed, type Scope, type ScopeTopic } from '../../../shared/umberto'
+import { allocate, fairChoices, ownQuestionAllowed, type Scope, type ScopeTopic } from '../../../shared/umberto'
 import type { AiAttachment, AiInputPart } from '../../ai/AiLayer'
 import { readFileOrNull, writeFileAtomic } from '../../wiring/util'
 import { resolveInUni, UmbertoError } from '../paths'
@@ -27,7 +27,7 @@ export interface PracticeEnv {
   device: string
 }
 
-export const STARTER_CARDS = 6
+export const STARTER_CARDS = 10
 const CALM_FAIL = 'Umberto could not make these right now'
 const baseName = (path: string): string => path.split('/').pop() ?? path
 const norm = (q: string): string => q.toLowerCase().replace(/\s+/g, ' ').trim()
@@ -202,7 +202,7 @@ export async function generateCards(p: PracticeEnv, course: string, scope: Scope
   let created = 0
   for (const d of made.items) {
     if (d.answer === undefined) continue
-    const choices = d.choices && d.choices.length >= 2 && d.choices.length <= 6 && d.choices.includes(d.answer) ? d.choices : undefined
+    const choices = fairChoices(d.choices, d.answer)
     await p.store.write<'quiz-card'>({
       frontmatter: quizCardSchema.parse({
         id: ulid(),

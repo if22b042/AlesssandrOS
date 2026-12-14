@@ -1,9 +1,10 @@
 /** Study time counted by Umberto and the grade setup, per course (Umberto step 4). Tito is never read. */
+import { ulid } from 'ulid'
 import { z } from 'zod'
 import { viennaDate } from '../../../shared/plans'
-import { defaultGradeSetup, type GradeSetup, type StudySurface } from '../../../shared/umberto'
+import { defaultGradeSetup, type ChecklistItem, type GradeSetup, type StudySurface } from '../../../shared/umberto'
 import { readFileOrNull } from '../../wiring/util'
-import { resolveInUni } from '../paths'
+import { resolveInUni, UmbertoError } from '../paths'
 import { studyDirFor } from './paths'
 import { listPractice, readPractice } from './practice-store'
 import { serialised, writeKeepingCorrupt } from './records'
@@ -28,6 +29,8 @@ export const gradeSetupSchema = z.strictObject({
     .array(percent)
     .length(4)
     .refine((t) => t.every((v, i) => i === 0 || v > (t[i - 1] ?? 0)), 'thresholds must increase'),
+  ects: z.number().positive().max(60).optional(),
+  rev: z.number().int().min(0).optional(),
 })
 
 function parse<T>(schema: z.ZodType<T>, raw: string): T | null {
@@ -79,10 +82,36 @@ export async function readGrades(dataRoot: string, course: string): Promise<Grad
 }
 
 export async function saveGrades(dataRoot: string, course: string, setup: GradeSetup, now: Date = new Date()): Promise<GradeSetup> {
-  const checked = gradeSetupSchema.parse(setup) as GradeSetup
+  const given = gradeSetupSchema.parse(setup) as GradeSetup
   const abs = pathFor(dataRoot, course, 'grades.json')
-  await serialised(abs, () => writeKeepingCorrupt(abs, `${JSON.stringify(checked, null, 2)}\n`, (raw) => parse(gradeSetupSchema, raw) !== null, now))
-  return checked
+  return serialised(abs, async () => {
+    const have = (await readJson(abs, gradeSetupSchema))?.rev ?? 0
+    if ((given.rev ?? 0) !== have) throw new UmbertoError('The grades were changed in another window. The latest ones are shown now.')
+    const checked = { ...given, rev: have + 1 }
+    await writeKeepingCorrupt(abs, `${JSON.stringify(checked, null, 2)}\n`, (raw) => parse(gradeSetupSchema, raw) !== null, now)
+    return checked
+  })
+}
+
+const checklistSchema = z.object({ version: z.literal(1), items: z.array(z.strictObject({ id: z.string().min(1).max(40), text: z.string().min(1).max(200), done: z.boolean() })).max(200) })
+
+export const readChecklist = async (dataRoot: string, course: string): Promise<ChecklistItem[]> => (await readJson(pathFor(dataRoot, course, 'checklist.json'), checklistSchema))?.items ?? []
+
+export type ChecklistOp = { kind: 'add'; text: string } | { kind: 'toggle' | 'remove'; id: string }
+
+/** Applied under the file lock to the latest list, so edits from two windows add up instead of overwriting. */
+export async function editChecklist(dataRoot: string, course: string, op: ChecklistOp, now: Date = new Date()): Promise<ChecklistItem[]> {
+  const abs = pathFor(dataRoot, course, 'checklist.json')
+  return serialised(abs, async () => {
+    let items = await readChecklist(dataRoot, course)
+    if (op.kind === 'add') {
+      if (items.length >= 200) throw new UmbertoError('The checklist is full')
+      items = [...items, { id: ulid(), text: op.text.trim().slice(0, 200), done: false }]
+    } else if (op.kind === 'remove') items = items.filter((i) => i.id !== op.id)
+    else items = items.map((i) => (i.id === op.id ? { ...i, done: !i.done } : i))
+    await writeKeepingCorrupt(abs, `${JSON.stringify({ version: 1, items }, null, 2)}\n`, (raw) => parse(checklistSchema, raw) !== null, now)
+    return items
+  })
 }
 
 /** Percentages of the graded mocks, oldest first. */

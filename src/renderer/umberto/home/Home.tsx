@@ -6,6 +6,7 @@ import { Button, ErrorState, Skeleton } from '../../ui'
 import { errorMessage, useSubjects } from '../hooks'
 import { examLabel, nextExam } from '../subjectModel'
 import { gradeSummary, updatedLabel } from './homeModel'
+import { GradeOverview } from './GradeOverview'
 import { HoursBar } from './HoursBar'
 import './home.css'
 
@@ -191,6 +192,8 @@ export function Home({ refreshKey, today, onSubject, onReview, onOpen, onDue, on
           </div>
         </section>
       ) : null}
+
+      <GradeOverview subjects={list} refreshKey={refreshKey} />
 
       <section className="sj-section" aria-labelledby="hm-subjects-h">
         <h2 id="hm-subjects-h">Subjects</h2>

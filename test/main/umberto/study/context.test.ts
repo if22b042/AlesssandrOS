@@ -151,7 +151,7 @@ describe('instructions', () => {
     expect(ASK_INSTRUCTION).toContain('[p. N]')
     expect(ASK_INSTRUCTION).toContain('[<file> p. N]')
     expect(ASK_INSTRUCTION).toMatch(/never narrow/)
-    expect(LESSON_INSTRUCTION).toContain('250 words')
+    expect(LESSON_INSTRUCTION).toContain('700 words')
     expect(LESSON_INSTRUCTION).toContain('[p. N]')
   })
 })
