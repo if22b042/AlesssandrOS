@@ -2,13 +2,13 @@
 
 Plain-language status: what is built, what you need to do, what you can test.
 
-Last updated: 2026-11-27 · Code: https://github.com/if22b042/AlesssandrOS (branch `p1-m1-foundation`)
+Last updated: 2026-12-15 · Code: https://github.com/if22b042/AlesssandrOS (branch `p1-m1-foundation`)
 
 ---
 
 ## Where we are
 
-**Phases 1 to 8 are built**, checked by a second model, and committed. 1,228 automatic tests pass, the app builds,
+**Phases 1 to 8 are built**, checked by a second model, and committed. 1,741 automatic tests pass, the app builds,
 a **Windows installer** builds, and every screen passes the design checks (Hallmark lint 0 failures across 107 files;
 Impeccable audit done, see `docs/audit-2026-11-27.md`). The **phone app** is written (`android-app/`) but not yet
 built on a phone, because this PC has no Android SDK. Phase 9 (Garmin watch) stays a separate project, as agreed.
@@ -23,7 +23,7 @@ Claude CLI, Ollama), because I never use your passwords. The screens were checke
 | **Home** | Giant clock, today's day line in goal colours, next block with countdown, recurring tasks, important-mail count, weather, goal progress, predicted race time, this week's learning videos. |
 | **Orazio** (calendar) | Week/day/month/year, drag to create/move/resize, repeating events ("this one / whole series"), goals with colours and targets, milestones, recurring tasks with countdown, your fixed times (sleep, meals, commute, work), feedback on the schedule, CIS file import, plans panel (study and training plans as a preview you accept). Undo/redo. |
 | **Alessandro** (rituals) | Morning screen (yesterday's review, 3 thoughts, suggestions to accept/dismiss, today), evening shutdown (tick off, tomorrow, alarm time), weekly recap, catch-up after days away (lighter re-plan or fresh start), surprise celebrations. Opens by itself once each morning. |
-| **Umberto** (uni) | Moodle sign-in (only an encrypted key is kept), courses by semester, PDF reader with notes next to each page, add your own PDFs, quiz cards from your notes with spaced repetition. |
+| **Umberto** (uni) | Moodle sign-in (only an encrypted key is kept), courses by semester, PDF reader with notes next to each page and a Claude column, add your own PDFs/zips, subject page (topics, exam date), practice with teach-back, study guide, study time, grades, "Plan" into Orazio. See "Umberto steps 1 to 4" below. |
 | **Carmine** (training) | Log lifting (exact sets, reps, kg, RPE, warm-ups, copy last session, +2.5 kg hints) and running (exact splits, live pace, quick fill like 5 × 1 km @ 4:30); progress charts (1-rep max, volume, weekly distance, pace by kind, best 1 km / 5 km / 10 km / half). |
 | **Fabio** (projects) | Project cards (running or not, goal, open to-dos), start + open the site, dashboard (to-dos, progress, approx. time spent, chats), Update status via Claude, open folder/editor/Claude. |
 | **Filippo** (files, from Fabio) | Obsidian-like notes for your data folder and projects: tree, editor with preview, `[[links]]`, backlinks, graph, search, history of every note. |
@@ -86,6 +86,17 @@ npm run dist
 This creates `dist\AlessandrOS-Setup-0.1.0.exe`. Run it (Windows SmartScreen warns because the app is not signed:
 "More info" → "Run anyway"). Your real data then lives in `A:\Documents\AlessandrOS-data`. Details: `docs/INSTALL.md`.
 
+## Umberto steps 1 to 4 (2026-12-10 to 12-11, merged into `p1-m1-foundation`)
+
+1. **Context engine and reader:** lecture digests (chunked, ordered by nearest exam), chat history, subject brief, "ask" and
+   "lesson" with depth-aware context, Claude column in the reader.
+2. **Subject page:** topics and their state, topic detail, study sheet, exam date.
+3. **Practice:** generation, grading and teach-back, new practice screens (replace the old quiz screen).
+4. **Study guide:** study guide, study time, grades, Plan in Orazio, home study guide, review page.
+
+When Claude credits run out, Umberto tasks fall back to OpenCode (confined, deny-all; private summaries stay Claude-only).
+Plans: `docs/superpowers/plans/2026-12-10-umberto-step*.md`. Not tried with your real Moodle material yet.
+
 ## Watch API (Phase 9, 2026-12-03, branch `claude/p9-watch-api-4745fd`, not merged)
 
 The app now answers the Garmin watch (Carmine) on `http://127.0.0.1:47840`, this PC only: today's blocks, tomorrow's
@@ -104,10 +115,17 @@ To set it up:
 3. Settings → Watch → Focus pushes: your ntfy address (e.g. `http://127.0.0.1:8090`) and topic. Empty = off.
 4. Settings → Watch → Body parts: pick a body part for each exercise (anything not set goes under "Other").
 
+## In progress
+
+- **Orazio multi-day select and UI restyle** (branch `p1-orazio-multiday`, not committed yet): select several days in
+  week and month views, new tokens/dock/shell styling, a screen error boundary.
+
 ## Still to come
 
 - First real-account runs together with you (Moodle, Gmail, FHTW mail and calendar, CIS file) and fixes from what we see.
 - First phone build on your device.
+- Push `p1-m1-foundation` (18 commits ahead of GitHub) and merge the watch branch `claude/p9-watch-api-4745fd`.
+- Tidy the finished worktrees (`umberto-s1`, `umberto-s2-4`).
 - Merging the branch into `main` on GitHub: open
   https://github.com/if22b042/AlesssandrOS/compare/p1-m1-foundation and create the pull request yourself
   (I do not push to `main`).

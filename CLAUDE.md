@@ -4,6 +4,7 @@ Personal full-screen "OS" app (Electron + React + TypeScript) for one user. What
 `SPECIFICATION.md` (source of truth); `REQUIREMENTS.md` records how decisions were reached.
 Phase planning board: https://claude.ai/artifact/7zubaFNKMmPzdShrZnJyTb (cards = work packages).
 Phase 1 agent split (who builds / verifies each bundle): `planning/phase-1-agent-split.md`.
+Scraping CIS (ECTS, absences) or any other uni site: follow `docs/cis-scrape.md` (user signs in, find the JSON behind the page, probe shapes not data, document the endpoint).
 
 ## Agent Workflow
 Follows the user-level `agentize` skill (fixed principles live there; this section is configuration).
@@ -24,7 +25,7 @@ Follows the user-level `agentize` skill (fixed principles live there; this secti
   credentials and account details (Moodle, SOGo, Gmail, tokens), uni material (Moodle PDFs, notes on them),
   and the contents of Claude chat files (`~/.claude/projects`; describe structure only).
   Builders get code and synthetic test data only. Free and stealth models may train on prompts: assume all external providers do.
-- Extras: frontend-chain yes (all UI work) · security-audit only when the user asks · code graph: none yet.
+- Extras: ponytail always (every coding task and every builder brief, not only UI: smallest complete change, name what was skipped) · frontend-chain yes (all UI work) · security-audit only when the user asks · code graph: none yet.
 
 ### Model table (volatile, update when models change)
 Smoke test 2026-11-26: one TypeScript task (ISO week number + year-boundary note), `opencode run`, 150 s timeout.
