@@ -35,7 +35,7 @@ describe('moodle', () => {
     const h = harness()
     const settings = () => migrateSettings(env.store)
     const w = registerMoodle({ handle: h.handle, store: env.store, secrets: env.secrets, dataRoot: env.dir, settings, fetch: moodleFetch })
-    expect(h.channels().sort()).toEqual(['moodle:sign-in', 'moodle:status', 'moodle:sync-now'])
+    expect(h.channels().sort()).toEqual(['moodle:grades-fetch', 'moodle:sign-in', 'moodle:status', 'moodle:sync-now'])
     expect(await h.call('moodle:status')).toMatchObject({ signedIn: false, configured: false })
     const status = await h.call('moodle:sign-in', { user: 'ale', password: 'good' })
     expect(status).toMatchObject({ signedIn: true, configured: true })
@@ -430,5 +430,31 @@ describe('external (open in browser)', () => {
     await expect(h.call('shell:open-external', {})).rejects.toThrow(/invalid request/)
     expect(opened).toHaveLength(2)
     expect(checkExternalUrl('https://youtu.be/abc', [])).toBe('https://youtu.be/abc')
+  })
+})
+
+describe('moodle grades-fetch', () => {
+  const page = (url: string): string =>
+    url.includes('/grade/report/') ? '<table><tr><th class="column-itemname">Exam</th><td class="column-grade">80</td><td class="column-range">0-100</td></tr></table>' : '<div>Grade: exam 100%</div>'
+  const setup = async (ai?: { run: () => Promise<unknown> }) => {
+    await mkdir(join(env.dir, 'uni', 'WS2026', 'Maths'), { recursive: true })
+    await writeFile(join(env.dir, 'uni', 'WS2026', 'Maths', '.moodle.json'), JSON.stringify({ files: {}, courseId: 7 }))
+    env.secrets.set('moodle.session', 'MoodleSession=x')
+    const h = harness()
+    const fetch = (async (url: string) => ({ ok: true, status: 200, headers: new Headers(), text: async () => page(url) })) as never
+    registerMoodle({ handle: h.handle, store: env.store, secrets: env.secrets, dataRoot: env.dir, settings: () => migrateSettings(env.store), fetch, ...(ai ? { ai: ai as never } : {}) })
+    return h
+  }
+
+  it('fills results from the gradebook and weights from the course page through Claude', async () => {
+    const ai = { run: async () => ({ ok: true, provider: 'claude', output: '{"parts":[{"name":"Exam","weight":100}]}', durationMs: 1 }) }
+    const h = await setup(ai)
+    const out = (await h.call('moodle:grades-fetch', { course: 'WS2026/Maths' })) as { components: unknown[] }
+    expect(out.components).toEqual([{ id: 'moodle-exam', name: 'Exam', weight: 100, result: { percent: 80, status: 'known' } }])
+  })
+  it('asks for a sync when the course is not linked, and rejects paths outside uni', async () => {
+    const h = await setup()
+    await expect(h.call('moodle:grades-fetch', { course: 'WS2026/Other' })).rejects.toThrow(/Run a Moodle sync/)
+    await expect(h.call('moodle:grades-fetch', { course: '../x' })).rejects.toThrow()
   })
 })

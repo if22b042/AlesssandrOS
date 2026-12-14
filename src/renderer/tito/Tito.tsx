@@ -3,7 +3,7 @@ import type { CategoriesResponse, TitoCurrent, TitoRow, TitoSummary } from '../.
 import { wallClock } from '../lib/clock'
 import { useNow } from '../lib/useNow'
 import { Button, EmptyState, ErrorState, Meter, Segmented, Skeleton } from '../ui'
-import { dayRows, EMPTY_GROUP_TEXT, GROUP_LABEL, hmm, rangeFor, rowsFor, type GroupBy, type RangeView } from './format'
+import { dayRows, EMPTY_GROUP_TEXT, GROUP_LABEL, hmm, periodLabel, rangeFor, rowsFor, type GroupBy, type RangeView } from './format'
 import { NudgeSettings } from './NudgeSettings'
 import { messageOf, useAsync } from './useAsync'
 import './tito.css'
@@ -63,7 +63,14 @@ export function Tito() {
   const today = wallClock(now).date
   const [view, setView] = useState<RangeView>('today')
   const [by, setBy] = useState<GroupBy>('app')
-  const { from, to } = rangeFor(view, today)
+  const [back, setBack] = useState(0) // days or weeks before the current one
+  const { from, to } = rangeFor(view, today, back)
+  const label = periodLabel(view, from, to, back)
+  const unit = view === 'today' ? 'day' : 'week'
+  const changeView = (v: RangeView): void => {
+    setView(v)
+    setBack(0)
+  }
 
   const loadSummary = useCallback(() => window.aos.invoke('tito:summary', { from, to }), [from, to])
   const summary = useAsync<TitoSummary>(loadSummary)
@@ -132,8 +139,24 @@ export function Tito() {
     <section className="ti">
       <header className="ti-head">
         <h1>Tito</h1>
-        <Segmented label="Period" options={RANGE_OPTIONS} value={view} onChange={setView} />
+        <Segmented label="Period" options={RANGE_OPTIONS} value={view} onChange={changeView} />
       </header>
+      <nav className="ti-nav" aria-label="Browse periods">
+        <Button variant="quiet" onClick={() => setBack(back + 1)} aria-label={`Previous ${unit}`}>
+          ‹ Previous
+        </Button>
+        <span className="ti-nav-label" aria-live="polite">
+          {label}
+        </span>
+        <Button variant="quiet" onClick={() => setBack(back - 1)} disabled={back === 0} aria-label={`Next ${unit}`}>
+          Next ›
+        </Button>
+        {back > 0 ? (
+          <Button variant="quiet" onClick={() => setBack(0)}>
+            {view === 'today' ? 'Today' : 'This week'}
+          </Button>
+        ) : null}
+      </nav>
       <p className="ti-quiet">Stays on this PC.</p>
 
       {summary.state === 'loading' || stale ? (
@@ -147,7 +170,13 @@ export function Tito() {
         <ErrorState title="Tito could not read the screen time." detail={summary.error} onRetry={summary.reload} />
       ) : data !== null && !hasData ? (
         <EmptyState
-          title={view === 'today' ? 'Tito has recorded nothing today yet. It records while it is running.' : 'Tito has recorded nothing this week yet. It records while it is running.'}
+          title={
+            back > 0
+              ? `Tito recorded nothing for ${label.toLowerCase()}.`
+              : view === 'today'
+                ? 'Tito has recorded nothing today yet. It records while it is running.'
+                : 'Tito has recorded nothing this week yet. It records while it is running.'
+          }
           actionLabel="Resume recording"
           onAction={resume}
         />
@@ -155,7 +184,7 @@ export function Tito() {
         <div className="ti-body">
           <div className="ti-figures">
             <p className="ti-figure">
-              <span className="ti-figure-label">{view === 'today' ? 'On screen today' : 'On screen this week'}</span>
+              <span className="ti-figure-label">{back === 0 ? (view === 'today' ? 'On screen today' : 'On screen this week') : 'On screen'}</span>
               <span className="ti-figure-value num">
                 {hmm(data.activeMinutes)}
                 <span className="ti-figure-unit"> h</span>
@@ -169,7 +198,7 @@ export function Tito() {
               </span>
             </p>
           </div>
-          {view === 'today' ? <Now current={current} /> : null}
+          {view === 'today' && back === 0 ? <Now current={current} /> : null}
           {summary.state === 'error' ? (
             <p className="ti-error" role="alert">
               The latest refresh failed: {summary.error}

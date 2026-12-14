@@ -24,15 +24,33 @@ export function weekStart(date: string): string {
   return shift(date, -((weekday + 6) % 7))
 }
 
-/** Inclusive range to load: the day, or Monday to Sunday of this week. */
-export function rangeFor(view: RangeView, today: string): { from: string; to: string } {
-  if (view === 'today') return { from: today, to: today }
-  const from = weekStart(today)
+/** Inclusive range to load: the day, or Monday to Sunday of the week, `back` days/weeks before today. */
+export function rangeFor(view: RangeView, today: string, back = 0): { from: string; to: string } {
+  if (view === 'today') {
+    const day = shift(today, -back)
+    return { from: day, to: day }
+  }
+  const from = shift(weekStart(today), -7 * back)
   return { from, to: shift(from, 6) }
 }
 
 const dayFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })
 export const dayLabel = (date: string): string => dayFmt.format(new Date(`${date}T12:00:00Z`))
+const shortFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' })
+const longFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+
+/** Name of the period being shown: "Today", "Last week", "3 Nov – 9 Nov". */
+export function periodLabel(view: RangeView, from: string, to: string, back: number): string {
+  if (view === 'today') {
+    if (back === 0) return 'Today'
+    if (back === 1) return 'Yesterday'
+    return longFmt.format(new Date(`${from}T12:00:00Z`))
+  }
+  if (back === 0) return 'This week'
+  if (back === 1) return 'Last week'
+  const f = (d: string): string => shortFmt.format(new Date(`${d}T12:00:00Z`))
+  return `${f(from)} – ${f(to)}`
+}
 
 /** One row per day of the range, zero where Tito saw nothing. */
 export function dayRows(summary: TitoSummary): TitoRow[] {

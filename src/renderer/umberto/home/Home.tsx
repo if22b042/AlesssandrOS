@@ -103,6 +103,26 @@ export function Home({ refreshKey, today, onSubject, onReview, onOpen, onDue, on
   const [busy, setBusy] = useState(false)
   const [tick, setTick] = useState(0)
   const subjects = useSubjects(refreshKey)
+  const [reading, setReading] = useState<number | null>(null)
+
+  // While lectures are being read, show how many are left.
+  useEffect(() => {
+    if (reading === null) return
+    const poll = (): void => void window.aos.invoke('umberto:study-status').then((s) => setReading(s.digesting.length), () => {})
+    const timer = setInterval(poll, 5000)
+    return () => clearInterval(timer)
+  }, [reading === null]) // eslint-disable-line react-hooks/exhaustive-deps -- only the on/off state restarts the timer
+
+  async function readAll(): Promise<void> {
+    setReading(0)
+    try {
+      await window.aos.invoke('umberto:study-scan')
+      setTimeout(() => void window.aos.invoke('umberto:study-status').then((s) => setReading(s.digesting.length)), 1500)
+    } catch {
+      setNote('Could not start reading the lectures.')
+      setReading(null)
+    }
+  }
 
   useEffect(() => {
     let active = true
@@ -192,6 +212,18 @@ export function Home({ refreshKey, today, onSubject, onReview, onOpen, onDue, on
           </div>
         </section>
       ) : null}
+
+      <section className="sj-section" aria-labelledby="hm-read-h">
+        <div className="sj-section-head">
+          <h2 id="hm-read-h">Lectures</h2>
+          <Button variant="secondary" disabled={reading !== null && reading > 0} onClick={() => void readAll()}>
+            Read all lectures
+          </Button>
+        </div>
+        <p className="umb-note" role="status">
+          {reading === null ? 'Umberto reads each lecture of this semester once, nearest exam first, then builds topics, cards and the study guide.' : reading > 0 ? `Reading ${reading} lecture${reading === 1 ? '' : 's'}…` : 'Starting…'}
+        </p>
+      </section>
 
       <GradeOverview subjects={list} refreshKey={refreshKey} />
 

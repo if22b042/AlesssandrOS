@@ -60,6 +60,8 @@ interface ManifestEntry {
 }
 interface Manifest {
   files: Record<string, ManifestEntry>
+  /** Which Moodle course this folder is; the grade scrape needs it. */
+  courseId?: number
 }
 
 const TIME_ZONE = 'Europe/Vienna'
@@ -221,6 +223,7 @@ export async function syncMoodle(options: MoodleSyncOptions): Promise<MoodleSync
     }
     // Removed on Moodle: keep the local file, mark it in the manifest.
     for (const [url, entry] of Object.entries(manifest.files)) if (!seen.has(url) && !entry.removed) manifest.files[url] = { ...entry, removed: true }
+    manifest.courseId = course.id
     await writeManifest(manifestPath, manifest)
   }
 

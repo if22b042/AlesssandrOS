@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import type { ExamView, GuideExam, SubjectSummary, SubjectView, TopicView, UniFile } from '../../main/umberto/types'
+import type { CisCourse } from '../../main/cis/types'
 import { viennaDate } from '../../shared/plans/clock'
 import { Button, EmptyState, ErrorState, Skeleton } from '../ui'
 import { Markdown } from './ClaudeColumn'
@@ -175,6 +176,30 @@ export function SubjectPage({ course, onOpenFile, onChanged, onReview, refreshKe
   )
 }
 
+/** ECTS, attendance against the course's minimum, and what was missed. */
+function CisFacts({ cis }: { cis: CisCourse }) {
+  const low = cis.minAttendance !== null && cis.attendance < cis.minAttendance
+  const { sessions } = cis
+  return (
+    <p className="sj-cis umb-note">
+      {cis.ects !== null ? (
+        <span>
+          <b>{cis.ects}</b> ECTS
+        </span>
+      ) : null}
+      <span data-low={low ? 'true' : undefined}>
+        Attendance <b>{cis.attendance}%</b>
+        {cis.minAttendance !== null ? ` (${cis.minAttendance}% needed${low ? ', you are below it' : ''})` : ''}
+      </span>
+      {sessions !== null ? (
+        <span>
+          <b>{sessions.absent}</b> absent, <b>{sessions.excused}</b> excused
+        </span>
+      ) : null}
+    </p>
+  )
+}
+
 function Header({ subject, onAdded }: { subject: SubjectView; onAdded: () => void }) {
   const now = today()
   const upcoming = subject.exams.filter((e) => e.daysLeft >= 0).sort((a, b) => a.date.localeCompare(b.date))
@@ -182,6 +207,18 @@ function Header({ subject, onAdded }: { subject: SubjectView; onAdded: () => voi
   const [date, setDate] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // From CIS (ECTS, attendance). Quiet when it is missing: not signed in, an older semester or no match.
+  const [cis, setCis] = useState<CisCourse | null>(null)
+  useEffect(() => {
+    let active = true
+    window.aos.invoke('cis:course', { course: subject.course }).then(
+      (c) => active && setCis(c),
+      () => active && setCis(null),
+    )
+    return () => {
+      active = false
+    }
+  }, [subject.course])
 
   async function add(): Promise<void> {
     setBusy(true)
@@ -200,6 +237,7 @@ function Header({ subject, onAdded }: { subject: SubjectView; onAdded: () => voi
   return (
     <header className="sj-head">
       <h1 className="sj-title">{subject.name}</h1>
+      {cis !== null ? <CisFacts cis={cis} /> : null}
       {next ? (
         <p className="sj-next">
           <span className="sj-next-count">{examCountdown(next.date, now)}</span>

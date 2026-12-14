@@ -55,6 +55,19 @@ export function GradePosition({ course }: { course: string }) {
     }
   }
 
+  /** Moodle's weights and grades go into the edit form; nothing is saved until the user presses Save. */
+  async function fillFromMoodle(): Promise<void> {
+    setBusy(true)
+    setError(null)
+    try {
+      setDraft(await window.aos.invoke('moodle:grades-fetch', { course }))
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const change = (id: string, patch: (c: GradeComponent) => GradeComponent): void => {
     setDraft((d) => (d ? { ...d, components: d.components.map((c) => (c.id === id ? patch(c) : c)) } : d))
   }
@@ -78,9 +91,17 @@ export function GradePosition({ course }: { course: string }) {
             {view.position.estimate ? <span className="umb-note">An estimate: some results are guesses or not told yet.</span> : null}
           </>
         )}
-        <div>
+        {error !== null ? (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <div className="umb-row">
           <Button variant="secondary" onClick={() => setDraft(view.setup)}>
             Edit grade parts
+          </Button>
+          <Button variant="secondary" busy={busy} onClick={() => void fillFromMoodle()}>
+            Fill from Moodle
           </Button>
         </div>
       </div>

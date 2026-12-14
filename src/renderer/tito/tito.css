@@ -6,6 +6,8 @@
 
 .ti { display: grid; gap: var(--space-lg); align-content: start; max-width: 64rem; }
 .ti-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.ti-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+.ti-nav-label { min-width: 9rem; text-align: center; font-weight: 500; font-variant-numeric: tabular-nums; }
 .ti-quiet { color: var(--color-muted); }
 .ti-error { color: var(--color-error); }
 .ti-loading { display: grid; gap: var(--space-sm); }

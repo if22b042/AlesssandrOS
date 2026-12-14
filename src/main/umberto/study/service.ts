@@ -245,5 +245,8 @@ export function registerStudy(deps: StudyDeps): void {
     return (await readChat(env.dataRoot, chatPathFor(course, 'reader'))).turns
   })
 
+  handle(CHANNELS.umberto.studyScan, () => {
+    void queue.scan().catch(() => console.error('[umberto] lecture scan failed'))
+  })
   handle(CHANNELS.umberto.studyStatus, () => ({ fallback: aiStatus().fallback.active, digesting: queue.pending() }))
 }

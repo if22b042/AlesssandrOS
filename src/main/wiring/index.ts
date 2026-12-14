@@ -13,6 +13,7 @@ import { registerExternal } from './external'
 import { registerGames } from './games'
 import { registerHistoryStatus } from './history'
 import { registerMail } from './mail'
+import { registerCis } from './cis'
 import { registerMoodle } from './moodle'
 import { registerProjects } from './projects'
 import { registerSecrets, safeStorageCrypto, type SafeStorageLike } from './secrets'
@@ -60,7 +61,8 @@ export function registerWiring(deps: WiringDeps): WiringHandle {
   const now = deps.now
 
   const secrets = createSecretStore({ filePath: join(userDataDir, 'secrets.json'), crypto: safeStorageCrypto(deps.safeStorage) })
-  const moodle = registerMoodle({ handle, store, secrets, dataRoot, settings, ...(now ? { now } : {}), ...(deps.afterSync ? { afterSync: deps.afterSync } : {}) })
+  const moodle = registerMoodle({ handle, store, secrets, dataRoot, settings, ai: deps.ai, ...(now ? { now } : {}), ...(deps.afterSync ? { afterSync: deps.afterSync } : {}) })
+  registerCis({ handle, secrets, dataRoot, ...(now ? { now } : {}) })
   registerSecrets({ handle, secrets, transient: { 'moodle.password': (pw) => moodle.signInWithConfiguredUser(pw) } })
   registerCalendar({ handle, store, ...(now ? { now } : {}) })
   const sogo = registerSogo({ handle, store, secrets, settings, ...(now ? { now } : {}) })

@@ -14,6 +14,9 @@
 
 .sj-head { display: grid; gap: var(--space-sm); justify-items: start; }
 .sj-title { font-size: var(--text-display); max-width: 30ch; }
+.sj-cis { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-md); margin: 0; font-variant-numeric: tabular-nums; }
+.sj-cis b { color: var(--color-ink); font-weight: 600; }
+.sj-cis [data-low] { color: var(--color-ink); }
 .sj-next { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-xs); margin: 0; }
 .sj-next-count { font-size: var(--text-xl); font-weight: 600; font-variant-numeric: tabular-nums; }
 .sj-add-exam { display: grid; gap: var(--space-2xs); }

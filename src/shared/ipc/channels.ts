@@ -5,6 +5,7 @@
  */
 import type { AiRequest, AiResult, AiStatus } from '../../main/ai/AiLayer'
 import type { ChatOrgData, ChatSession } from '../../main/chats/types'
+import type { CisCourse } from '../../main/cis/types'
 import type { Decision } from '../../main/claudio/types'
 import type { ExecuteRequest, ExecuteResponse, InterpretResponse, PendingCommand, UndoResponse } from '../../main/command/contract'
 import type { DataChange, ListFilter, NewEntityFile } from '../../main/data/DataStore'
@@ -118,6 +119,10 @@ export const CHANNELS = {
     signIn: 'moodle:sign-in',
     status: 'moodle:status',
     syncNow: 'moodle:sync-now',
+    gradesFetch: 'moodle:grades-fetch',
+  },
+  cis: {
+    course: 'cis:course',
   },
   sogo: {
     syncNow: 'sogo:sync-now',
@@ -186,6 +191,7 @@ export const CHANNELS = {
     lesson: 'umberto:lesson',
     chat: 'umberto:chat',
     studyStatus: 'umberto:study-status',
+    studyScan: 'umberto:study-scan',
     pageSeen: 'umberto:page-seen',
     examInfo: 'umberto:exam-info',
     examInfoSave: 'umberto:exam-info-save',
@@ -333,6 +339,10 @@ export interface IpcContract {
   'moodle:sign-in': { request: { user: string; password: string }; response: MoodleStatus }
   'moodle:status': { request: undefined; response: MoodleStatus }
   'moodle:sync-now': { request: undefined; response: MoodleStatus }
+  /** ECTS, attendance and grading criteria of an Umberto subject from CIS (session made at Moodle sign-in); null when CIS has no match. */
+  'cis:course': { request: { course: string }; response: CisCourse | null }
+  /** Reads the course's gradebook page from Moodle and returns the grade parts with it applied; saving stays the user's call. */
+  'moodle:grades-fetch': { request: { course: string }; response: GradeSetup }
 
   'sogo:sync-now': { request: undefined; response: SogoStatus }
   'sogo:status': { request: undefined; response: SogoStatus }
@@ -399,6 +409,8 @@ export interface IpcContract {
   }
   'umberto:lesson': { request: { path: string; regenerate?: boolean }; response: { markdown: string; made: string; provider: string } }
   'umberto:chat': { request: { course: string }; response: ChatTurn[] }
+  /** Starts reading every lecture of the current semester that is not digested yet; returns at once. */
+  'umberto:study-scan': { request: undefined; response: void }
   'umberto:study-status': { request: undefined; response: { fallback: boolean; digesting: string[] } }
   /** A PDF page was shown (PDFs only). */
   'umberto:practice-chat': { request: { course: string }; response: ChatTurn[] }
