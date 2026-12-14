@@ -1,10 +1,24 @@
-/* Hallmark · shape: app screen · genre: atmospheric · theme: Midnight (deal 2/3, seed personal-full-screen-desktop-app-f61f·c3f07601·2026-11-26·r0)
- * nav: left dock · signature: the night clock and the day line · states: loading, empty, error, full
- * axes: dark/grotesk-sans/cool · posture: committed · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, the dock plus one huge numeral is a known night-instrument shape; scale of the clock and the real day line carry it instead of tiles */
+/* AlessandrOS design system v3: Apple-style night. Tokens in tokens.css, base rules in base.css, primitives in ui/ui.css. */
 @import url("./fonts.css");
 @import url("./tokens.css");
 @import url("./base.css");
 
-button:active:not(:disabled), [role="switch"]:active:not(:disabled) { transform: translateY(1px); }
+/* Surfaces: every card, panel, form and well shares one continuous-corner radius so screens read as one system. */
+.fab-card, .fab-form, .giacomo-add, .game, .game-cover, .game-tile, .rt-card, .rt-celebration, .cl-panel, .cl-answer, .cl-proposal, .cl-graph-scroll, .history-confirm, .matteo-rain, .hour, .fil-preview, .fil-name-form, .fil-confirm, .conflict-text, .diff-body, .umb-pagearea, .oz-note, .tdrag-chip-body, .chart-svg, .cl-chart-svg, .fil-graph svg, .fil-code, .fil-front, .cl-md pre { border-radius: var(--radius-card); overflow: clip; }
+.fil-preview code, .cl-md code { border-radius: 6px; }
+.rt-bar-track, .hm-bar progress, .hm-bar progress::-webkit-progress-bar { border-radius: var(--radius-pill); }
+.cmd { border-radius: var(--radius-card); border-top: 0; box-shadow: var(--glass-edge), var(--shadow-card); }
+
+/* Bare form controls outside .field (textareas, selects, search boxes, inline inputs). */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.field-input), textarea, select { border-radius: var(--radius-sm); }
+textarea, select, input[type="text"], input[type="search"], input[type="number"], input[type="date"], input[type="time"], input[type="password"], input:not([type]) { background-color: var(--color-paper-2); color: var(--color-ink); border: var(--rule-hair) solid var(--color-rule); }
+textarea:hover, select:hover, input:not([type="checkbox"]):not([type="radio"]):hover { border-color: var(--color-rule-2); }
+textarea:focus-visible, select:focus-visible, input:focus-visible { outline-offset: 0; border-color: var(--color-focus); }
+input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--color-accent); }
+
+/* Press feedback on the press itself (Apple: respond on pointer-down), spring back on release. */
+button:not(.btn):not(.segmented-option):not(.switch):not(.ctx-item) { transition: background var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), transform var(--dur-short) var(--ease-spring); }
+button:active:not(:disabled), [role="switch"]:active:not(:disabled) { transform: scale(0.98); }
 @media (prefers-reduced-motion: reduce) { button:active:not(:disabled) { transform: none; } }
+@media (prefers-reduced-transparency: reduce) { .glass { background: var(--color-float); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+@media (prefers-contrast: more) { :root { --color-rule: oklch(100% 0 0 / 0.4); --color-rule-2: oklch(100% 0 0 / 0.65); --color-muted: oklch(88% 0.01 265); } }

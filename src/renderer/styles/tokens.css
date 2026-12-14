@@ -2,44 +2,47 @@
   color-scheme: dark;
   --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
   --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
-  --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --dur-micro: 140ms; --dur-short: 260ms; --dur-long: 520ms;
+  --text-display-s: 1.44rem; --text-display: 2.1rem; --text-section: 1.3rem; --text-title: 1.0625rem; --text-lead: 1rem;
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 300ms; --dur-long: 520ms;
   --color-error: oklch(74% 0.17 22); --color-success: oklch(80% 0.16 165);
   --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
   --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
 
-  /* Aurora: deep ink ground, glass surfaces, cyan-violet signal. */
-  --color-paper: oklch(13% 0.04 275);
-  --color-paper-2: oklch(18% 0.045 275 / 0.62);
-  --color-paper-3: oklch(24% 0.05 275 / 0.7);
+  /* Apple-style night: graphite ground, translucent materials, one blue signal, continuous corners. */
+  --color-paper: oklch(15% 0.012 265);
+  --color-paper-2: oklch(22% 0.014 265 / 0.66);
+  --color-paper-3: oklch(30% 0.016 265 / 0.72);
   /* Anything floating over content (menus, popovers, dialogs, toasts): all but opaque, so it can be read. */
-  --color-float: oklch(19% 0.045 275 / 0.97);
-  --color-ink: oklch(97% 0.012 250);
-  --color-ink-2: oklch(88% 0.04 245);
-  --color-muted: oklch(74% 0.04 268);
-  --color-rule: oklch(40% 0.05 275 / 0.35);
-  --color-rule-2: oklch(56% 0.07 275 / 0.5);
-  --color-accent: oklch(82% 0.15 215);
-  --color-accent-2: oklch(64% 0.2 280);
-  --color-accent-ink: oklch(15% 0.04 275);
-  --color-focus: oklch(88% 0.14 205);
-  --aurora-a: oklch(62% 0.22 300);
-  --aurora-b: oklch(74% 0.16 205);
-  --aurora-c: oklch(70% 0.18 150);
-  --glass-blur: blur(22px) saturate(1.4);
-  --glass-edge: inset 0 1px 0 oklch(100% 0 0 / 0.08), inset 0 0 0 1px oklch(100% 0 0 / 0.05);
+  --color-float: oklch(24% 0.014 265 / 0.97);
+  --color-ink: oklch(98% 0.004 265);
+  --color-ink-2: oklch(90% 0.01 265);
+  --color-muted: oklch(75% 0.014 265);
+  --color-rule: oklch(100% 0 0 / 0.1);
+  --color-rule-2: oklch(100% 0 0 / 0.22);
+  --color-accent: oklch(72% 0.16 250);
+  --color-accent-2: oklch(64% 0.19 255);
+  --color-accent-ink: oklch(16% 0.03 255);
+  --color-focus: oklch(78% 0.15 245);
+  --aurora-a: oklch(52% 0.18 285);
+  --aurora-b: oklch(60% 0.15 240);
+  --aurora-c: oklch(58% 0.12 190);
+  --glass-blur: blur(28px) saturate(1.6);
+  --glass-edge: inset 0 1px 0 oklch(100% 0 0 / 0.1), inset 0 0 0 1px oklch(100% 0 0 / 0.06);
 
   --font-display: "Mona Sans", ui-sans-serif, system-ui, sans-serif; --font-body: var(--font-display); --font-outlier: var(--font-display);
-  --radius-card: 22px; --radius-pill: 999px; --rule-hair: 1px;
-  --radius-sm: 12px;
-  --shadow-card: 0 30px 60px -30px oklch(4% 0.06 275 / 0.8), 0 0 0 1px oklch(100% 0 0 / 0.04);
-  --glow-accent: 0 0 28px -4px oklch(78% 0.16 215 / 0.55);
-  --tracking-display: -0.02em; --display-weight: 300; --display-stretch: 115%;
+  --radius-card: 14px; --radius-pill: 999px; --rule-hair: 1px;
+  --radius-sm: 10px;
+  --shadow-card: 0 18px 40px -18px oklch(0% 0 0 / 0.55), 0 0 0 1px oklch(100% 0 0 / 0.05);
+  --glow-accent: 0 0 14px -2px oklch(72% 0.16 250 / 0.6);
+  --tracking-display: -0.022em; --display-weight: 600; --display-stretch: 100%;
+  /* Springs: Apple response 0.35 critically damped, as a CSS linear() easing. */
+  --ease-spring: linear(0, 0.18 7%, 0.52 17%, 0.78 28%, 0.92 40%, 0.98 53%, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Goal colours (FR-ORA-05): eight luminous tones at equal lightness. */
   --goal-1: oklch(76% 0.15 20); --goal-2: oklch(80% 0.15 70); --goal-3: oklch(82% 0.17 125); --goal-4: oklch(78% 0.16 160);
   --goal-5: oklch(78% 0.14 205); --goal-6: oklch(70% 0.19 275); --goal-7: oklch(72% 0.19 320); --goal-8: oklch(76% 0.16 350);
   --goal-none: var(--color-rule-2);
-  --dock-width: 232px;
+  --dock-width: 248px;
 }

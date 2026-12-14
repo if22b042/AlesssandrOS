@@ -84,13 +84,13 @@ describe('routing', () => {
     expect(parseHash('#nope')).toBe('home')
     expect(parseHash('')).toBe('home')
   })
-  it('keeps the persona order and maps Ctrl+1..9', () => {
+  it('keeps the persona order and maps Ctrl+1..9 and Ctrl+0', () => {
     expect(DESTINATIONS.map((d) => d.id)).toEqual([
       'home', 'orazio', 'alessandro', 'umberto', 'carmine', 'fabio', 'giacomo', 'tito', 'claudio', 'emilio', 'matteo',
     ])
     expect(destinationForShortcut('1')).toBe('home')
     expect(destinationForShortcut('9')).toBe('claudio')
-    expect(destinationForShortcut('0')).toBeUndefined()
+    expect(destinationForShortcut('0')).toBe('emilio')
     expect(destinationForShortcut('a')).toBeUndefined()
   })
 })

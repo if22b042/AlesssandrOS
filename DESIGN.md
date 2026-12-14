@@ -4,6 +4,16 @@ Locked system for every screen. Theme **Aurora** (replaces Midnight, user reques
 Tokens: `src/renderer/styles/tokens.css` · base rules and net/aurora background: `src/renderer/styles/base.css` · glass: `.glass` class ·
 font: Mona Sans variable (bundled from `@fontsource-variable/mona-sans`, no network).
 
+## Update 2026-12-14: Apple-style night (v3, replaces the Aurora look below where they differ)
+User request: redo the whole UI, Apple design rules, fix usability. Same tokens, new values and shapes:
+graphite ground with a faint tinted glow (no grid, no drift), translucent sidebar and cards, 14px corners, pill buttons,
+one blue accent (selection, primary action, now needle), Mona Sans at normal width (titles 600, big numerals 200-300).
+Press feedback on pointer-down (scale 0.96-0.98) with a spring release (`--ease-spring`, no overshoot); reduced motion,
+reduced transparency and more-contrast are handled in `styles/app.css`. Cards/inputs share one radius via the surfaces
+block in `styles/app.css`. No side-stripe accents on rounded boxes: goal colour = tint + 1px outline.
+Shell: sidebar with Search entry and Ctrl+1..9, Ctrl+0 shortcut hints; `ScreenBoundary` keeps the sidebar alive if a screen throws.
+Still night only (no light theme). Details below that mention square surfaces, expanded 115% type or the net grid are superseded.
+
 ## Setup answers (self-answered in an autonomous run, 2026-11-26; the user may change any of them)
 - **Material:** the app itself: the user's real calendar, rituals, workouts, projects. No stock photos, no stand-ins.
 - **Audience:** one person, Alessandro, every day, full screen, keyboard first.

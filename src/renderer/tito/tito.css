@@ -25,10 +25,10 @@
 .ti-rows { list-style: none; margin: 0; padding: 0; }
 .ti-row { display: grid; grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr) 4.5rem; align-items: center; gap: var(--space-md); min-height: 48px; border-top: var(--rule-hair) solid var(--color-rule); }
 .ti-row:last-child { border-bottom: var(--rule-hair) solid var(--color-rule); }
-.ti-row-pick { grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr) 4.5rem 10rem; }
+.ti-row-pick { grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr) 4.5rem 11.5rem; }
 .ti-label { font-weight: 500; overflow-wrap: anywhere; }
 .ti-time { text-align: right; font-variant-numeric: tabular-nums; }
-.ti-select { min-height: 44px; max-width: 10rem; }
+.ti-select { min-height: 44px; max-width: 11.5rem; padding: 0 var(--space-sm); }
 
 .ti-nudges { display: grid; gap: var(--space-md); margin-top: var(--space-xl); padding-top: var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); max-width: 48rem; }
 .ti-form { display: grid; gap: var(--space-md); align-content: start; }

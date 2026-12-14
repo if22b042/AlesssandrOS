@@ -44,8 +44,13 @@ export function parseHash(hash: string): string {
   return isKnownRoute(id) ? id : 'home'
 }
 
-/** Ctrl+1..9 -> destination id, or undefined. */
+/** Ctrl+1..9 -> destination 1..9, Ctrl+0 -> the tenth; undefined otherwise. */
 export function destinationForShortcut(key: string): string | undefined {
-  if (!/^[1-9]$/.test(key)) return undefined
-  return DESTINATIONS[Number(key) - 1]?.id
+  if (!/^[0-9]$/.test(key)) return undefined
+  return DESTINATIONS[key === '0' ? 9 : Number(key) - 1]?.id
+}
+
+/** The key that opens destination `index` (0-based), or undefined past the tenth. */
+export function shortcutKeyFor(index: number): string | undefined {
+  return index < 9 ? String(index + 1) : index === 9 ? '0' : undefined
 }

@@ -19,6 +19,7 @@ import { Settings } from '../settings/Settings'
 import { ContextMenuHost } from '../ui'
 import { Dock } from './Dock'
 import { Placeholder } from './Placeholder'
+import { ScreenBoundary } from './ScreenBoundary'
 import { navigate, useRoute } from './useRoute'
 import './shell.css'
 
@@ -65,6 +66,7 @@ export function App() {
       </header>
       <Dock route={route} open={menuOpen} onNavigate={() => setMenuOpen(false)} />
       <main className="screen" id="main">
+        <ScreenBoundary key={route}>
         {route === 'home' ? (
           <Home />
         ) : route === 'orazio' ? (
@@ -98,6 +100,7 @@ export function App() {
         ) : destination ? (
           <Placeholder destination={destination} />
         ) : null}
+        </ScreenBoundary>
       </main>
       <ContextMenuHost />
       <AskClaudio />
